@@ -1,0 +1,38 @@
+[
+  {
+    "codigo": "camioneta",
+    "nombre": "Camioneta 1.5 t",
+    "dimensiones_interiores_cm": [300, 180, 170],
+    "capacidad_m3": 9,
+    "carga_util_kg": 1500,
+    "tarifa_base": 900,
+    "tarifa_km": 18,
+    "ayudantes_base": 1,
+    "orden": 1,
+    "fuente": "dato de ejemplo"
+  },
+  {
+    "codigo": "camion-3-5",
+    "nombre": "Camión 3.5 t",
+    "dimensiones_interiores_cm": [450, 220, 210],
+    "capacidad_m3": 20,
+    "carga_util_kg": 3500,
+    "tarifa_base": 1800,
+    "tarifa_km": 28,
+    "ayudantes_base": 2,
+    "orden": 2,
+    "fuente": "dato de ejemplo"
+  },
+  {
+    "codigo": "rabon",
+    "nombre": "Camión rabón",
+    "dimensiones_interiores_cm": [700, 240, 240],
+    "capacidad_m3": 40,
+    "carga_util_kg": 8000,
+    "tarifa_base": 3500,
+    "tarifa_km": 40,
+    "ayudantes_base": 3,
+    "orden": 3,
+    "fuente": "dato de ejemplo"
+  }
+]

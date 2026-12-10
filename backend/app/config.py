@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://cotiza:cotiza_local@localhost:5432/cotiza_carga"
     cors_origins: str = "http://localhost:5173"
     public_base_url: str = "http://localhost:8000"
+    # Carpeta database/seeds montada en el contenedor (ver docker-compose.yml)
+    seeds_dir: str = "/database/seeds"
 
     @property
     def cors_origins_list(self) -> list[str]:

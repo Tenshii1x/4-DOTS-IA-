@@ -1,0 +1,4 @@
+[
+  { "codigo": "mudanza", "nombre": "Mudanza", "modo_tarifa": "volumen", "activo": true },
+  { "codigo": "materiales", "nombre": "Materiales de construcción", "modo_tarifa": "peso", "activo": true }
+]
