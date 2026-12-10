@@ -1,0 +1,434 @@
+"""Persistencia de cotizaciones: CT-001, CT-002 y CT-004 (pausar, reanudar, tomas y confirmación)."""
+
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from app.config import get_settings
+from app.errors import AppError
+from app.schemas.contrato import (
+    AccionRequerida,
+    ObjetoInventario,
+    RespuestaAccion,
+    ResultadoAnalisis,
+    SolicitudCotizacion,
+    Traslado,
+)
+from app.seed import cargar
+from app.services import cotizaciones as servicio
+
+TRASLADO = {"origen": "Origen", "destino": "Destino", "distancia_km": 20, "piso_origen": 2}
+
+SOFA = {
+    "id": "obj-001",
+    "grupo_id": "sala-01",
+    "catalogo_id": "sofa-3-plazas",
+    "nombre": "Sofá de 3 plazas",
+    "categoria": "sala",
+    "cantidad": 1,
+    "medidas_cm": [210, 90, 85],
+    "origen_medidas": "catalogo",
+    "peso_unitario_kg": {"min": 31.5, "estimado": 45, "max": 58.5},
+    "origen_peso": "catalogo",
+}
+CAJAS = {
+    "id": "obj-002",
+    "grupo_id": "sala-01",
+    "catalogo_id": "caja-mediana",
+    "nombre": "Caja mediana",
+    "categoria": "cajas",
+    "cantidad": 5,
+    "medidas_cm": [50, 40, 40],
+    "origen_medidas": "catalogo",
+    "peso_unitario_kg": None,
+    "origen_peso": "desconocido",
+    "requiere_revision": True,
+}
+PREGUNTA_CAJAS = {
+    "id": "act-001",
+    "objeto_id": "obj-002",
+    "grupo_id": "sala-01",
+    "tipo": "confirmar_contenido",
+    "pregunta": "¿Qué contienen las cinco cajas?",
+    "metodos_permitidos": ["descripcion", "fotografia", "peso_manual", "desconocido"],
+}
+
+
+@pytest.fixture(autouse=True)
+def catalogo_cargado(db_session):
+    cargar(db_session, Path(get_settings().seeds_dir))
+
+
+@pytest.fixture
+def cotizacion_id(db_session) -> str:
+    creada = servicio.crear_cotizacion(db_session, SolicitudCotizacion(traslado=Traslado(**TRASLADO)))
+    return creada.cotizacion_id
+
+
+def _analisis(cotizacion_id, objetos, acciones=(), intento=1, calidad="ok", motivo="", grupo="sala-01"):
+    return ResultadoAnalisis.model_validate(
+        {
+            "cotizacion_id": cotizacion_id,
+            "grupo_id": grupo,
+            "intento": intento,
+            "estado": "awaiting_information" if acciones else "awaiting_confirmation",
+            "calidad": calidad,
+            "motivo": motivo,
+            "objetos": list(objetos),
+            "acciones_requeridas": list(acciones),
+        }
+    )
+
+
+def _primera_foto(db, cotizacion_id) -> ResultadoAnalisis:
+    servicio.registrar_intento(db, cotizacion_id, "sala-01")
+    return servicio.guardar_analisis(db, _analisis(cotizacion_id, [SOFA, CAJAS], [PREGUNTA_CAJAS]))
+
+
+def _codigo(error: pytest.ExceptionInfo) -> tuple[int, str]:
+    return error.value.status_code, error.value.codigo
+
+
+# --- CT-001 ---------------------------------------------------------------------
+
+
+def test_crear_cotizacion_espera_fotos(db_session, cotizacion_id):
+    estado = servicio.recuperar_estado(db_session, cotizacion_id)
+
+    assert cotizacion_id.startswith("COT-")
+    assert estado.estado == "awaiting_images"
+    assert estado.traslado.piso_origen == 2
+    assert estado.version == 1
+    assert estado.confirmada is False
+
+
+def test_crear_con_tipo_de_servicio_inexistente_da_404(db_session):
+    with pytest.raises(AppError) as error:
+        servicio.crear_cotizacion(
+            db_session, SolicitudCotizacion(tipo_servicio="cohetes", traslado=Traslado(**TRASLADO))
+        )
+
+    assert _codigo(error) == (404, "tipo_servicio_no_encontrado")
+
+
+# --- Tomas por grupo --------------------------------------------------------------
+
+
+def test_maximo_dos_fotos_por_grupo(db_session, cotizacion_id):
+    assert servicio.registrar_intento(db_session, cotizacion_id, "sala-01") == 1
+    assert servicio.registrar_intento(db_session, cotizacion_id, "sala-01") == 2
+    assert servicio.registrar_intento(db_session, cotizacion_id, "cocina-01") == 1
+
+    with pytest.raises(AppError) as error:
+        servicio.registrar_intento(db_session, cotizacion_id, "sala-01")
+
+    assert _codigo(error) == (409, "intentos_agotados")
+    assert servicio.recuperar_estado(db_session, cotizacion_id).estado == "analyzing"
+
+
+def test_fallo_tecnico_no_cuenta_como_toma(db_session, cotizacion_id):
+    servicio.registrar_intento(db_session, cotizacion_id, "sala-01")
+    servicio.anular_intento_por_fallo(db_session, cotizacion_id, "sala-01")
+
+    estado = servicio.recuperar_estado(db_session, cotizacion_id)
+    assert estado.estado == "failed"
+    assert estado.grupos[0].intentos_usuario == 0
+    assert estado.grupos[0].intentos_restantes == 2
+    assert estado.grupos[0].reintentos_tecnicos == 1
+    assert servicio.registrar_intento(db_session, cotizacion_id, "sala-01") == 1
+
+
+def test_demasiados_fallos_tecnicos_da_429(db_session, cotizacion_id):
+    for _ in range(servicio.MAX_REINTENTOS_TECNICOS):
+        servicio.registrar_intento(db_session, cotizacion_id, "sala-01")
+        servicio.anular_intento_por_fallo(db_session, cotizacion_id, "sala-01")
+
+    with pytest.raises(AppError) as error:
+        servicio.registrar_intento(db_session, cotizacion_id, "sala-01")
+
+    assert _codigo(error) == (429, "reintentos_agotados")
+
+
+# --- CT-002: guardar el análisis -------------------------------------------------
+
+
+def test_guardar_analisis_asigna_ids_del_servidor_y_traduce_la_accion(db_session, cotizacion_id):
+    servicio.registrar_intento(db_session, cotizacion_id, "cocina-01")
+    servicio.guardar_analisis(
+        db_session, _analisis(cotizacion_id, [{**SOFA, "grupo_id": "cocina-01"}], grupo="cocina-01")
+    )
+
+    guardado = _primera_foto(db_session, cotizacion_id)
+
+    # obj-001 ya era de cocina-01: los objetos de sala-01 reciben IDs nuevos y no lo pisan.
+    assert [o.id for o in guardado.objetos] == ["obj-002", "obj-003"]
+    assert guardado.acciones_requeridas[0].objeto_id == "obj-003"
+    assert guardado.intento == 1
+    estado = servicio.recuperar_estado(db_session, cotizacion_id)
+    assert estado.estado == "awaiting_information"
+    assert len(estado.inventario) == 3
+    assert [a.id for a in estado.acciones_pendientes] == ["act-001"]
+
+
+def test_segunda_foto_actualiza_el_grupo_sin_sumar_repetidos(db_session, cotizacion_id):
+    primera = _primera_foto(db_session, cotizacion_id)
+    sofa = primera.objetos[0].model_dump()
+
+    servicio.registrar_intento(db_session, cotizacion_id, "sala-01")
+    segunda = servicio.guardar_analisis(db_session, _analisis(cotizacion_id, [sofa], intento=2))
+
+    assert [o.id for o in segunda.objetos] == [sofa["id"]]
+    assert segunda.intento == 2
+    estado = servicio.recuperar_estado(db_session, cotizacion_id)
+    assert len(estado.inventario) == 1
+    assert estado.acciones_pendientes == []  # la pregunta de las cajas ya no aplica
+
+
+def test_segunda_foto_insuficiente_pasa_a_revision_manual(db_session, cotizacion_id):
+    _primera_foto(db_session, cotizacion_id)
+    servicio.registrar_intento(db_session, cotizacion_id, "sala-01")
+
+    guardado = servicio.guardar_analisis(
+        db_session,
+        _analisis(cotizacion_id, [SOFA], intento=2, calidad="repetir", motivo="La foto salió borrosa"),
+    )
+
+    assert guardado.estado == "manual_review"
+    assert guardado.motivo == "La foto salió borrosa"
+    assert servicio.recuperar_estado(db_session, cotizacion_id).estado == "manual_review"
+
+
+def test_accion_que_apunta_a_un_objeto_inexistente_da_422(db_session, cotizacion_id):
+    accion = {**PREGUNTA_CAJAS, "objeto_id": "obj-999"}
+
+    with pytest.raises(AppError) as error:
+        servicio.guardar_estado(
+            db_session,
+            cotizacion_id,
+            "awaiting_information",
+            [ObjetoInventario(**SOFA)],
+            [AccionRequerida(**accion)],
+            grupo_id="sala-01",
+        )
+
+    assert _codigo(error) == (422, "accion_invalida")
+
+
+def test_el_agente_no_puede_marcar_completed(db_session, cotizacion_id):
+    with pytest.raises(AppError) as error:
+        servicio.guardar_estado(db_session, cotizacion_id, "completed")
+
+    assert _codigo(error) == (409, "estado_incompatible")
+
+
+def test_pausar_y_reanudar(db_session, cotizacion_id):
+    _primera_foto(db_session, cotizacion_id)
+    db_session.expunge_all()  # como si fuera otra petición, horas después
+
+    estado = servicio.recuperar_estado(db_session, cotizacion_id)
+
+    assert [o.nombre for o in estado.inventario] == ["Sofá de 3 plazas", "Caja mediana"]
+    assert estado.inventario[1].peso_unitario_kg is None
+    assert estado.acciones_pendientes[0].pregunta == "¿Qué contienen las cinco cajas?"
+    assert estado.grupos[0].intentos_restantes == 1
+
+
+# --- CT-004: responder ------------------------------------------------------------
+
+
+def test_responder_con_peso_manual_lo_aplica_al_objeto(db_session, cotizacion_id):
+    accion = _primera_foto(db_session, cotizacion_id).acciones_requeridas[0]
+
+    servicio.registrar_respuesta(
+        db_session,
+        cotizacion_id,
+        RespuestaAccion(accion_id=accion.id, metodo="peso_manual", peso_unitario_kg=12),
+    )
+
+    estado = servicio.recuperar_estado(db_session, cotizacion_id)
+    cajas = estado.inventario[1]
+    assert cajas.peso_unitario_kg.estimado == 12
+    assert cajas.origen_peso == "usuario"
+    assert cajas.requiere_revision is False
+    assert estado.acciones_pendientes == []
+    assert estado.estado == "awaiting_confirmation"
+
+
+def test_responder_dos_veces_da_409(db_session, cotizacion_id):
+    accion = _primera_foto(db_session, cotizacion_id).acciones_requeridas[0]
+    respuesta = RespuestaAccion(accion_id=accion.id, metodo="desconocido")
+    servicio.registrar_respuesta(db_session, cotizacion_id, respuesta)
+
+    with pytest.raises(AppError) as error:
+        servicio.registrar_respuesta(db_session, cotizacion_id, respuesta)
+
+    assert _codigo(error) == (409, "accion_resuelta")
+
+
+def test_responder_con_metodo_no_permitido_da_422(db_session, cotizacion_id):
+    _primera_foto(db_session, cotizacion_id)
+    solo_descripcion = {**PREGUNTA_CAJAS, "objeto_id": None, "metodos_permitidos": ["descripcion"]}
+    servicio.guardar_estado(
+        db_session,
+        cotizacion_id,
+        "awaiting_information",
+        acciones=[AccionRequerida(**solo_descripcion)],
+        grupo_id="sala-01",
+    )
+    accion_id = servicio.recuperar_estado(db_session, cotizacion_id).acciones_pendientes[0].id
+
+    with pytest.raises(AppError) as error:
+        servicio.registrar_respuesta(
+            db_session, cotizacion_id, RespuestaAccion(accion_id=accion_id, metodo="desconocido")
+        )
+
+    assert _codigo(error) == (422, "metodo_no_permitido")
+
+
+def test_responder_accion_inexistente_da_404(db_session, cotizacion_id):
+    with pytest.raises(AppError) as error:
+        servicio.registrar_respuesta(
+            db_session, cotizacion_id, RespuestaAccion(accion_id="act-999", metodo="desconocido")
+        )
+
+    assert _codigo(error) == (404, "accion_no_encontrada")
+
+
+@pytest.mark.parametrize(
+    "datos",
+    [
+        {"accion_id": "act-001", "metodo": "fotografia"},
+        {"accion_id": "act-001", "metodo": "descripcion"},
+        {"accion_id": "act-001", "metodo": "peso_manual"},
+    ],
+)
+def test_respuesta_incompleta_no_valida(datos):
+    with pytest.raises(ValidationError):
+        RespuestaAccion.model_validate(datos)
+
+
+# --- CT-004: confirmar ------------------------------------------------------------
+
+
+def test_confirmar_con_preguntas_pendientes_pasa_a_revision_manual(db_session, cotizacion_id):
+    primera = _primera_foto(db_session, cotizacion_id)
+
+    estado = servicio.confirmar_inventario(db_session, cotizacion_id, primera.objetos)
+
+    assert estado.estado == "manual_review"
+    assert "¿Qué contienen las cinco cajas?" in estado.motivo
+    assert estado.confirmada is True
+
+
+def test_confirmar_con_el_inventario_corregido_pasa_a_calcular(db_session, cotizacion_id):
+    sofa, cajas = _primera_foto(db_session, cotizacion_id).objetos
+    cajas_corregidas = ObjetoInventario.model_validate(
+        {
+            **cajas.model_dump(),
+            "cantidad": 3,
+            "contenido": "ropa",
+            "peso_unitario_kg": {"estimado": 9},
+            "origen_peso": "usuario",
+            "requiere_revision": False,
+        }
+    )
+    lampara = ObjetoInventario(nombre="Lámpara de pie", medidas_cm=(40, 40, 160), origen_medidas="usuario")
+
+    estado = servicio.confirmar_inventario(db_session, cotizacion_id, [sofa, cajas_corregidas, lampara])
+
+    assert estado.estado == "calculating"
+    assert estado.confirmada is True
+    assert estado.acciones_pendientes == []
+    assert [o.id for o in estado.inventario] == [sofa.id, cajas.id, "obj-003"]
+    assert estado.inventario[1].cantidad == 3
+    assert estado.version == 3  # crear = 1, primera foto = 2, confirmar con cambios = 3
+
+
+def test_borrar_una_linea_resuelve_su_pregunta(db_session, cotizacion_id):
+    sofa = _primera_foto(db_session, cotizacion_id).objetos[0]
+
+    estado = servicio.confirmar_inventario(db_session, cotizacion_id, [sofa])
+
+    assert estado.estado == "calculating"
+    assert [o.id for o in estado.inventario] == [sofa.id]
+
+
+def test_cambiar_el_traslado_invalida_la_confirmacion(db_session, cotizacion_id):
+    primera = _primera_foto(db_session, cotizacion_id)
+    confirmado = servicio.confirmar_inventario(db_session, cotizacion_id, primera.objetos)
+
+    cambiado = servicio.actualizar_traslado(
+        db_session, cotizacion_id, Traslado(**{**TRASLADO, "distancia_km": 35})
+    )
+
+    assert confirmado.confirmada is True
+    assert cambiado.confirmada is False
+    assert cambiado.version == confirmado.version + 1
+    assert cambiado.traslado.distancia_km == 35
+
+
+def test_mismo_traslado_no_sube_la_version(db_session, cotizacion_id):
+    estado = servicio.actualizar_traslado(db_session, cotizacion_id, Traslado(**TRASLADO))
+
+    assert estado.version == 1
+
+
+def test_calculando_no_acepta_cambios(db_session, cotizacion_id):
+    sofa = _primera_foto(db_session, cotizacion_id).objetos[0]
+    servicio.confirmar_inventario(db_session, cotizacion_id, [sofa])
+
+    with pytest.raises(AppError) as error:
+        servicio.registrar_intento(db_session, cotizacion_id, "cocina-01")
+
+    assert _codigo(error) == (409, "estado_incompatible")
+
+
+# --- HTTP -------------------------------------------------------------------------
+
+
+def test_crear_por_http(client):
+    respuesta = client.post("/api/cotizaciones", json={"tipo_servicio": "mudanza", "traslado": TRASLADO})
+
+    assert respuesta.status_code == 201
+    assert respuesta.json()["estado"] == "awaiting_images"
+
+
+def test_crear_por_http_no_acepta_empresa_del_cliente(client):
+    respuesta = client.post("/api/cotizaciones", json={"traslado": TRASLADO, "empresa_id": "otra"})
+
+    assert respuesta.status_code == 422
+    assert respuesta.json()["error"]["codigo"] == "validacion"
+
+
+def test_estado_resultado_y_listado_por_http(client, db_session, cotizacion_id):
+    _primera_foto(db_session, cotizacion_id)
+
+    estado = client.get(f"/api/cotizaciones/{cotizacion_id}/estado").json()
+    resultado = client.get(f"/api/cotizaciones/{cotizacion_id}").json()
+    listado = client.get("/api/cotizaciones", params={"estado": "awaiting_information"}).json()
+
+    assert estado["acciones_pendientes"][0]["id"] == "act-001"
+    assert resultado["estado"] == "awaiting_information"
+    assert resultado["precio"] is None
+    assert len(resultado["inventario"]) == 2
+    fila = next(f for f in listado if f["cotizacion_id"] == cotizacion_id)
+    assert fila["objetos"] == 2
+    assert fila["acciones_pendientes"] == 1
+
+
+def test_actualizar_traslado_por_http(client, cotizacion_id):
+    respuesta = client.put(
+        f"/api/cotizaciones/{cotizacion_id}/traslado", json={**TRASLADO, "distancia_km": None}
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.json()["traslado"]["distancia_km"] is None
+    assert respuesta.json()["version"] == 2
+
+
+def test_cotizacion_inexistente_da_404(client):
+    respuesta = client.get("/api/cotizaciones/COT-999999/estado")
+
+    assert respuesta.status_code == 404
+    assert respuesta.json()["error"]["codigo"] == "cotizacion_no_encontrada"

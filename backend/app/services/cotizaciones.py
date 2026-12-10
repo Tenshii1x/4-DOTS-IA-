@@ -1,0 +1,623 @@
+"""Estado persistente de las cotizaciones (CT-001, CT-002 y CT-004).
+
+P1 llama a estas funciones directo en Python desde sus rutas /api/ai/...:
+
+    from app.services import cotizaciones as cot
+
+    intento = cot.registrar_intento(db, "COT-000001", "sala-01")      # 1 o 2; la 3.ª da 409
+    ...                                                                 # analizar la foto
+    guardado = cot.guardar_analisis(db, resultado)                     # ResultadoAnalisis con IDs del servidor
+    db.commit()
+
+    # si el proveedor de IA falla, la toma no cuenta:
+    cot.anular_intento_por_fallo(db, "COT-000001", "sala-01"); db.commit()
+
+    # CT-004
+    cot.registrar_respuesta(db, "COT-000001", respuesta)                # valida la acción y el método
+    cot.guardar_estado(db, "COT-000001", "awaiting_confirmation",
+                       inventario=objetos_del_grupo, acciones=[], grupo_id="sala-01")
+    cot.confirmar_inventario(db, "COT-000001", inventario_editado)      # -> calculating o manual_review
+    db.commit()
+
+Las funciones hacen flush, no commit: quien llama hace db.commit() al final de su ruta,
+así varias operaciones quedan en una sola transacción. Los errores son AppError con el
+formato común (404 no existe, 409 estado incompatible, 422 dato inválido, 429 límite).
+"""
+
+from datetime import UTC, datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.errors import AppError
+from app.models import Accion, Cotizacion, Grupo, InventarioItem
+from app.models.cotizacion import MAX_INTENTOS_USUARIO
+from app.schemas.contrato import (
+    AccionRequerida,
+    Calidad,
+    CotizacionCreada,
+    Estado,
+    MetodoRespuesta,
+    ObjetoInventario,
+    OrigenDato,
+    PesoRango,
+    RespuestaAccion,
+    ResultadoAnalisis,
+    ResultadoCotizacion,
+    SolicitudCotizacion,
+    TipoAccion,
+    Traslado,
+)
+from app.schemas.cotizacion import EstadoCotizacion, GrupoEstado, ResumenCotizacion
+from app.services.catalogo import obtener_tipo_servicio
+
+# MVP: empresa fija. Nunca se toma un empresa_id del cliente.
+EMPRESA_DEMO = "demo"
+MAX_REINTENTOS_TECNICOS = 3
+
+# Estados que el agente no puede asignar con guardar_estado: los pone el cálculo.
+ESTADOS_DEL_CALCULO = {Estado.CALCULATING, Estado.COMPLETED}
+# En estos estados la cotización no acepta cambios.
+ESTADOS_BLOQUEADOS = {Estado.CALCULATING, Estado.COMPLETED}
+
+
+# --- Lectura -------------------------------------------------------------------
+
+
+def crear_cotizacion(db: Session, solicitud: SolicitudCotizacion) -> CotizacionCreada:
+    """CT-001: crea la solicitud con el traslado; queda esperando fotos."""
+    tipo = obtener_tipo_servicio(db, solicitud.tipo_servicio)
+    cotizacion = Cotizacion(
+        empresa_id=EMPRESA_DEMO,
+        tipo_servicio_id=tipo.id,
+        estado=Estado.AWAITING_IMAGES.value,
+        traslado=solicitud.traslado.model_dump(mode="json"),
+        version=1,
+        contador_objetos=0,
+        contador_acciones=0,
+    )
+    db.add(cotizacion)
+    db.flush()
+    db.refresh(cotizacion)
+    return CotizacionCreada(cotizacion_id=cotizacion.codigo, estado=Estado(cotizacion.estado))
+
+
+def recuperar_estado(db: Session, cotizacion_id: str) -> EstadoCotizacion:
+    """Todo lo que se sabe de la cotización: inventario, preguntas pendientes, grupos y estado."""
+    return _estado(_obtener(db, cotizacion_id))
+
+
+def obtener_resultado(db: Session, cotizacion_id: str) -> ResultadoCotizacion:
+    """CT-005 (GET /api/cotizaciones/{id}): estado, resultado del cálculo si existe e inventario."""
+    cotizacion = _obtener(db, cotizacion_id)
+    return ResultadoCotizacion.model_validate(
+        {
+            **(cotizacion.resultado or {}),
+            "cotizacion_id": cotizacion.codigo,
+            "estado": cotizacion.estado,
+            "motivo": cotizacion.motivo,
+            "inventario": [_a_objeto(item) for item in cotizacion.items],
+        }
+    )
+
+
+def listar_cotizaciones(
+    db: Session, estado: Estado | None = None, limite: int = 50
+) -> list[ResumenCotizacion]:
+    """Panel del negocio: solo las cotizaciones de la empresa actual, más recientes primero."""
+    objetos = (
+        select(func.count(InventarioItem.id))
+        .where(InventarioItem.cotizacion_id == Cotizacion.id)
+        .scalar_subquery()
+    )
+    pendientes = (
+        select(func.count(Accion.id))
+        .where(Accion.cotizacion_id == Cotizacion.id, Accion.resuelta.is_(False))
+        .scalar_subquery()
+    )
+    consulta = (
+        select(Cotizacion, objetos, pendientes)
+        .where(Cotizacion.empresa_id == EMPRESA_DEMO)
+        .order_by(Cotizacion.creado_en.desc(), Cotizacion.id.desc())
+        .limit(limite)
+    )
+    if estado is not None:
+        consulta = consulta.where(Cotizacion.estado == estado.value)
+    return [
+        ResumenCotizacion(
+            cotizacion_id=c.codigo,
+            tipo_servicio=c.tipo_servicio.codigo,
+            estado=Estado(c.estado),
+            objetos=n_objetos,
+            acciones_pendientes=n_pendientes,
+            creado_en=c.creado_en,
+            actualizado_en=c.actualizado_en,
+        )
+        for c, n_objetos, n_pendientes in db.execute(consulta)
+    ]
+
+
+# --- Tomas por grupo -------------------------------------------------------------
+
+
+def registrar_intento(db: Session, cotizacion_id: str, grupo_id: str) -> int:
+    """Cuenta una foto del usuario para el grupo y devuelve el número de intento (1 o 2).
+
+    La tercera foto del mismo grupo responde 409 intentos_agotados: el agente debe pasar
+    a revisión manual en vez de pedir otra.
+    """
+    cotizacion = _obtener(db, cotizacion_id, bloquear=True)
+    _exigir_editable(cotizacion)
+    grupo = _grupo(cotizacion, grupo_id, crear=True)
+    if grupo.intentos_usuario >= MAX_INTENTOS_USUARIO:
+        raise AppError(
+            409,
+            "intentos_agotados",
+            f"El grupo '{grupo_id}' ya tiene {MAX_INTENTOS_USUARIO} fotos; pasa a revisión manual",
+            {"grupo_id": grupo_id},
+        )
+    if grupo.reintentos_tecnicos >= MAX_REINTENTOS_TECNICOS:
+        raise AppError(
+            429,
+            "reintentos_agotados",
+            "El análisis falló demasiadas veces para este grupo; intenta más tarde",
+            {"grupo_id": grupo_id},
+        )
+    grupo.intentos_usuario += 1
+    cotizacion.estado = Estado.ANALYZING.value
+    cotizacion.motivo = None
+    db.flush()
+    return grupo.intentos_usuario
+
+
+def anular_intento_por_fallo(
+    db: Session,
+    cotizacion_id: str,
+    grupo_id: str,
+    motivo: str = "El análisis no se pudo completar; vuelve a intentarlo",
+) -> None:
+    """Un fallo técnico del proveedor no es una toma del usuario: la devuelve y lo cuenta aparte."""
+    cotizacion = _obtener(db, cotizacion_id, bloquear=True)
+    grupo = _grupo(cotizacion, grupo_id, crear=False)
+    grupo.intentos_usuario = max(0, grupo.intentos_usuario - 1)
+    grupo.reintentos_tecnicos += 1
+    cotizacion.estado = Estado.FAILED.value
+    cotizacion.motivo = motivo
+    db.flush()
+
+
+# --- Guardar estado ----------------------------------------------------------------
+
+
+def guardar_estado(
+    db: Session,
+    cotizacion_id: str,
+    estado: Estado | str,
+    inventario: list[ObjetoInventario] | None = None,
+    acciones: list[AccionRequerida] | None = None,
+    *,
+    grupo_id: str | None = None,
+    motivo: str | None = None,
+) -> EstadoCotizacion:
+    """Guarda lo que el agente sabe ahora. Firma de CT-005: guardar_estado(id, estado, inventario, acciones).
+
+    - grupo_id dado: inventario y acciones reemplazan solo los de ese grupo (una segunda
+      foto actualiza el grupo, no suma objetos repetidos). Sin grupo_id: toda la cotización.
+    - inventario=None o acciones=None: no se tocan.
+    - Los IDs que no son del servidor se reemplazan por obj-NNN / act-NNN, y el objeto_id
+      de las acciones se traduce al ID nuevo.
+    - Las acciones pendientes del alcance que ya no vienen quedan resueltas.
+    - motivo reemplaza al anterior (None lo borra).
+    """
+    estado = Estado(estado)
+    if estado in ESTADOS_DEL_CALCULO:
+        raise AppError(409, "estado_incompatible", f"El estado '{estado.value}' lo asigna el cálculo")
+
+    cotizacion = _obtener(db, cotizacion_id, bloquear=True)
+    _exigir_editable(cotizacion)
+    if grupo_id is not None:
+        _grupo(cotizacion, grupo_id, crear=True)
+
+    huella = _huella(cotizacion)
+    mapa: dict[str, str] = {}
+    if inventario is not None:
+        mapa = _reemplazar_inventario(cotizacion, inventario, grupo_id)
+    if acciones is not None:
+        _reemplazar_acciones(cotizacion, acciones, grupo_id, mapa)
+    _resolver_acciones_huerfanas(cotizacion)
+    if _huella(cotizacion) != huella:
+        cotizacion.version += 1
+
+    cotizacion.estado = estado.value
+    cotizacion.motivo = motivo
+    return _guardar_y_leer(db, cotizacion)
+
+
+def guardar_analisis(db: Session, resultado: ResultadoAnalisis) -> ResultadoAnalisis:
+    """Guarda el resultado de analizar una foto (CT-002) y lo devuelve con los IDs del servidor.
+
+    Si el grupo ya usó sus 2 fotos y aún falta evidencia (calidad 'repetir' u otra foto
+    pedida), pasa a manual_review: no se puede pedir una tercera.
+    """
+    estado, motivo = resultado.estado, resultado.motivo or None
+    cotizacion = _obtener(db, resultado.cotizacion_id)
+    grupo = next((g for g in cotizacion.grupos if g.grupo_id == resultado.grupo_id), None)
+    intento = grupo.intentos_usuario if grupo and grupo.intentos_usuario else resultado.intento
+    pide_otra_foto = resultado.calidad is Calidad.REPETIR or any(
+        a.tipo is TipoAccion.OTRA_FOTOGRAFIA for a in resultado.acciones_requeridas
+    )
+    if intento >= MAX_INTENTOS_USUARIO and pide_otra_foto:
+        estado = Estado.MANUAL_REVIEW
+        motivo = motivo or f"Se usaron las {MAX_INTENTOS_USUARIO} fotos del grupo y aún falta evidencia"
+
+    guardar_estado(
+        db,
+        resultado.cotizacion_id,
+        estado,
+        resultado.objetos,
+        resultado.acciones_requeridas,
+        grupo_id=resultado.grupo_id,
+        motivo=motivo,
+    )
+    cotizacion = _obtener(db, resultado.cotizacion_id)
+    return resultado.model_copy(
+        update={
+            "intento": intento,
+            "estado": estado,
+            "motivo": motivo or "",
+            "objetos": [_a_objeto(i) for i in cotizacion.items if i.grupo_id == resultado.grupo_id],
+            "acciones_requeridas": [
+                _a_accion(a)
+                for a in cotizacion.acciones
+                if not a.resuelta and a.grupo_id == resultado.grupo_id
+            ],
+        }
+    )
+
+
+def actualizar_traslado(db: Session, cotizacion_id: str, traslado: Traslado) -> EstadoCotizacion:
+    """Cambia los datos del traslado (p. ej. la distancia que quedó pendiente)."""
+    cotizacion = _obtener(db, cotizacion_id, bloquear=True)
+    _exigir_editable(cotizacion)
+    nuevo = traslado.model_dump(mode="json")
+    if nuevo != cotizacion.traslado:
+        cotizacion.traslado = nuevo
+        cotizacion.version += 1
+    return _guardar_y_leer(db, cotizacion)
+
+
+# --- CT-004 ---------------------------------------------------------------------
+
+
+def registrar_respuesta(db: Session, cotizacion_id: str, respuesta: RespuestaAccion) -> AccionRequerida:
+    """Valida y guarda la respuesta del usuario a una acción, y la marca como resuelta.
+
+    - peso_manual con objeto: el peso se aplica a ese objeto (origen 'usuario').
+    - desconocido: el peso no se inventa; el objeto queda con requiere_revision.
+    - descripcion: solo se guarda; P1 la interpreta y luego llama a guardar_estado.
+    """
+    cotizacion = _obtener(db, cotizacion_id, bloquear=True)
+    _exigir_editable(cotizacion)
+    accion = next((a for a in cotizacion.acciones if a.codigo == respuesta.accion_id), None)
+    if accion is None:
+        raise AppError(404, "accion_no_encontrada", f"No existe la acción '{respuesta.accion_id}'")
+    if accion.resuelta:
+        raise AppError(409, "accion_resuelta", f"La acción '{accion.codigo}' ya fue respondida")
+    if respuesta.metodo.value not in accion.metodos_permitidos:
+        raise AppError(
+            422,
+            "metodo_no_permitido",
+            f"La acción '{accion.codigo}' no acepta el método '{respuesta.metodo.value}'",
+            {"metodos_permitidos": accion.metodos_permitidos},
+        )
+
+    objeto = next((i for i in cotizacion.items if i.codigo == accion.objeto_id), None)
+    if objeto is not None and respuesta.metodo is MetodoRespuesta.PESO_MANUAL:
+        objeto.peso_min_kg = None
+        objeto.peso_estimado_kg = respuesta.peso_unitario_kg
+        objeto.peso_max_kg = None
+        objeto.origen_peso = OrigenDato.USUARIO.value
+        objeto.requiere_revision = objeto.largo_cm is None
+        cotizacion.version += 1
+    elif objeto is not None and respuesta.metodo is MetodoRespuesta.DESCONOCIDO:
+        objeto.requiere_revision = True
+
+    accion.resuelta = True
+    accion.resuelta_en = _ahora()
+    accion.respuesta = respuesta.model_dump(mode="json", exclude_none=True)
+    if cotizacion.estado == Estado.AWAITING_INFORMATION.value and not _bloqueos(cotizacion):
+        cotizacion.estado = Estado.AWAITING_CONFIRMATION.value
+    db.flush()
+    return _a_accion(accion)
+
+
+def confirmar_inventario(
+    db: Session, cotizacion_id: str, inventario: list[ObjetoInventario]
+) -> EstadoCotizacion:
+    """CT-004: guarda el inventario completo editado y lo confirma.
+
+    Las preguntas que el usuario ya atendió al editar (objeto borrado, o con medidas y
+    peso conocidos) se resuelven solas. Si aún quedan preguntas que bloquean, pasa a
+    manual_review con el motivo; si no, a calculating para que corra el cálculo (CT-005).
+    """
+    cotizacion = _obtener(db, cotizacion_id, bloquear=True)
+    _exigir_editable(cotizacion)
+    if cotizacion.estado == Estado.ANALYZING.value:
+        raise AppError(409, "estado_incompatible", "Espera a que termine el análisis de la foto")
+
+    huella = _huella(cotizacion)
+    _reemplazar_inventario(cotizacion, inventario, grupo_id=None)
+    _resolver_acciones_huerfanas(cotizacion)
+    _resolver_acciones_atendidas(cotizacion)
+    if _huella(cotizacion) != huella:
+        cotizacion.version += 1
+
+    cotizacion.confirmado_version = cotizacion.version
+    cotizacion.confirmado_en = _ahora()
+    bloqueos = _bloqueos(cotizacion)
+    if bloqueos:
+        cotizacion.estado = Estado.MANUAL_REVIEW.value
+        preguntas = "; ".join(a.pregunta for a in bloqueos)
+        cotizacion.motivo = f"Quedan preguntas sin resolver: {preguntas}"
+    else:
+        cotizacion.estado = Estado.CALCULATING.value
+        cotizacion.motivo = None
+    return _guardar_y_leer(db, cotizacion)
+
+
+# --- Internos -------------------------------------------------------------------
+
+
+def _ahora() -> datetime:
+    return datetime.now(UTC)
+
+
+def _obtener(db: Session, cotizacion_id: str, bloquear: bool = False) -> Cotizacion:
+    consulta = select(Cotizacion).where(
+        Cotizacion.codigo == cotizacion_id, Cotizacion.empresa_id == EMPRESA_DEMO
+    )
+    if bloquear:
+        # FOR UPDATE: dos peticiones a la misma cotización no se pisan los contadores.
+        consulta = consulta.with_for_update().execution_options(populate_existing=True)
+    cotizacion = db.scalar(consulta)
+    if cotizacion is None:
+        raise AppError(404, "cotizacion_no_encontrada", f"No existe la cotización '{cotizacion_id}'")
+    return cotizacion
+
+
+def _exigir_editable(cotizacion: Cotizacion) -> None:
+    if Estado(cotizacion.estado) in ESTADOS_BLOQUEADOS:
+        raise AppError(
+            409,
+            "estado_incompatible",
+            f"La cotización está en '{cotizacion.estado}' y ya no acepta cambios",
+            {"estado": cotizacion.estado},
+        )
+
+
+def _grupo(cotizacion: Cotizacion, grupo_id: str, crear: bool) -> Grupo:
+    grupo = next((g for g in cotizacion.grupos if g.grupo_id == grupo_id), None)
+    if grupo is None:
+        if not crear:
+            raise AppError(404, "grupo_no_encontrado", f"No existe el grupo '{grupo_id}'")
+        grupo = Grupo(grupo_id=grupo_id, intentos_usuario=0, reintentos_tecnicos=0)
+        cotizacion.grupos.append(grupo)
+    return grupo
+
+
+def _nuevo_codigo(cotizacion: Cotizacion, prefijo: str) -> str:
+    if prefijo == "obj":
+        cotizacion.contador_objetos += 1
+        numero = cotizacion.contador_objetos
+    else:
+        cotizacion.contador_acciones += 1
+        numero = cotizacion.contador_acciones
+    return f"{prefijo}-{numero:03d}"
+
+
+def _columnas(objeto: ObjetoInventario) -> dict:
+    largo, ancho, alto = objeto.medidas_cm or (None, None, None)
+    peso = objeto.peso_unitario_kg
+    return {
+        "grupo_id": objeto.grupo_id,
+        "catalogo_id": objeto.catalogo_id,
+        "nombre": objeto.nombre,
+        "categoria": objeto.categoria,
+        "cantidad": objeto.cantidad,
+        "largo_cm": largo,
+        "ancho_cm": ancho,
+        "alto_cm": alto,
+        "origen_medidas": objeto.origen_medidas.value,
+        "contenido": objeto.contenido,
+        "peso_min_kg": peso.min if peso else None,
+        "peso_estimado_kg": peso.estimado if peso else None,
+        "peso_max_kg": peso.max if peso else None,
+        "origen_peso": objeto.origen_peso.value,
+        "requiere_revision": objeto.requiere_revision,
+    }
+
+
+def _flotante(valor) -> float | None:
+    return float(valor) if valor is not None else None
+
+
+def _a_objeto(item: InventarioItem) -> ObjetoInventario:
+    medidas = None
+    if item.largo_cm is not None:
+        medidas = (float(item.largo_cm), float(item.ancho_cm), float(item.alto_cm))
+    peso = None
+    if item.peso_estimado_kg is not None:
+        peso = PesoRango(
+            min=_flotante(item.peso_min_kg),
+            estimado=float(item.peso_estimado_kg),
+            max=_flotante(item.peso_max_kg),
+        )
+    return ObjetoInventario(
+        id=item.codigo,
+        grupo_id=item.grupo_id,
+        catalogo_id=item.catalogo_id,
+        nombre=item.nombre,
+        categoria=item.categoria,
+        cantidad=item.cantidad,
+        medidas_cm=medidas,
+        origen_medidas=OrigenDato(item.origen_medidas),
+        contenido=item.contenido,
+        peso_unitario_kg=peso,
+        origen_peso=OrigenDato(item.origen_peso),
+        requiere_revision=bool(item.requiere_revision),
+    )
+
+
+def _a_accion(accion: Accion) -> AccionRequerida:
+    return AccionRequerida(
+        id=accion.codigo,
+        objeto_id=accion.objeto_id,
+        grupo_id=accion.grupo_id,
+        tipo=TipoAccion(accion.tipo),
+        pregunta=accion.pregunta,
+        metodos_permitidos=[MetodoRespuesta(m) for m in accion.metodos_permitidos],
+        bloquea_cotizacion=accion.bloquea_cotizacion,
+    )
+
+
+def _huella(cotizacion: Cotizacion) -> list:
+    """Foto del inventario para saber si cambió (y subir la versión)."""
+    return sorted(
+        (item.codigo, _a_objeto(item).model_dump_json()) for item in cotizacion.items
+    )
+
+
+def _reemplazar_inventario(
+    cotizacion: Cotizacion, objetos: list[ObjetoInventario], grupo_id: str | None
+) -> dict[str, str]:
+    """Deja el inventario del alcance igual a `objetos`. Devuelve {id recibido: id del servidor}."""
+    en_alcance = {
+        item.codigo: item
+        for item in cotizacion.items
+        if grupo_id is None or item.grupo_id == grupo_id
+    }
+    mapa: dict[str, str] = {}
+    conservados: set[str] = set()
+    for objeto in objetos:
+        if grupo_id is not None:
+            objeto = objeto.model_copy(update={"grupo_id": grupo_id})
+        fila = en_alcance.get(objeto.id) if objeto.id else None
+        if fila is None or fila.codigo in conservados:
+            fila = InventarioItem(codigo=_nuevo_codigo(cotizacion, "obj"))
+            cotizacion.items.append(fila)
+        for campo, valor in _columnas(objeto).items():
+            setattr(fila, campo, valor)
+        conservados.add(fila.codigo)
+        if objeto.id:
+            mapa[objeto.id] = fila.codigo
+    for codigo, fila in en_alcance.items():
+        if codigo not in conservados:
+            cotizacion.items.remove(fila)
+    return mapa
+
+
+def _reemplazar_acciones(
+    cotizacion: Cotizacion,
+    acciones: list[AccionRequerida],
+    grupo_id: str | None,
+    mapa: dict[str, str],
+) -> None:
+    pendientes = {
+        a.codigo: a
+        for a in cotizacion.acciones
+        if not a.resuelta and (grupo_id is None or a.grupo_id == grupo_id)
+    }
+    codigos_objetos = {item.codigo for item in cotizacion.items}
+    vigentes: set[str] = set()
+    for accion in acciones:
+        objeto_id = mapa.get(accion.objeto_id, accion.objeto_id) if accion.objeto_id else None
+        if objeto_id is not None and objeto_id not in codigos_objetos:
+            raise AppError(
+                422,
+                "accion_invalida",
+                f"La acción '{accion.id}' apunta a un objeto que no está en el inventario",
+                {"accion_id": accion.id, "objeto_id": accion.objeto_id},
+            )
+        fila = pendientes.get(accion.id)
+        if fila is None or fila.codigo in vigentes:
+            fila = Accion(codigo=_nuevo_codigo(cotizacion, "act"), resuelta=False)
+            cotizacion.acciones.append(fila)
+        fila.grupo_id = grupo_id or accion.grupo_id
+        fila.objeto_id = objeto_id
+        fila.tipo = accion.tipo.value
+        fila.pregunta = accion.pregunta
+        fila.metodos_permitidos = [m.value for m in accion.metodos_permitidos]
+        fila.bloquea_cotizacion = accion.bloquea_cotizacion
+        vigentes.add(fila.codigo)
+    for codigo, fila in pendientes.items():
+        if codigo not in vigentes:
+            _resolver(fila, "ya_no_aplica")
+
+
+def _resolver(accion: Accion, motivo: str) -> None:
+    accion.resuelta = True
+    accion.resuelta_en = _ahora()
+    accion.respuesta = {"resuelta_por": motivo}
+
+
+def _resolver_acciones_huerfanas(cotizacion: Cotizacion) -> None:
+    """Una pregunta sobre un objeto que ya no está en el inventario deja de aplicar."""
+    codigos = {item.codigo for item in cotizacion.items}
+    for accion in cotizacion.acciones:
+        if not accion.resuelta and accion.objeto_id is not None and accion.objeto_id not in codigos:
+            _resolver(accion, "objeto_eliminado")
+
+
+def _resolver_acciones_atendidas(cotizacion: Cotizacion) -> None:
+    """Una pregunta queda atendida si su objeto ya tiene medidas y peso y no pide revisión."""
+    items = {item.codigo: item for item in cotizacion.items}
+    for accion in cotizacion.acciones:
+        item = items.get(accion.objeto_id) if accion.objeto_id else None
+        if (
+            not accion.resuelta
+            and item is not None
+            and item.largo_cm is not None
+            and item.peso_estimado_kg is not None
+            and not item.requiere_revision
+        ):
+            _resolver(accion, "inventario_editado")
+
+
+def _bloqueos(cotizacion: Cotizacion) -> list[Accion]:
+    return [a for a in cotizacion.acciones if not a.resuelta and a.bloquea_cotizacion]
+
+
+def _guardar_y_leer(db: Session, cotizacion: Cotizacion) -> EstadoCotizacion:
+    db.flush()
+    # Relee de la BD: lo que se devuelve es lo que quedó guardado (con redondeos de NUMERIC).
+    db.refresh(cotizacion)
+    for relacion in (cotizacion.items, cotizacion.acciones, cotizacion.grupos):
+        for fila in relacion:
+            db.refresh(fila)
+    return _estado(cotizacion)
+
+
+def _estado(cotizacion: Cotizacion) -> EstadoCotizacion:
+    return EstadoCotizacion(
+        cotizacion_id=cotizacion.codigo,
+        tipo_servicio=cotizacion.tipo_servicio.codigo,
+        estado=Estado(cotizacion.estado),
+        motivo=cotizacion.motivo,
+        traslado=Traslado.model_validate(cotizacion.traslado),
+        grupos=[
+            GrupoEstado(
+                grupo_id=g.grupo_id,
+                intentos_usuario=g.intentos_usuario,
+                intentos_restantes=max(0, MAX_INTENTOS_USUARIO - g.intentos_usuario),
+                reintentos_tecnicos=g.reintentos_tecnicos,
+            )
+            for g in cotizacion.grupos
+        ],
+        inventario=[_a_objeto(item) for item in cotizacion.items],
+        acciones_pendientes=[_a_accion(a) for a in cotizacion.acciones if not a.resuelta],
+        version=cotizacion.version,
+        confirmada=cotizacion.confirmada,
+        confirmado_en=cotizacion.confirmado_en,
+        creado_en=cotizacion.creado_en,
+        actualizado_en=cotizacion.actualizado_en,
+    )
