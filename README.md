@@ -32,6 +32,7 @@ docker compose --profile tools up -d      # opcional: adminer para ver la BD
 - Los valores por defecto ya funcionan; copia `.env.example` a `.env` solo si necesitas cambiar algo.
 - Las migraciones de la BD corren solas al arrancar el backend.
 - Pruebas del backend: `docker compose exec backend pytest`
+- Dependencias de Python: `backend/requirements.txt` (backend), `backend/requirements-ai.txt` (agente, P1) y `backend/requirements-dev.txt` (pruebas). Tras cambiarlas: `docker compose up -d --build backend`.
 - Borrar la BD local y empezar de cero: `docker compose down -v`
 
 ## Cómo trabajamos en git
@@ -44,5 +45,5 @@ docker compose --profile tools up -d      # opcional: adminer para ver la BD
 
 ## Estado
 
-- Backend: esqueleto con `/health`, formato de errores y contrato JSON (`POST /api/v1/contrato/validar`).
-- Pendiente: catálogo, cálculo y tarifas, PDF y casos (ver el plan de P2).
+- Backend: esqueleto con `/health`, formato de errores y esquemas de los contratos CT-001 a CT-006 de P1 (`backend/app/schemas/contrato.py`). `POST /api/contrato/validar` comprueba una respuesta CT-002.
+- Pendiente: catálogo y vehículos, persistencia de cotizaciones, cálculo, PDF, casos y consumo de IA (ver el plan de P2).
