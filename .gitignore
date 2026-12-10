@@ -1,0 +1,20 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+
+# Build and test artifacts
+ dist/
+build/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
