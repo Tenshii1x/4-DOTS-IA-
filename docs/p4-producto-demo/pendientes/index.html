@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pendientes de Andy · P4 · Cotiza Carga</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#13203B; --naranja:#F2894B; --naranja-osc:#C4541A; --crema:#F4F1EA; --papel:#FFFDF8;
+    --verde:#1F7A6B; --morado:#6B3FA0; --linea:#E3DDD0; --texto:#1C2433; --suave:#5B6475;
+    --r:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--crema);color:var(--texto);font:15px/1.5 Inter,system-ui,sans-serif}
+  header{background:var(--navy);color:#fff;padding:28px 20px 22px}
+  .wrap{max-width:920px;margin:0 auto;padding:0 20px}
+  header .wrap{padding:0}
+  .eyebrow{font:600 12px/1 Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--naranja)}
+  h1{font:700 clamp(26px,4vw,38px)/1.1 "Space Grotesk",sans-serif;margin:10px 0 8px}
+  h1 em{font-style:normal;color:var(--naranja)}
+  .sub{color:#C9D1E0;margin:0;max-width:640px}
+  .barra-total{margin-top:18px;display:flex;align-items:center;gap:12px}
+  .barra{flex:1;height:10px;background:rgba(255,255,255,.14);border-radius:99px;overflow:hidden}
+  .barra i{display:block;height:100%;width:0;background:var(--naranja);transition:width .3s}
+  .barra-total b{font:700 15px "Space Grotesk";min-width:52px;text-align:right}
+  .filtros{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 4px}
+  .filtros button{font:600 13px Inter;border:1px solid var(--linea);background:var(--papel);color:var(--texto);padding:7px 14px;border-radius:99px;cursor:pointer}
+  .filtros button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+  section.dia{margin:22px 0}
+  .dia-cab{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:2px solid var(--navy);padding-bottom:6px}
+  .dia-cab h2{font:700 21px "Space Grotesk";margin:0}
+  .dia-cab span{color:var(--suave);font-size:13px}
+  .hito{margin:10px 0 0;padding:8px 12px;background:#FCE7DA;border-left:4px solid var(--naranja-osc);border-radius:6px;font-size:13.5px}
+  ul.pasos{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+  li.paso{background:var(--papel);border:1px solid var(--linea);border-radius:var(--r);padding:12px 14px;display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start}
+  li.paso.hecho{opacity:.55}
+  li.paso.hecho .titulo{text-decoration:line-through}
+  li.paso input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--verde);cursor:pointer}
+  .titulo{font-weight:600}
+  .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .chip{font:600 11.5px Inter;padding:2px 9px;border-radius:99px;background:#EDE8DC;color:var(--texto)}
+  .chip.andy{background:var(--naranja);color:#fff}
+  .chip.codex{background:var(--verde);color:#fff}
+  .chip.claude{background:var(--morado);color:#fff}
+  .chip.equipo{background:var(--navy);color:#fff}
+  .listo{font-size:13px;color:var(--suave);margin-top:4px}
+  .listo b{color:var(--texto);font-weight:600}
+  code{font:12.5px ui-monospace,Consolas,monospace;background:#EDE8DC;padding:1px 5px;border-radius:4px}
+  .caja{background:var(--papel);border:1px solid var(--linea);border-radius:var(--r);padding:16px 18px;margin:22px 0}
+  .caja h2{font:700 19px "Space Grotesk";margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--linea);vertical-align:top}
+  th{font-weight:600;color:var(--suave);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  td.n{font:700 14px "Space Grotesk";white-space:nowrap}
+  .solo-tu ol{margin:0;padding-left:20px}
+  .solo-tu li{margin:4px 0}
+  footer{color:var(--suave);font-size:12.5px;padding:10px 0 40px}
+  [hidden]{display:none!important}
+  @media (max-width:560px){ .dia-cab{flex-direction:column;align-items:flex-start;gap:2px} }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="eyebrow">Deskathon de Pasho · Cotiza Carga · P4 Producto y demo</div>
+    <h1>Pendientes de Andy, <em>paso a paso</em></h1>
+    <p class="sub">Del miércoles 10 al sábado 13 de diciembre. Marca cada paso cuando esté listo; se guarda en este navegador. Naranja = lo haces tú. Verde = Codex. Morado = Claude.</p>
+    <div class="barra-total"><div class="barra"><i id="progreso"></i></div><b id="porcentaje">0 %</b></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="filtros" role="group" aria-label="Filtrar pasos">
+    <button type="button" data-filtro="todo" aria-pressed="true">Todo</button>
+    <button type="button" data-filtro="andy" aria-pressed="false">Solo lo mío</button>
+    <button type="button" data-filtro="agentes" aria-pressed="false">Lo que avanzan los agentes</button>
+    <button type="button" data-filtro="pendiente" aria-pressed="false">Sin marcar</button>
+  </div>
+
+  <div id="dias"></div>
+
+  <div class="caja solo-tu">
+    <h2>Solo tú puedes hacer esto</h2>
+    <ol>
+      <li>Preguntar a la organización la <b>hora exacta de entrega</b>, el formato del video y cómo se instala un panel.</li>
+      <li>Tomar las <b>fotos reales</b> con tu celular (una mala a propósito).</li>
+      <li>Abrir Blender y apretar <b>«Start MCP Server»</b>.</li>
+      <li>Grabar el <b>recorrido de 60 s</b> cuando el sistema funcione.</li>
+      <li>Poner tu <b>voz</b> al video.</li>
+      <li><b>Ensayar</b> el pitch de 3 minutos con cronómetro.</li>
+    </ol>
+  </div>
+
+  <div class="caja">
+    <h2>Cómo nos califican y dónde estamos (estimado)</h2>
+    <table>
+      <thead><tr><th>Criterio</th><th>Pts</th><th>Estimado</th><th>Qué lo sube (y qué te toca)</th></tr></thead>
+      <tbody>
+        <tr><td>Resultado de punta a punta</td><td class="n">30</td><td>24–27</td><td>Los 3 casos tienen que funcionar en vivo, con un resultado guardado de respaldo. <b>Tus fotos y casos.</b></td></tr>
+        <tr><td>Los agentes hacen el trabajo</td><td class="n">25</td><td>17–21</td><td>Que se vea en pantalla qué decidió el agente. <b>Los rótulos del video.</b></td></tr>
+        <tr><td>Para el consumidor</td><td class="n">20</td><td>16–18</td><td>Lenguaje simple y uso desde el celular.</td></tr>
+        <tr><td>Originalidad</td><td class="n">15</td><td>8–11</td><td>El inventario por foto ya existe para empresas. Lo nuevo: el agente pide la foto que falta, termina el trabajo y está el espacio de retorno. <b>Decirlo en el pitch.</b></td></tr>
+        <tr><td>Video y descripción</td><td class="n">10</td><td>7–9</td><td>Claridad en 2:00. El 3D le da presentación, pero no suma por sí solo.</td></tr>
+        <tr><td>Extra: panel en Deska</td><td class="n">+10</td><td>0–10</td><td>Formato resuelto: el molde es «Pizarra» de Pasho. <b>Nota para P3.</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>Repo del equipo: <code>Tenshii1x/4-DOTS-IA-</code> · rama de P4: <code>feature/p4-producto-demo</code> (sale de <code>develop</code>) · todo lo de P4 en <code>docs/p4-producto-demo/</code> y <code>database/catalogo/</code>.</footer>
+</main>
+
+<script>
+const DIAS = [
+  { id:"mie", titulo:"Hoy · miércoles 10/12", fase:"Fase 1 · Base (horas 0 a 8)",
+    hito:"Hito hora 8: una foto devuelve la lista de objetos en pantalla (lo arma P1 y P3).",
+    pasos:[
+      {id:"org", quien:"andy", t:"Preguntar a la organización: hora exacta de entrega del sábado, formato del video (¿2:00 máx.?), modelos de IA permitidos, cómo instalar un panel en modo desarrollo y cómo declarar acciones.", min:"15 min", listo:"respuestas pegadas en el grupo del equipo"},
+      {id:"nota-p3", quien:"andy", t:"Pasarle a P3 la nota del panel de Deska.", min:"5 min", listo:"P3 la leyó", archivo:"docs/p4-producto-demo/NOTA_PANEL_DESKA_PARA_P3.md"},
+      {id:"deska", quien:"andy", t:"Reconectar Deska (se cayó la conexión) para que Claude abra las tareas de Codex y guarde este artefacto.", min:"2 min", listo:"Claude confirma que abrió las tareas"},
+      {id:"datos", quien:"codex", tarea:"Codex Andy", t:"Catálogo de medidas reales (unos 40 muebles y cajas, y materiales) y los 3 camiones con tarifas de ejemplo en US$.", min:"plan: 2 h", listo:"los JSON se abren y el cálculo de referencia corre", archivo:"database/catalogo/"},
+      {id:"textos", quien:"codex", tarea:"Codex Andy", t:"Guion del video de 2:00, rótulos de las decisiones del agente, descripción del proyecto y pitch de 3 minutos.", min:"plan: 2.5 h", listo:"la voz cabe en 2:00 (≈260 palabras)", archivo:"docs/p4-producto-demo/textos/"},
+      {id:"plantilla", quien:"claude", tarea:"Claude", t:"Plantilla del video en Remotion: 5 bloques, celular 3D con el recorrido EN BLANCO (espacio reservado), rótulos y subtítulos.", min:"—", listo:"5 imágenes de muestra, una por bloque", archivo:"docs/p4-producto-demo/video/"},
+      {id:"blender-bajar", quien:"claude", tarea:"Claude", t:"Bajar Blender 5.3.1 portable (sin instalar ni permisos de administrador), comprobar el archivo y dejar listo el conector MCP.", min:"—", listo:"Blender abre", archivo:"C:\\Users\\Usuario\\Apps\\"},
+      {id:"rev-guion", quien:"andy", t:"Leer el guion del video y decir qué cambia.", min:"10 min", listo:"guion aprobado"}
+    ]},
+  { id:"jue", titulo:"Jueves 11/12", fase:"Fase 2 · Flujo (horas 8 a 20)",
+    hito:"Hito hora 20: de la foto al PDF y al caso registrado (lo prueba el equipo).",
+    pasos:[
+      {id:"casos", quien:"codex", tarea:"Codex Guillermo", t:"3 casos de demo: sala (foto buena), dormitorio (foto mala a propósito y segunda toma) y materiales. Cada uno con su guía de foto, el JSON esperado y el precio calculado.", min:"plan: 1.5 h", listo:"el script de verificación cuadra los precios", archivo:"docs/p4-producto-demo/casos_demo/"},
+      {id:"fotos", quien:"andy", t:"Tomar las fotos reales con el celular siguiendo la guía de cada caso (de día, horizontal, la foto mala con el ropero tapado).", min:"1 h", listo:"fotos guardadas en casos_demo/fotos/", archivo:"docs/p4-producto-demo/casos_demo/fotos/"},
+      {id:"fotos-p1", quien:"andy", t:"Pasarle a P1 las fotos y las respuestas esperadas, para que pruebe el prompt de visión con datos reales.", min:"10 min", listo:"P1 confirmó"},
+      {id:"blender-start", quien:"andy", t:"Abrir Blender, activar el complemento «MCP for Blender» y apretar «Start MCP Server» (tecla N → pestaña MCP). Cierra otras apps antes: la PC tiene 8 GB.", min:"5 min", listo:"Claude ve Blender"},
+      {id:"blender-tomas", quien:"claude", tarea:"Claude + Blender MCP", t:"2 o 3 tomas 3D low-poly (casa y camión; muebles que vuelan al camión), render Eevee 1080p. Máximo 3 horas; si se traba, quedan las tomas de reemplazo de Remotion.", min:"máx. 3 h", listo:"clips en video/public/clips/", archivo:"docs/p4-producto-demo/video/public/clips/"},
+      {id:"voz-borrador", quien:"andy", t:"Grabar un borrador de la voz con el celular en un lugar silencioso.", min:"30 min", listo:"voz.mp3 en video/public/", archivo:"docs/p4-producto-demo/video/public/voz.mp3"}
+    ]},
+  { id:"vie", titulo:"Viernes 12/12", fase:"Fase 3 · Panel (horas 20 a 30). En la hora 30 se congela el código.",
+    hito:"Hito hora 30: código congelado; solo arreglos de la demo.",
+    pasos:[
+      {id:"probar", quien:"andy", t:"Probar los 3 casos en el sistema real con tus fotos. Anotar diferencias con lo esperado y guardar un resultado bueno (PDF + captura) como respaldo.", min:"1 h", listo:"3 casos probados y respaldo guardado"},
+      {id:"recorrido", quien:"andy", t:"Grabar el recorrido del sistema de 60 s (pantalla 1920×1080) siguiendo la lista de tomas del guion.", min:"1 h", listo:"recorrido.mp4 en video/public/", archivo:"docs/p4-producto-demo/video/public/recorrido.mp4"},
+      {id:"v1", quien:"claude", tarea:"Claude", t:"Ajustar los tiempos de los rótulos al recorrido real y sacar la versión 1 del video.", min:"—", listo:"video v1 de 2:00 o menos"},
+      {id:"rev-v1", quien:"andy", t:"Ver la versión 1 y pedir cambios.", min:"15 min", listo:"lista de cambios enviada"}
+    ]},
+  { id:"sab", titulo:"Sábado 13/12 · entrega", fase:"Fase 4 · Entrega",
+    hito:"Hito: video y descripción entregados antes de la hora [ESPACIO: confirmar con la organización].",
+    pasos:[
+      {id:"voz-final", quien:"andy", t:"Grabar la voz final sobre la versión 1.", min:"30 min", listo:"voz.mp3 final"},
+      {id:"final", quien:"claude", tarea:"Claude", t:"Render final del video (2:00 o menos) y revisión de la descripción.", min:"—", listo:"cotiza-carga.mp4 final"},
+      {id:"descripcion", quien:"andy", t:"Revisar la descripción del proyecto y pegarla en el formulario de entrega.", min:"15 min", listo:"descripción enviada", archivo:"docs/p4-producto-demo/textos/descripcion_proyecto.md"},
+      {id:"ensayo", quien:"andy", t:"Ensayar el pitch de 3 minutos dos veces con cronómetro, con el plan B a la mano (resultado guardado).", min:"1 h", listo:"dos ensayos bajo 3:00", archivo:"docs/p4-producto-demo/textos/pitch_3min.md"},
+      {id:"entregar", quien:"equipo", t:"Entregar video + descripción.", min:"—", listo:"confirmación de la organización"}
+    ]}
+];
+
+const CLAVE = "cotiza-carga-p4-pendientes-v1";
+const marcado = JSON.parse(localStorage.getItem(CLAVE) || "{}");
+let filtro = "todo";
+const etiqueta = {andy:"Tú", codex:"Codex", claude:"Claude", equipo:"Equipo"};
+
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+
+function pintar(){
+  const cont = document.getElementById("dias");
+  cont.innerHTML = DIAS.map(d=>{
+    const visibles = d.pasos.filter(p=>
+      filtro==="todo" ||
+      (filtro==="andy" && p.quien==="andy") ||
+      (filtro==="agentes" && (p.quien==="codex"||p.quien==="claude")) ||
+      (filtro==="pendiente" && !marcado[p.id]));
+    if(!visibles.length) return "";
+    const hechos = d.pasos.filter(p=>marcado[p.id]).length;
+    return `<section class="dia" aria-labelledby="t-${d.id}">
+      <div class="dia-cab"><h2 id="t-${d.id}">${esc(d.titulo)}</h2><span>${esc(d.fase)} · ${hechos}/${d.pasos.length}</span></div>
+      <p class="hito">${esc(d.hito)}</p>
+      <ul class="pasos">${visibles.map(p=>`
+        <li class="paso ${marcado[p.id]?"hecho":""}">
+          <input type="checkbox" id="c-${p.id}" data-id="${p.id}" ${marcado[p.id]?"checked":""}>
+          <label for="c-${p.id}">
+            <div class="titulo">${esc(p.t)}</div>
+            <div class="meta">
+              <span class="chip ${p.quien}">${p.tarea ? esc(p.tarea) : etiqueta[p.quien]}</span>
+              <span class="chip">${esc(p.min)}</span>
+              ${p.archivo?`<code>${esc(p.archivo)}</code>`:""}
+            </div>
+            <div class="listo"><b>Listo cuando:</b> ${esc(p.listo)}</div>
+          </label>
+        </li>`).join("")}</ul>
+    </section>`;
+  }).join("");
+  const total = DIAS.reduce((n,d)=>n+d.pasos.length,0);
+  const hechos = DIAS.reduce((n,d)=>n+d.pasos.filter(p=>marcado[p.id]).length,0);
+  const pct = Math.round(hechos*100/total);
+  document.getElementById("progreso").style.width = pct+"%";
+  document.getElementById("porcentaje").textContent = pct+" %";
+}
+
+document.addEventListener("change",e=>{
+  if(e.target.matches('input[type="checkbox"][data-id]')){
+    const id = e.target.dataset.id;
+    if(e.target.checked) marcado[id]=true; else delete marcado[id];
+    try{ localStorage.setItem(CLAVE, JSON.stringify(marcado)); }catch(_){}
+    pintar();
+  }
+});
+document.querySelectorAll(".filtros button").forEach(b=>b.addEventListener("click",()=>{
+  filtro = b.dataset.filtro;
+  document.querySelectorAll(".filtros button").forEach(x=>x.setAttribute("aria-pressed", String(x===b)));
+  pintar();
+}));
+pintar();
+</script>
+</body>
+</html>
