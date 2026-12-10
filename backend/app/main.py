@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.errors import register_error_handlers
-from app.routers import contrato, health
+from app.routers import catalogo, contrato, health
 
 settings = get_settings()
 
@@ -28,4 +28,5 @@ app.include_router(health.router)
 # Todas las rutas de negocio de P2 cuelgan de /api (las del agente de P1, de /api/ai)
 api = APIRouter(prefix="/api")
 api.include_router(contrato.router)
+api.include_router(catalogo.router)
 app.include_router(api)
