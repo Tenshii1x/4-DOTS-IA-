@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "duracion_total_s": 120,
+  "frase_pitch": "Sube fotos de lo que quieres mover y en segundos sabes qué camión necesitas y cuánto te va a costar.",
+  "bloques": [
+    {
+      "id": "problema",
+      "inicio_s": 0,
+      "fin_s": 18,
+      "titulo": "Cotizar una mudanza sigue siendo a ojo",
+      "subtitulo": "Y cada error lo paga alguien.",
+      "pasos": [
+        "Precios que no coinciden",
+        "Camión mal calculado",
+        "Visitas que toman días"
+      ]
+    },
+    {
+      "id": "solucion",
+      "inicio_s": 18,
+      "fin_s": 35,
+      "titulo": "Cotiza Carga",
+      "subtitulo": "Un agente que mira tus fotos y decide como un experto.",
+      "pasos": [
+        "Recibe las fotos",
+        "Comprueba la evidencia",
+        "Busca las medidas",
+        "Calcula y decide",
+        "Genera el PDF",
+        "Registra el caso"
+      ]
+    },
+    {
+      "id": "recorrido",
+      "inicio_s": 35,
+      "fin_s": 95,
+      "titulo": "Así trabaja el agente",
+      "subtitulo": "Una cotización real, de principio a fin."
+    },
+    {
+      "id": "impacto",
+      "inicio_s": 95,
+      "fin_s": 110,
+      "titulo": "Un mismo motor, tres negocios",
+      "subtitulo": "También como panel en Deska",
+      "productos": [
+        { "nombre": "Cotiza Mudanza", "quien_paga": "La empresa de mudanzas, por cotización" },
+        { "nombre": "Flete para emprendedores", "quien_paga": "El emprendedor, por envío" },
+        { "nombre": "Espacio de retorno", "quien_paga": "El transportista, por viaje de vuelta lleno" }
+      ]
+    },
+    {
+      "id": "cierre",
+      "inicio_s": 110,
+      "fin_s": 120,
+      "titulo": "Cotiza Carga",
+      "subtitulo": "Sube fotos de lo que quieres mover y en segundos sabes qué camión necesitas y cuánto te va a costar.",
+      "equipo": "4 DOTS IA"
+    }
+  ],
+  "rotulos_recorrido": [
+    { "inicio_s": 1, "fin_s": 6, "texto": "Recibe 6 fotos de la sala y el dormitorio", "tipo": "paso" },
+    { "inicio_s": 7, "fin_s": 13, "texto": "Pedí otra foto: el ropero queda tapado", "tipo": "decision" },
+    { "inicio_s": 14, "fin_s": 20, "texto": "Reconoce 14 objetos y busca sus medidas", "tipo": "paso" },
+    { "inicio_s": 21, "fin_s": 27, "texto": "Marqué la refrigeradora como frágil: viaja de pie", "tipo": "decision" },
+    { "inicio_s": 28, "fin_s": 35, "texto": "Elegí el camión mediano: 11.8 m³ con margen", "tipo": "decision" },
+    { "inicio_s": 36, "fin_s": 43, "texto": "Calcula el rango de precio con distancia y pisos", "tipo": "paso" },
+    { "inicio_s": 44, "fin_s": 51, "texto": "Genera el PDF con el rango y el detalle", "tipo": "paso" },
+    { "inicio_s": 52, "fin_s": 59, "texto": "Registra el caso con su número de seguimiento", "tipo": "paso" }
+  ],
+  "subtitulos_voz": [
+    { "inicio_s": 0.5, "fin_s": 4.5, "texto": "¿Alguna vez cotizaste una mudanza?" },
+    { "inicio_s": 4.8, "fin_s": 10, "texto": "Tres empresas, tres precios distintos, y nadie vio tus cosas." },
+    { "inicio_s": 10.3, "fin_s": 17.5, "texto": "El camión llega chico, o la visita tarda días en llegar." },
+    { "inicio_s": 18.5, "fin_s": 24, "texto": "Con Cotiza Carga solo subes fotos de lo que quieres mover." },
+    { "inicio_s": 24.3, "fin_s": 34.5, "texto": "El agente revisa, mide, calcula y te entrega un PDF con el precio." },
+    { "inicio_s": 36, "fin_s": 42, "texto": "Mira cómo trabaja con una mudanza real." },
+    { "inicio_s": 42.5, "fin_s": 48, "texto": "Si una foto no basta, pide otra. No adivina." },
+    { "inicio_s": 63, "fin_s": 70, "texto": "Con las medidas, elige el camión y deja margen." },
+    { "inicio_s": 78, "fin_s": 86, "texto": "Al final entrega el PDF y registra el caso." },
+    { "inicio_s": 96, "fin_s": 103, "texto": "El mismo motor sirve a mudanzas, emprendedores y transportistas." },
+    { "inicio_s": 103.3, "fin_s": 109.5, "texto": "Y funciona también como panel dentro de Deska." },
+    { "inicio_s": 110.5, "fin_s": 118, "texto": "Cotiza Carga. Sube fotos y sabes cuánto te va a costar." }
+  ]
+}
