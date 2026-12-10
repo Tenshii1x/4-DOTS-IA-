@@ -25,7 +25,7 @@ register_error_handlers(app)
 
 app.include_router(health.router)
 
-# Todas las rutas de negocio cuelgan de /api/v1
-api_v1 = APIRouter(prefix="/api/v1")
-api_v1.include_router(contrato.router)
-app.include_router(api_v1)
+# Todas las rutas de negocio de P2 cuelgan de /api (las del agente de P1, de /api/ai)
+api = APIRouter(prefix="/api")
+api.include_router(contrato.router)
+app.include_router(api)

@@ -6,7 +6,7 @@ def test_health_responde_ok_con_base_de_datos(client):
 
 
 def test_ruta_inexistente_usa_formato_de_error(client):
-    respuesta = client.get("/api/v1/no-existe")
+    respuesta = client.get("/api/no-existe")
 
     assert respuesta.status_code == 404
     assert respuesta.json()["error"]["codigo"] == "no_encontrado"

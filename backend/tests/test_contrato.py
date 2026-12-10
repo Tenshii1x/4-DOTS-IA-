@@ -1,57 +1,113 @@
+import json
+from datetime import UTC, datetime
+from decimal import Decimal
+
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.contrato import Calidad, ResultadoVision
+from app.schemas.contrato import (
+    Calidad,
+    EventoConsumoIA,
+    ObjetoInventario,
+    OrigenDato,
+    PrecioRango,
+    ResultadoAnalisis,
+    SolicitudCotizacion,
+)
 
-URL = "/api/v1/contrato/validar"
+URL = "/api/contrato/validar"
 
-RESULTADO_OK = {
-    "tipo_servicio": "mudanza",
+SOFA = {
+    "id": "obj-001",
+    "grupo_id": "sala-01",
+    "catalogo_id": "sofa-3-plazas",
+    "nombre": "Sofá de 3 plazas",
+    "categoria": "sala",
+    "cantidad": 1,
+    "medidas_cm": [200, 90, 85],
+    "origen_medidas": "catalogo",
+    "contenido": None,
+    "peso_unitario_kg": {"min": 45, "estimado": 65, "max": 85},
+    "origen_peso": "catalogo",
+    "requiere_revision": False,
+}
+
+CAJAS = {
+    "id": "obj-002",
+    "grupo_id": "sala-01",
+    "catalogo_id": "caja-mediana",
+    "nombre": "Caja mediana",
+    "categoria": "cajas",
+    "cantidad": 5,
+    "medidas_cm": [60, 40, 40],
+    "origen_medidas": "catalogo",
+    "contenido": None,
+    "peso_unitario_kg": None,
+    "origen_peso": "desconocido",
+    "requiere_revision": True,
+}
+
+RESULTADO_CT002 = {
+    "cotizacion_id": "COT-001",
+    "grupo_id": "sala-01",
+    "intento": 1,
+    "estado": "awaiting_information",
     "calidad": "ok",
-    "motivo": None,
-    "objetos": [
+    "motivo": "",
+    "objetos": [SOFA, CAJAS],
+    "acciones_requeridas": [
         {
-            "nombre": "sofá 3 plazas",
-            "cantidad": 1,
-            "medidas": {"largo_cm": 210, "ancho_cm": 90, "alto_cm": 85},
-            "peso_kg": 45,
-            "estimado": False,
+            "id": "act-001",
+            "objeto_id": "obj-002",
+            "grupo_id": "sala-01",
+            "tipo": "confirmar_contenido",
+            "pregunta": "¿Qué contienen las cinco cajas?",
+            "metodos_permitidos": ["descripcion", "fotografia", "peso_manual", "desconocido"],
+            "bloquea_cotizacion": True,
         }
     ],
 }
 
 
-def test_resultado_ok_es_valido(client):
-    respuesta = client.post(URL, json=RESULTADO_OK)
+def test_ejemplo_ct002_es_valido(client):
+    respuesta = client.post(URL, json=RESULTADO_CT002)
 
     assert respuesta.status_code == 200
     cuerpo = respuesta.json()
     assert cuerpo["valido"] is True
-    assert cuerpo["resultado"]["objetos"][0]["nombre"] == "sofá 3 plazas"
+    assert cuerpo["resultado"]["objetos"][0]["medidas_cm"] == [200, 90, 85]
+    assert cuerpo["resultado"]["acciones_requeridas"][0]["tipo"] == "confirmar_contenido"
 
 
-def test_medidas_y_peso_son_opcionales():
-    resultado = ResultadoVision.model_validate(
-        {"calidad": "ok", "objetos": [{"nombre": "  televisión  "}]}
-    )
+def test_objeto_sin_medidas_ni_peso_queda_desconocido():
+    objeto = ObjetoInventario.model_validate({"nombre": "  televisión  "})
 
-    objeto = resultado.objetos[0]
     assert objeto.nombre == "televisión"
     assert objeto.cantidad == 1
-    assert objeto.medidas is None
-    assert resultado.tipo_servicio == "mudanza"
+    assert objeto.medidas_cm is None
+    assert objeto.origen_medidas is OrigenDato.DESCONOCIDO
+    assert objeto.peso_unitario_kg is None
 
 
 def test_repetir_con_motivo_es_valido():
-    resultado = ResultadoVision.model_validate(
-        {"calidad": "repetir", "motivo": "El clóset tapa la cama", "objetos": []}
+    resultado = ResultadoAnalisis.model_validate(
+        {
+            "cotizacion_id": "COT-001",
+            "grupo_id": "recamara-01",
+            "intento": 1,
+            "estado": "awaiting_images",
+            "calidad": "repetir",
+            "motivo": "El clóset tapa la cama",
+        }
     )
 
     assert resultado.calidad is Calidad.REPETIR
 
 
 def test_repetir_sin_motivo_responde_422_con_formato_de_error(client):
-    respuesta = client.post(URL, json={"calidad": "repetir", "objetos": []})
+    datos = {**RESULTADO_CT002, "calidad": "repetir", "motivo": ""}
+
+    respuesta = client.post(URL, json=datos)
 
     assert respuesta.status_code == 422
     error = respuesta.json()["error"]
@@ -60,20 +116,59 @@ def test_repetir_sin_motivo_responde_422_con_formato_de_error(client):
 
 
 @pytest.mark.parametrize(
-    ("datos", "campo"),
+    ("objeto", "campo"),
     [
-        ({"calidad": "ok", "objetos": []}, "objetos"),
-        ({"calidad": "talvez", "objetos": [{"nombre": "mesa"}]}, "calidad"),
-        ({"calidad": "ok", "objetos": [{"nombre": "mesa", "cantidad": 0}]}, "cantidad"),
-        ({"calidad": "ok", "objetos": [{"nombre": "mesa", "cantidd": 2}]}, "cantidd"),
-        (
-            {"calidad": "ok", "objetos": [{"nombre": "mesa", "medidas": {"largo_cm": -1, "ancho_cm": 1, "alto_cm": 1}}]},
-            "largo_cm",
-        ),
+        ({**SOFA, "cantidad": 0}, "cantidad"),
+        ({**SOFA, "cantidd": 2}, "cantidd"),
+        ({**SOFA, "medidas_cm": [200, 0, 85]}, "medidas_cm"),
+        ({**SOFA, "medidas_cm": [200, 90]}, "medidas_cm"),
+        ({**SOFA, "medidas_cm": None}, "origen_medidas"),
+        ({**SOFA, "origen_peso": "desconocido"}, "origen_peso"),
+        ({**SOFA, "peso_unitario_kg": {"min": 90, "estimado": 65}}, "min"),
+        ({**SOFA, "peso_unitario_kg": {"estimado": 65, "max": 10}}, "max"),
+        ({**SOFA, "origen_medidas": "adivinado"}, "origen_medidas"),
     ],
 )
-def test_datos_invalidos_fallan(datos, campo):
+def test_objetos_invalidos_fallan(objeto, campo):
     with pytest.raises(ValidationError) as error:
-        ResultadoVision.model_validate(datos)
+        ObjetoInventario.model_validate(objeto)
 
     assert campo in str(error.value)
+
+
+def test_tercer_intento_no_se_permite():
+    with pytest.raises(ValidationError):
+        ResultadoAnalisis.model_validate({**RESULTADO_CT002, "intento": 3})
+
+
+def test_solicitud_ct001_con_distancia_pendiente():
+    solicitud = SolicitudCotizacion.model_validate(
+        {"traslado": {"origen": "A", "destino": "B", "piso_origen": 2}}
+    )
+
+    assert solicitud.tipo_servicio == "mudanza"
+    assert solicitud.traslado.distancia_km is None
+    assert solicitud.traslado.acceso == "normal"
+
+
+def test_precio_es_decimal_y_sale_como_numero_en_json():
+    precio = PrecioRango(min=Decimal("1800.50"), max=Decimal("2300"), moneda="MXN")
+
+    assert isinstance(precio.min, Decimal)
+    assert json.loads(precio.model_dump_json()) == {"min": 1800.5, "max": 2300.0, "moneda": "MXN"}
+
+
+def test_evento_consumo_ia_distingue_costo_desconocido_de_cero():
+    base = {
+        "request_id": "req-001",
+        "proveedor": "gemini",
+        "modelo": "modelo-configurado",
+        "fecha": datetime(2026, 12, 10, 22, 0, tzinfo=UTC),
+    }
+
+    desconocido = EventoConsumoIA.model_validate(base)
+    cero = EventoConsumoIA.model_validate({**base, "costo_estimado_usd": 0})
+
+    assert desconocido.costo_estimado_usd is None
+    assert cero.costo_estimado_usd == 0
+    assert desconocido.empresa_id == "demo"

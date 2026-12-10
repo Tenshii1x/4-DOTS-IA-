@@ -1,18 +1,26 @@
-"""Contrato JSON que conecta visión (P1), backend (P2) y frontend (P3).
+"""Contratos compartidos P1 ↔ P2 ↔ P3.
 
-Un solo formato: lista de objetos con nombre, cantidad y medidas, más
-la calidad de la foto ("ok" o "repetir") y el motivo cuando hay que repetir.
+Implementa la propuesta "Cotiza Carga — Contratos MVP v0.1" (CT-001 a CT-006).
+Convenciones: JSON en español y snake_case; cm, m³, kg, km y ms; fechas UTC ISO 8601;
+moneda ISO 4217; dinero en Decimal. Un dato desconocido es null, nunca 0.
 Cualquier cambio aquí se avisa al equipo antes del PR.
 """
 
+from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, model_validator
 
+# --- Tipos base -----------------------------------------------------------------
 
-class Calidad(StrEnum):
-    OK = "ok"
-    REPETIR = "repetir"
+# Dinero exacto en Python; en JSON sale como número (no como texto).
+Dinero = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used="json")]
+Longitud = Annotated[float, Field(gt=0, le=2000)]
+# [largo, ancho, alto] por unidad, en cm
+MedidasCm = tuple[Longitud, Longitud, Longitud]
+Codigo = Annotated[str, Field(pattern=r"^[a-z_]+$")]
 
 
 class ContratoModel(BaseModel):
@@ -20,71 +28,226 @@ class ContratoModel(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
 
-class Medidas(ContratoModel):
-    largo_cm: float = Field(gt=0, le=2000, description="Lado más largo, en centímetros")
-    ancho_cm: float = Field(gt=0, le=1000, description="Profundidad, en centímetros")
-    alto_cm: float = Field(gt=0, le=1000, description="Altura, en centímetros")
+class Estado(StrEnum):
+    """Estados compartidos de una cotización (CT-002)."""
+
+    AWAITING_IMAGES = "awaiting_images"
+    ANALYZING = "analyzing"
+    AWAITING_INFORMATION = "awaiting_information"
+    AWAITING_CONFIRMATION = "awaiting_confirmation"
+    MANUAL_REVIEW = "manual_review"
+    CALCULATING = "calculating"
+    COMPLETED = "completed"
+    FAILED = "failed"
 
 
-class ObjetoDetectado(ContratoModel):
-    nombre: str = Field(min_length=1, max_length=120, examples=["sofá 3 plazas"])
+class Calidad(StrEnum):
+    OK = "ok"
+    REPETIR = "repetir"
+
+
+class OrigenDato(StrEnum):
+    CATALOGO = "catalogo"
+    ESTIMACION_IA = "estimacion_ia"
+    USUARIO = "usuario"
+    DESCONOCIDO = "desconocido"
+
+
+class TipoAccion(StrEnum):
+    OTRA_FOTOGRAFIA = "otra_fotografia"
+    CONFIRMAR_CONTENIDO = "confirmar_contenido"
+    CONFIRMAR_PESO = "confirmar_peso"
+    CONFIRMAR_MEDIDAS = "confirmar_medidas"
+
+
+class MetodoRespuesta(StrEnum):
+    DESCRIPCION = "descripcion"
+    FOTOGRAFIA = "fotografia"
+    PESO_MANUAL = "peso_manual"
+    DESCONOCIDO = "desconocido"
+
+
+# --- CT-001: crear solicitud ----------------------------------------------------
+
+
+class Traslado(ContratoModel):
+    origen: str = Field(min_length=1, max_length=200)
+    destino: str = Field(min_length=1, max_length=200)
+    distancia_km: float | None = Field(
+        default=None, ge=0, le=5000, description="Puede quedar pendiente (null); no se inventa."
+    )
+    piso_origen: int = Field(default=0, ge=0, le=100, description="0 = planta baja")
+    piso_destino: int = Field(default=0, ge=0, le=100)
+    elevador_origen: bool = False
+    elevador_destino: bool = False
+    acceso: Codigo = "normal"
+
+
+class SolicitudCotizacion(ContratoModel):
+    """POST /api/cotizaciones"""
+
+    tipo_servicio: Codigo = "mudanza"
+    traslado: Traslado
+
+
+class CotizacionCreada(BaseModel):
+    cotizacion_id: str
+    estado: Estado
+
+
+# --- CT-002: inventario y evidencia ---------------------------------------------
+
+
+class PesoRango(ContratoModel):
+    """Peso unitario en kg: min <= estimado <= max."""
+
+    min: float | None = Field(default=None, gt=0)
+    estimado: float = Field(gt=0)
+    max: float | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def _orden(self) -> "PesoRango":
+        if self.min is not None and self.min > self.estimado:
+            raise ValueError("peso_unitario_kg.min no puede ser mayor que estimado")
+        if self.max is not None and self.max < self.estimado:
+            raise ValueError("peso_unitario_kg.max no puede ser menor que estimado")
+        return self
+
+
+class ObjetoInventario(ContratoModel):
+    id: str | None = Field(default=None, description="Lo asigna el servidor a las líneas nuevas.")
+    grupo_id: str | None = None
+    catalogo_id: str | None = None
+    nombre: str = Field(min_length=1, max_length=120)
+    categoria: str | None = None
     cantidad: int = Field(default=1, ge=1, le=500)
-    medidas: Medidas | None = Field(
-        default=None,
-        description="Null si la visión no las estima; el catálogo de medidas las completa.",
-    )
-    peso_kg: float | None = Field(default=None, gt=0, le=20000)
-    estimado: bool = Field(
-        default=False,
-        description="True si las medidas son una estimación que la persona debe revisar.",
-    )
+    medidas_cm: MedidasCm | None = None
+    origen_medidas: OrigenDato = OrigenDato.DESCONOCIDO
+    contenido: str | None = Field(default=None, max_length=200, description="Para cajas: ropa, libros…")
+    peso_unitario_kg: PesoRango | None = None
+    origen_peso: OrigenDato = OrigenDato.DESCONOCIDO
+    requiere_revision: bool = False
+
+    @model_validator(mode="after")
+    def _origen_coherente(self) -> "ObjetoInventario":
+        if (self.medidas_cm is None) != (self.origen_medidas is OrigenDato.DESCONOCIDO):
+            raise ValueError("medidas_cm es null si y solo si origen_medidas es 'desconocido'")
+        if (self.peso_unitario_kg is None) != (self.origen_peso is OrigenDato.DESCONOCIDO):
+            raise ValueError("peso_unitario_kg es null si y solo si origen_peso es 'desconocido'")
+        return self
 
 
-class ResultadoVision(ContratoModel):
-    tipo_servicio: str = Field(
-        default="mudanza",
-        pattern=r"^[a-z_]+$",
-        description="Código del tipo de servicio: mudanza, materiales…",
-    )
+class AccionRequerida(ContratoModel):
+    id: str
+    objeto_id: str | None = None
+    grupo_id: str
+    tipo: TipoAccion
+    pregunta: str = Field(min_length=1, max_length=500)
+    metodos_permitidos: list[MetodoRespuesta] = Field(min_length=1)
+    bloquea_cotizacion: bool = True
+
+
+class ResultadoAnalisis(ContratoModel):
+    """Respuesta al analizar una foto o responder una acción."""
+
+    cotizacion_id: str
+    grupo_id: str
+    intento: int = Field(ge=1, le=2, description="Máximo dos tomas por grupo en el MVP.")
+    estado: Estado
     calidad: Calidad
-    motivo: str | None = Field(
-        default=None,
-        max_length=500,
-        description="Qué foto falta y por qué. Obligatorio si calidad es 'repetir'.",
-    )
-    objetos: list[ObjetoDetectado] = Field(default_factory=list, max_length=200)
+    motivo: str = Field(default="", max_length=500)
+    objetos: list[ObjetoInventario] = Field(default_factory=list, max_length=200)
+    acciones_requeridas: list[AccionRequerida] = Field(default_factory=list)
 
     model_config = ConfigDict(
         json_schema_extra={
             "examples": [
                 {
-                    "tipo_servicio": "mudanza",
+                    "cotizacion_id": "COT-001",
+                    "grupo_id": "sala-01",
+                    "intento": 1,
+                    "estado": "awaiting_information",
                     "calidad": "ok",
-                    "motivo": None,
+                    "motivo": "",
                     "objetos": [
                         {
-                            "nombre": "sofá 3 plazas",
+                            "id": "obj-001",
+                            "grupo_id": "sala-01",
+                            "catalogo_id": "sofa-3-plazas",
+                            "nombre": "Sofá de 3 plazas",
+                            "categoria": "sala",
                             "cantidad": 1,
-                            "medidas": {"largo_cm": 210, "ancho_cm": 90, "alto_cm": 85},
-                            "peso_kg": 45,
-                            "estimado": False,
+                            "medidas_cm": [200, 90, 85],
+                            "origen_medidas": "catalogo",
+                            "contenido": None,
+                            "peso_unitario_kg": {"min": 45, "estimado": 65, "max": 85},
+                            "origen_peso": "catalogo",
+                            "requiere_revision": False,
                         }
                     ],
-                },
-                {
-                    "tipo_servicio": "mudanza",
-                    "calidad": "repetir",
-                    "motivo": "El clóset tapa la cama; toma la foto desde la puerta.",
-                    "objetos": [{"nombre": "clóset", "cantidad": 1}],
-                },
+                    "acciones_requeridas": [],
+                }
             ]
         }
     )
 
     @model_validator(mode="after")
-    def _reglas_de_calidad(self) -> "ResultadoVision":
+    def _motivo_si_repetir(self) -> "ResultadoAnalisis":
         if self.calidad is Calidad.REPETIR and not self.motivo:
             raise ValueError("motivo es obligatorio cuando calidad es 'repetir'")
-        if self.calidad is Calidad.OK and not self.objetos:
-            raise ValueError("objetos no puede estar vacío cuando calidad es 'ok'")
         return self
+
+
+# --- CT-005: cálculo y entrega --------------------------------------------------
+
+
+class VehiculoResumen(BaseModel):
+    id: str
+    nombre: str
+    capacidad_m3: float
+    carga_util_kg: float
+
+
+class PrecioRango(BaseModel):
+    min: Dinero
+    max: Dinero
+    moneda: str = Field(pattern=r"^[A-Z]{3}$")
+
+
+class ResultadoCotizacion(BaseModel):
+    """GET /api/cotizaciones/{cotizacion_id}"""
+
+    cotizacion_id: str
+    estado: Estado
+    motivo: str | None = None
+    volumen_m3: float | None = None
+    volumen_con_margen_m3: float | None = None
+    peso_estimado_kg: float | None = None
+    peso_maximo_estimado_kg: float | None = None
+    vehiculo: VehiculoResumen | None = None
+    ayudantes: int | None = None
+    precio: PrecioRango | None = None
+    pdf_url: str | None = None
+    caso_id: str | None = None
+    inventario: list[ObjetoInventario] = Field(default_factory=list)
+
+
+# --- CT-006: consumo de IA ------------------------------------------------------
+
+
+class EventoConsumoIA(ContratoModel):
+    request_id: str = Field(min_length=1, max_length=100)
+    cotizacion_id: str | None = None
+    empresa_id: str = "demo"
+    proveedor: str
+    modelo: str
+    tokens_entrada: int | None = Field(default=None, ge=0)
+    tokens_salida: int | None = Field(default=None, ge=0)
+    tokens_razonamiento: int | None = Field(default=None, ge=0)
+    imagenes: int = Field(default=0, ge=0)
+    costo_estimado_usd: Dinero | None = Field(default=None, ge=0)
+    version_tarifa: str | None = None
+    latencia_ms: int | None = Field(default=None, ge=0)
+    estado: Codigo = "ok"
+    simulado: bool = False
+    fecha: datetime
