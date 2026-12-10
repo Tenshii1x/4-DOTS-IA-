@@ -20,7 +20,10 @@ services:
     restart: unless-stopped
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        INSTALL_DEV: "true"
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cotiza}:${POSTGRES_PASSWORD:-cotiza_local}@db:5432/${POSTGRES_DB:-cotiza_carga}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}

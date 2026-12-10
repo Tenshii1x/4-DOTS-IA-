@@ -16,8 +16,13 @@ RUN apt-get update \
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+# requirements.txt (P2) siempre; requirements-ai.txt (P1) si existe;
+# requirements-dev.txt solo cuando INSTALL_DEV=true (docker-compose local).
+ARG INSTALL_DEV=false
+COPY requirements*.txt ./
+RUN pip install -r requirements.txt \
+    && if [ -f requirements-ai.txt ]; then pip install -r requirements-ai.txt; fi \
+    && if [ "$INSTALL_DEV" = "true" ]; then pip install -r requirements-dev.txt; fi
 
 COPY . .
 
