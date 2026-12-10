@@ -122,8 +122,8 @@ const DIAS = [
       {id:"deska", quien:"andy", t:"Reconectar Deska (se cayó la conexión) para que Claude abra las tareas de Codex y guarde este artefacto.", min:"2 min", listo:"Claude confirma que abrió las tareas"},
       {id:"datos", quien:"codex", tarea:"Codex Andy", t:"Catálogo de medidas reales (unos 40 muebles y cajas, y materiales) y los 3 camiones con tarifas de ejemplo en US$.", min:"plan: 2 h", listo:"los JSON se abren y el cálculo de referencia corre", archivo:"database/catalogo/"},
       {id:"textos", quien:"codex", tarea:"Codex Andy", t:"Guion del video de 2:00, rótulos de las decisiones del agente, descripción del proyecto y pitch de 3 minutos.", min:"plan: 2.5 h", listo:"la voz cabe en 2:00 (≈260 palabras)", archivo:"docs/p4-producto-demo/textos/"},
-      {id:"plantilla", quien:"claude", tarea:"Claude", t:"Plantilla del video en Remotion: 5 bloques, celular 3D con el recorrido EN BLANCO (espacio reservado), rótulos y subtítulos.", min:"—", listo:"5 imágenes de muestra, una por bloque", archivo:"docs/p4-producto-demo/video/"},
-      {id:"blender-bajar", quien:"claude", tarea:"Claude", t:"Bajar Blender 5.3.1 portable (sin instalar ni permisos de administrador), comprobar el archivo y dejar listo el conector MCP.", min:"—", listo:"Blender abre", archivo:"C:\\Users\\Usuario\\Apps\\"},
+      {id:"plantilla", hecho:true, quien:"claude", tarea:"Claude", t:"Plantilla del video en Remotion: 5 bloques, celular 3D con el recorrido EN BLANCO (espacio reservado), rótulos y subtítulos.", min:"—", listo:"5 imágenes de muestra, una por bloque (hecho 10/12)", archivo:"docs/p4-producto-demo/video/"},
+      {id:"blender-bajar", hecho:true, quien:"claude", tarea:"Claude", t:"Blender 5.3.1 portable bajado y comprobado; complemento MCP activo (telemetría apagada) y conectado a Claude Code.", min:"—", listo:"Blender abre", archivo:"C:\\Users\\Usuario\\Apps\\"},
       {id:"rev-guion", quien:"andy", t:"Leer el guion del video y decir qué cambia.", min:"10 min", listo:"guion aprobado"}
     ]},
   { id:"jue", titulo:"Jueves 11/12", fase:"Fase 2 · Flujo (horas 8 a 20)",
@@ -132,7 +132,7 @@ const DIAS = [
       {id:"casos", quien:"codex", tarea:"Codex Guillermo", t:"3 casos de demo: sala (foto buena), dormitorio (foto mala a propósito y segunda toma) y materiales. Cada uno con su guía de foto, el JSON esperado y el precio calculado.", min:"plan: 1.5 h", listo:"el script de verificación cuadra los precios", archivo:"docs/p4-producto-demo/casos_demo/"},
       {id:"fotos", quien:"andy", t:"Tomar las fotos reales con el celular siguiendo la guía de cada caso (de día, horizontal, la foto mala con el ropero tapado).", min:"1 h", listo:"fotos guardadas en casos_demo/fotos/", archivo:"docs/p4-producto-demo/casos_demo/fotos/"},
       {id:"fotos-p1", quien:"andy", t:"Pasarle a P1 las fotos y las respuestas esperadas, para que pruebe el prompt de visión con datos reales.", min:"10 min", listo:"P1 confirmó"},
-      {id:"blender-start", quien:"andy", t:"Abrir Blender, activar el complemento «MCP for Blender» y apretar «Start MCP Server» (tecla N → pestaña MCP). Cierra otras apps antes: la PC tiene 8 GB.", min:"5 min", listo:"Claude ve Blender"},
+      {id:"blender-start", quien:"andy", t:"Abrir Blender: archivo blender.exe en la carpeta Apps/blender-5.3.1-windows-x64 de tu usuario. El servidor MCP arranca solo. Cierra otras apps antes: la PC tiene 8 GB.", min:"5 min", listo:"Claude ve Blender"},
       {id:"blender-tomas", quien:"claude", tarea:"Claude + Blender MCP", t:"2 o 3 tomas 3D low-poly (casa y camión; muebles que vuelan al camión), render Eevee 1080p. Máximo 3 horas; si se traba, quedan las tomas de reemplazo de Remotion.", min:"máx. 3 h", listo:"clips en video/public/clips/", archivo:"docs/p4-producto-demo/video/public/clips/"},
       {id:"voz-borrador", quien:"andy", t:"Grabar un borrador de la voz con el celular en un lugar silencioso.", min:"30 min", listo:"voz.mp3 en video/public/", archivo:"docs/p4-producto-demo/video/public/voz.mp3"}
     ]},
@@ -157,6 +157,7 @@ const DIAS = [
 
 const CLAVE = "cotiza-carga-p4-pendientes-v1";
 const marcado = JSON.parse(localStorage.getItem(CLAVE) || "{}");
+DIAS.forEach(d=>d.pasos.forEach(p=>{ if(p.hecho && marcado[p.id]===undefined) marcado[p.id]=true; }));
 let filtro = "todo";
 const etiqueta = {andy:"Tú", codex:"Codex", claude:"Claude", equipo:"Equipo"};
 
@@ -200,7 +201,7 @@ function pintar(){
 document.addEventListener("change",e=>{
   if(e.target.matches('input[type="checkbox"][data-id]')){
     const id = e.target.dataset.id;
-    if(e.target.checked) marcado[id]=true; else delete marcado[id];
+    marcado[id] = e.target.checked;
     try{ localStorage.setItem(CLAVE, JSON.stringify(marcado)); }catch(_){}
     pintar();
   }
