@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.errors import register_error_handlers
-from app.routers import health
+from app.routers import contrato, health
 
 settings = get_settings()
 
@@ -27,4 +27,5 @@ app.include_router(health.router)
 
 # Todas las rutas de negocio cuelgan de /api/v1
 api_v1 = APIRouter(prefix="/api/v1")
+api_v1.include_router(contrato.router)
 app.include_router(api_v1)
