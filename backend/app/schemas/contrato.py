@@ -9,7 +9,7 @@ Cualquier cambio aquí se avisa al equipo antes del PR.
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, model_validator
 
@@ -196,6 +196,35 @@ class ResultadoAnalisis(ContratoModel):
         if self.calidad is Calidad.REPETIR and not self.motivo:
             raise ValueError("motivo es obligatorio cuando calidad es 'repetir'")
         return self
+
+
+# --- CT-004: responder preguntas y confirmar inventario -------------------------
+
+
+class RespuestaAccion(ContratoModel):
+    """POST /api/ai/cotizaciones/{id}/responder (ruta de P1)."""
+
+    accion_id: str = Field(min_length=1, max_length=20)
+    metodo: MetodoRespuesta
+    descripcion: str | None = Field(default=None, max_length=1000)
+    peso_unitario_kg: float | None = Field(default=None, gt=0, le=5000)
+
+    @model_validator(mode="after")
+    def _datos_del_metodo(self) -> "RespuestaAccion":
+        if self.metodo is MetodoRespuesta.FOTOGRAFIA:
+            raise ValueError("una fotografía se envía por la ruta de análisis (CT-001), no aquí")
+        if self.metodo is MetodoRespuesta.DESCRIPCION and not self.descripcion:
+            raise ValueError("descripcion es obligatoria con el método 'descripcion'")
+        if self.metodo is MetodoRespuesta.PESO_MANUAL and self.peso_unitario_kg is None:
+            raise ValueError("peso_unitario_kg es obligatorio con el método 'peso_manual'")
+        return self
+
+
+class ConfirmacionInventario(ContratoModel):
+    """POST /api/ai/cotizaciones/{id}/confirmar (ruta de P1): inventario completo editado."""
+
+    inventario: list[ObjetoInventario] = Field(min_length=1, max_length=500)
+    confirmado: Literal[True]
 
 
 # --- CT-005: cálculo y entrega --------------------------------------------------
