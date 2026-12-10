@@ -85,14 +85,30 @@ Decisiones clave:
 | # | Rama | Contenido | Estado |
 |---|---|---|---|
 | 0 | `feature/p2-docker-backend` | Docker, esqueleto, contratos CT en Pydantic, requirements | PR #1 |
-| 1 | `feature/p2-catalogo` | Esquema y seed de catálogo y vehículos, `buscar_objeto()`, `GET /api/catalogo`, `/vehiculos` | Siguiente |
-| 2 | `feature/p2-cotizaciones` | `POST/GET /api/cotizaciones`, `guardar_estado()`/`recuperar_estado()`, grupos, intentos y acciones | |
+| 1 | `feature/p2-catalogo` | Esquema y seed de catálogo y vehículos, `buscar_objeto()`, `GET /api/catalogo`, `/vehiculos` | PR #2 |
+| 2 | `feature/p2-cotizaciones` | `POST/GET /api/cotizaciones`, `guardar_estado()`/`recuperar_estado()`, grupos, intentos y acciones | Hecho, PR pendiente |
 | 3 | `feature/p2-calculo` | `calcular_cotizacion()` con reglas y `manual_review` | |
 | 4 | `feature/p2-pdf-casos` | `generar_pdf()`, `registrar_caso()` idempotente, `GET /pdf`, seguimiento | |
 | 5 | `feature/p2-consumo-ia` | Tabla, `registrar_consumo_ia()` y resumen por cotización y acumulado | |
 
 Meta: bloques 1–4 antes de la **hora 20** (foto → PDF → caso). Si falta tiempo se recorta primero el seguimiento; el PDF no se recorta.
 El alcance creció respecto a la tarjeta original (persistencia de estados y consumo de IA), por lo que el bloque 5 puede quedar mínimo.
+
+### Cómo usa P1 la persistencia (bloque 2)
+
+Todo en `app.services.cotizaciones`. Las funciones hacen flush; la ruta de P1 hace `db.commit()` al final.
+
+| Momento del flujo | Función | Qué hace |
+|---|---|---|
+| Llega una foto | `registrar_intento(db, id, grupo_id)` | Devuelve 1 o 2; la 3.ª foto del grupo da 409 `intentos_agotados` |
+| Falla el proveedor de IA | `anular_intento_por_fallo(db, id, grupo_id)` | La toma no cuenta; tras 3 fallos, 429 `reintentos_agotados` |
+| Termina el análisis | `guardar_analisis(db, resultado)` | Guarda el CT-002 del grupo y lo devuelve con IDs `obj-NNN`/`act-NNN` del servidor |
+| El usuario responde | `registrar_respuesta(db, id, respuesta)` | Valida acción y método; `peso_manual` se aplica al objeto |
+| Tras interpretar una descripción | `guardar_estado(db, id, estado, inventario, acciones, grupo_id=...)` | Reemplaza el inventario y las preguntas del grupo |
+| El usuario confirma | `confirmar_inventario(db, id, inventario)` | `calculating` si no quedan bloqueos; si no, `manual_review` con motivo |
+| Reanudar | `recuperar_estado(db, id)` | Inventario, preguntas pendientes, grupos, versión y si está confirmada |
+
+Reglas que aplica P2: una segunda foto reemplaza el inventario del grupo (no suma repetidos); con 2 fotos usadas y aún falta evidencia, `manual_review`; cambiar inventario o traslado sube la `version` e invalida la confirmación; `calculating` y `completed` no aceptan cambios.
 
 ## 7. Reglas para trabajar 4 personas a la vez
 
