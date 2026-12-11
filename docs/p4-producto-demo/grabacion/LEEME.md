@@ -53,7 +53,7 @@ node grabar.mjs --url http://localhost:5173 --copiar     # (o --maqueta --copiar
 ```
 Copia el MP4 a `docs/p4-producto-demo/video/public/recorrido.mp4`. Luego, en la carpeta `video/`: `npm run preparar` (debe decir `[OK]`) y renderiza. Si el MP4 dura más de 60 s, el video lo corta.
 
-El MP4 sale vertical **780 × 1688** (celular a 2x), H.264, 30 cuadros/s, sin audio.
+El MP4 sale vertical **780 × 1688** (celular a 2x), H.264, sin audio. Se captura a unos 18 cuadros reales por segundo y se entrega a 30 duplicando cuadros.
 
 ## Notas honestas
 - **Cálculo de la maqueta:** en `docs/p4-producto-demo/verificar/` no hay una fórmula de referencia todavía, así que la maqueta calcula simple con los seeds: volumen = suma de medidas × cantidad + 15 % de margen; camión = el más chico donde caben volumen y peso; ayudantes = los base del camión; precio = tarifa base + 12 km × tarifa/km + ayudantes × 90 + piso sin elevador 30, con rango −10 % / +15 % redondeado a 10. **Si la app real da otro número, el de la app manda**: cambia la función `cotizar()` en `maqueta/index.html` o `SUPUESTOS` (km, piso).
