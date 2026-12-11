@@ -25,3 +25,5 @@ Thumbs.db
 
 # Local visual reference
 /Cotiza_Carga_Mockups_MVP.pdf
+# Registros locales del agente de IA (P1): consumo y respaldos, nunca al repo
+.local-ai/

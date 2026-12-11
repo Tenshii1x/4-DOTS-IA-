@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cotización {{ d.folio }}</title>
+<style>
+  @page {
+    size: letter;
+    margin: 18mm 16mm 20mm;
+    @bottom-center { content: "Cotiza Carga · Folio {{ d.folio }} · Página " counter(page) " de " counter(pages); font-size: 8pt; color: #777; }
+  }
+  body { font-family: "DejaVu Sans", sans-serif; font-size: 9.5pt; color: #222; }
+  h1 { font-size: 17pt; margin: 0; }
+  h2 { font-size: 11pt; margin: 16px 0 6px; padding-bottom: 3px; border-bottom: 1.5px solid #1f5f8b; color: #1f5f8b; }
+  .encabezado { display: flex; justify-content: space-between; align-items: flex-start; }
+  .muted { color: #666; }
+  .datos { text-align: right; line-height: 1.5; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 4px 6px; text-align: left; vertical-align: top; }
+  thead th { background: #eef3f7; font-size: 8.5pt; }
+  tbody tr { border-bottom: 0.5px solid #ddd; }
+  .num { text-align: right; white-space: nowrap; }
+  .ficha td:first-child { color: #555; width: 34%; }
+  .precio { margin-top: 14px; padding: 10px 12px; background: #eef3f7; border-left: 4px solid #1f5f8b; }
+  .precio .monto { font-size: 15pt; font-weight: bold; }
+  .revisar { color: #a35a00; font-size: 8pt; }
+  .aviso { margin-top: 16px; font-size: 8pt; color: #555; }
+  .seguimiento { font-size: 8.5pt; word-break: break-all; }
+</style>
+</head>
+<body>
+{% set r = d.resultado %}
+<div class="encabezado">
+  <div>
+    <h1>Cotización de {{ d.tipo_servicio | lower }}</h1>
+    <div class="muted">Cotiza Carga</div>
+  </div>
+  <div class="datos">
+    <strong>Folio {{ d.folio }}</strong><br>
+    Caso {{ d.caso_id }}<br>
+    {{ d.emitido_en.strftime("%d/%m/%Y %H:%M") }} UTC
+  </div>
+</div>
+
+<h2>Traslado</h2>
+<table class="ficha">
+  <tr><td>Origen</td><td>{{ d.traslado.origen }}{% if d.traslado.piso_origen %} · piso {{ d.traslado.piso_origen }}{{ " con elevador" if d.traslado.elevador_origen else " sin elevador" }}{% endif %}</td></tr>
+  <tr><td>Destino</td><td>{{ d.traslado.destino }}{% if d.traslado.piso_destino %} · piso {{ d.traslado.piso_destino }}{{ " con elevador" if d.traslado.elevador_destino else " sin elevador" }}{% endif %}</td></tr>
+  <tr><td>Distancia</td><td>{{ d.traslado.distancia_km | numero(1) }} km</td></tr>
+  <tr><td>Acceso</td><td>{{ d.traslado.acceso }}</td></tr>
+</table>
+
+<h2>Inventario confirmado</h2>
+<table>
+  <thead>
+    <tr><th>Objeto</th><th class="num">Cant.</th><th class="num">Medidas (cm)</th><th class="num">Peso unit. (kg)</th><th>Origen del dato</th></tr>
+  </thead>
+  <tbody>
+  {% for o in r.inventario %}
+    <tr>
+      <td>{{ o.nombre }}{% if o.contenido %} <span class="muted">({{ o.contenido }})</span>{% endif %}
+        {% if o.requiere_revision %}<br><span class="revisar">Requiere revisión</span>{% endif %}</td>
+      <td class="num">{{ o.cantidad }}</td>
+      <td class="num">{% if o.medidas_cm %}{{ o.medidas_cm | map("numero", 0) | join(" × ") }}{% else %}—{% endif %}</td>
+      <td class="num">{% if o.peso_unitario_kg %}{{ o.peso_unitario_kg.estimado | numero(1) }}{% else %}desconocido{% endif %}</td>
+      <td>{{ origenes[o.origen_medidas.value] }} / {{ origenes[o.origen_peso.value] }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Resultado</h2>
+<table class="ficha">
+  <tr><td>Volumen</td><td>{{ r.volumen_m3 | numero(2) }} m³ ({{ r.volumen_con_margen_m3 | numero(2) }} m³ con margen)</td></tr>
+  <tr><td>Peso estimado</td><td>{% if r.peso_estimado_kg is not none %}{{ r.peso_estimado_kg | numero(1) }} kg (máximo {{ r.peso_maximo_estimado_kg | numero(1) }} kg){% else %}No se conoce el peso de todos los objetos{% endif %}</td></tr>
+  <tr><td>Vehículo</td><td>{{ r.vehiculo.nombre }} · {{ r.vehiculo.capacidad_m3 | numero(1) }} m³, {{ r.vehiculo.carga_util_kg | numero(0) }} kg de carga útil</td></tr>
+  <tr><td>Ayudantes</td><td>{{ r.ayudantes }}</td></tr>
+</table>
+
+<div class="precio">
+  {% if d.precio_manual %}Precio definido por el negocio tras revisar tu solicitud{% else %}Precio estimado{% endif %}<br>
+  <span class="monto">{{ r.precio.min | dinero }} – {{ r.precio.max | dinero }} {{ r.precio.moneda }}</span>
+</div>
+
+<p class="aviso">{{ aviso }}</p>
+<p class="seguimiento">Consulta el estado de tu caso: {{ d.seguimiento_url }}</p>
+</body>
+</html>
