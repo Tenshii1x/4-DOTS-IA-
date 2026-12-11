@@ -40,8 +40,8 @@ export const VIAJES = [
 export const camionZ = (t: number): number => {
   for (let k = 0; k < VIAJES.length; k++) {
     const v = VIAJES[k];
-    if (t < v.a[0]) return k === 0 ? 30 : -45;
-    if (t < v.a[1]) return mezcla(30, CAMION_Z, salida(seg(t, v.a[0], v.a[1])));
+    if (t < v.a[0]) return -45;
+    if (t < v.a[1]) return mezcla(-45, CAMION_Z, salida(seg(t, v.a[0], v.a[1])));
     if (v.s === null || t < v.s[0]) return CAMION_Z;
     if (t < v.s[1]) return mezcla(CAMION_Z, -45, entradaFuerte(seg(t, v.s[0], v.s[1])));
   }
@@ -49,18 +49,18 @@ export const camionZ = (t: number): number => {
 };
 
 // Marca de tiempo de cada "Viaje N" (el contador golpea aquí).
-export const GOLPES_VIAJE = [4.7, 8.8, 11.8] as const;
+export const GOLPES_VIAJE = [4.55, 8.85, 11.85] as const;
 
 // ---- Cámara
 type Plano = { desde: number; hasta: number; pos: V3; fin: V3; mira: V3; fov: number };
 const PLANOS: Plano[] = [
-  { desde: 0, hasta: 3.25, pos: [2.0, 2.15, 6.8], fin: [1.45, 1.92, 5.6], mira: [.35, .96, .65], fov: 46 },
-  { desde: 3.25, hasta: 5.1, pos: [10.5, 2.7, 7.7], fin: [10.0, 2.5, 6.8], mira: [4.4, .75, .4], fov: 48 },
-  { desde: 5.1, hasta: 7.58, pos: [8.7, 1.35, 4.65], fin: [8.35, 1.02, 4.4], mira: [4.9, .73, 1.14], fov: 44 },
-  { desde: 7.58, hasta: 13.6, pos: [12.7, 5.3, 8.7], fin: [11.5, 4.2, 7.65], mira: [3.9, .7, .1], fov: 47 },
-  { desde: 13.6, hasta: 17.65, pos: [9.8, 3.6, 3.65], fin: [9.0, 3.28, 3.2], mira: [5.05, 1.1, .82], fov: 51 },
-  { desde: 17.65, hasta: 22, pos: [.65, 1.64, 4.0], fin: [.4, 1.61, 3.42], mira: [-.05, 1.23, 1.32], fov: 42 },
+  { desde: 0, hasta: 3.65, pos: [1.6, 2.5, 7.9], fin: [1.3, 2.35, 7.45], mira: [0, 1.05, .3], fov: 44 },
+  { desde: 3.65, hasta: 13.6, pos: [7.2, 4.55, 9.3], fin: [7.3, 4.8, 8.5], mira: [1.65, .85, .32], fov: 38 },
+  { desde: 13.6, hasta: 16.75, pos: [9.5, 3.85, 4.45], fin: [9.1, 3.6, 4.1], mira: [4.65, 1.0, .69], fov: 47 },
+  { desde: 16.75, hasta: 22, pos: [.5, 1.86, 4.95], fin: [.4, 1.82, 4.65], mira: [0, 1.17, 1.16], fov: 42 },
 ];
+
+export const CORTES_PROBLEMA = PLANOS.slice(1).map((plano) => plano.desde);
 
 export const camaraEn = (t: number): { pos: V3; mira: V3; fov: number } => {
   const plano = PLANOS.find((p) => t < p.hasta) ?? PLANOS[PLANOS.length - 1];

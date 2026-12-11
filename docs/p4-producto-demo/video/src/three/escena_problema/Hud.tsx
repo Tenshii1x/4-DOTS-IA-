@@ -1,5 +1,5 @@
 import React from "react";
-import { Easing, random, spring } from "remotion";
+import { Easing, spring } from "remotion";
 import { PerspectiveCamera, Vector3 } from "three";
 import { COLOR, FUENTE_TEXTO, FUENTE_TITULO } from "../../tema";
 import { CAMION_X, CAMION_Z, GOLPES_VIAJE, PISO_FURGON, camaraEn, camionAMundo, seg, type V3 } from "./linea";
@@ -77,7 +77,7 @@ export const ContadorViajes: React.FC<{ readonly t: number; readonly frame: numb
   return (
     <div style={{ position: "absolute", inset: 0, opacity: visible, transform: `translate(${sacude}px, ${-sacude * 0.4}px)` }}>
       {/* Viaje N */}
-      <div style={{ position: "absolute", left: 110, top: 70, display: "flex", flexDirection: "column", gap: 4 }}>
+      <div style={{ position: "absolute", left: 90, top: 50, display: "flex", flexDirection: "column", gap: 4 }}>
         <div style={{ fontFamily: FUENTE_TEXTO, fontWeight: 700, fontSize: 40, letterSpacing: "0.28em", color: CREMA, opacity: 0.8 }}>
           VIAJE
         </div>
@@ -86,7 +86,7 @@ export const ContadorViajes: React.FC<{ readonly t: number; readonly frame: numb
             style={{
               fontFamily: FUENTE_TITULO,
               fontWeight: 700,
-              fontSize: 260,
+              fontSize: 200,
               lineHeight: 0.85,
               color,
               transform: `scale(${0.4 + escala * 0.6})`,
@@ -163,11 +163,9 @@ const Costo: React.FC<{ readonly t: number; readonly frame: number }> = ({ t, fr
   const sube = seg(t, 4.8, 11.8);
   const bloqueado = t >= 11.9;
   const tono = sube > 0.55 ? ROJO : NARANJA;
-  const digitos = [0, 1, 2, 3].map((i) => {
-    const activo = i >= 3 - Math.floor(sube * 3.99);
-    if (!activo) return "0";
-    return String(Math.floor(random(`costo-${i}-${Math.floor(frame / 2)}`) * 10));
-  });
+  // Sube de forma continua (más rápido al final) y a los 11.9 s se vuelve "???".
+  const valor = Math.round(Math.pow(sube, 1.7) * 2800 + 120);
+  const texto = valor.toLocaleString("en-US");
   const temblor = bloqueado ? Math.sin(frame * 1.7) * 3 : 0;
   return (
     <div
@@ -188,7 +186,7 @@ const Costo: React.FC<{ readonly t: number; readonly frame: number }> = ({ t, fr
       }}
     >
       <span style={{ fontSize: 46, color: CREMA, opacity: 0.85 }}>US$</span>
-      <span style={{ fontSize: 84, letterSpacing: "0.02em" }}>{bloqueado ? "???" : digitos.join("")}</span>
+      <span style={{ fontSize: 84, letterSpacing: "0.02em", fontVariantNumeric: "tabular-nums" }}>{bloqueado ? "???" : texto}</span>
     </div>
   );
 };

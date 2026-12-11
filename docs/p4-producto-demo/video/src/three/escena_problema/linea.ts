@@ -54,15 +54,16 @@ export const GOLPES_VIAJE = [4.7, 8.8, 11.8] as const;
 // ---- Cámara
 type Clave = { t: number; pos: V3; mira: V3; fov: number };
 const CLAVES: Clave[] = [
-  { t: 0, pos: [9.2, 5.8, 10.8], mira: [0.6, 0.8, 0.3], fov: 38 },
-  { t: 2.4, pos: [7.4, 4.5, 8.6], mira: [0.2, 0.9, 0.6], fov: 38 },
-  { t: 4.8, pos: [10.4, 4.7, 9.2], mira: [3.4, 0.8, 0.0], fov: 38 },
-  { t: 7.6, pos: [10.0, 4.1, 8.4], mira: [3.7, 0.9, 0.2], fov: 38 },
-  { t: 10.4, pos: [9.6, 4.4, 8.9], mira: [3.6, 0.9, 0.2], fov: 38 },
-  { t: 13.3, pos: [9.3, 4.1, 7.8], mira: [4.0, 0.9, 0.4], fov: 38 },
-  { t: 14.7, pos: [9.4, 3.4, 6.0], mira: [6.5, 1.0, 0.3], fov: 40 },
-  { t: 16.6, pos: [9.6, 4.0, 5.0], mira: [6.5, 0.95, 0.3], fov: 42 },
-  { t: 22, pos: [9.2, 4.2, 4.2], mira: [6.4, 0.95, 0.3], fov: 44 },
+  // Cámara de frente y algo a la izquierda: la sala siempre queda libre y el camión pasa por el carril de la derecha.
+  { t: 0, pos: [3.2, 5.8, 12.6], mira: [1.6, 2.0, 0.2], fov: 35 },
+  { t: 2.4, pos: [3.5, 5.6, 12.3], mira: [2.0, 2.0, 0.2], fov: 35 },
+  { t: 4.8, pos: [3.9, 5.5, 12.4], mira: [2.4, 2.0, 0.2], fov: 35 },
+  { t: 7.6, pos: [4.0, 5.4, 12.2], mira: [2.6, 2.0, 0.2], fov: 35 },
+  { t: 10.4, pos: [4.2, 5.3, 12.0], mira: [2.8, 2.0, 0.2], fov: 35 },
+  { t: 13.3, pos: [4.5, 5.1, 11.6], mira: [3.2, 1.8, 0.2], fov: 36 },
+  { t: 14.9, pos: [9.2, 3.5, 6.4], mira: [6.5, 1.0, 0.3], fov: 40 },
+  { t: 17.0, pos: [9.6, 4.0, 5.2], mira: [6.5, 0.95, 0.3], fov: 42 },
+  { t: 22, pos: [9.2, 4.2, 4.4], mira: [6.4, 0.95, 0.3], fov: 44 },
 ];
 
 export const camaraEn = (t: number): { pos: V3; mira: V3; fov: number } => {

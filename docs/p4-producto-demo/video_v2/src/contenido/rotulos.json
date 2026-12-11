@@ -69,50 +69,56 @@
   "rotulos_recorrido": [
     {
       "inicio_s": 0,
-      "fin_s": 6,
+      "fin_s": 6.18,
       "texto": "Sala: sofá, televisor, mueble, escritorio y silla",
       "tipo": "paso"
     },
     {
-      "inicio_s": 6,
+      "inicio_s": 6.18,
       "fin_s": 15,
-      "texto": "Otro ángulo no duplica; cocina: 2 refrigeradoras y cocina",
+      "texto": "Otro ángulo de la sala, sin duplicar objetos. Cocina con 2 refrigeradoras y 1 cocina.",
       "tipo": "paso"
     },
     {
       "inicio_s": 15,
-      "fin_s": 21,
-      "texto": "Foto borrosa: pide otra para ver la mesa lateral",
+      "fin_s": 22.7,
+      "texto": "Foto oscura y borrosa. El agente pide otra para ver la mesa lateral.",
       "tipo": "decision"
     },
     {
-      "inicio_s": 21,
+      "inicio_s": 22.7,
       "fin_s": 33,
-      "texto": "Pide otra foto; confirma cama y mesa lateral",
+      "texto": "Con la nueva foto confirma la cama y la mesa lateral.",
       "tipo": "paso"
     },
     {
       "inicio_s": 33,
-      "fin_s": 37,
+      "fin_s": 37.5,
       "texto": "Seis cajas cerradas: pregunta qué contienen",
       "tipo": "decision"
     },
     {
-      "inicio_s": 37,
-      "fin_s": 43,
+      "inicio_s": 37.5,
+      "fin_s": 43.15,
       "texto": "Ropa 2 · libros 2 · utensilios 1 · varios 1",
       "tipo": "paso"
     },
     {
-      "inicio_s": 43,
-      "fin_s": 50,
-      "texto": "Calcula volumen y peso; camioneta de 10 pies, 1 ayudante",
+      "inicio_s": 43.15,
+      "fin_s": 47.25,
+      "texto": "Calcula volumen y peso. Recomienda una camioneta de 10 pies y 1 ayudante.",
       "tipo": "paso"
     },
     {
-      "inicio_s": 50,
+      "inicio_s": 47.25,
+      "fin_s": 51.5,
+      "texto": "US$ 250–330 con tarifas de ejemplo.",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 51.5,
       "fin_s": 55,
-      "texto": "Rango en USD, PDF y código de seguimiento",
+      "texto": "PDF y código de seguimiento listos. Ya puedes pedir el camión.",
       "tipo": "paso"
     }
   ],

@@ -42,6 +42,7 @@ export const Impacto: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 }
           padding: `${MARGEN_Y - 10}px ${MARGEN_X}px`,
           display: "flex",
           flexDirection: "column",
+          justifyContent: "center",
           gap: 28,
         }}
       >
@@ -112,7 +113,7 @@ export const Impacto: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 }
           <div
             style={{
               alignSelf: "flex-start",
-              marginTop: 18,
+              marginTop: 30,
               display: "flex",
               alignItems: "center",
               gap: 18,

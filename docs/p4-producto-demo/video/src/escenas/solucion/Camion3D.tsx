@@ -172,9 +172,9 @@ export const Camion3D: React.FC<{ readonly local: number }> = ({ local }) => {
       <ThreeCanvas
         width={width}
         height={height}
-        camera={{ position: [camX, 4.6, camZ], fov: 34, near: 0.1, far: 80 }}
+        camera={{ position: [camX, 4.6, camZ], fov: 40, near: 0.1, far: 80 }}
         onCreated={({ camera }) => {
-          camera.lookAt(0.9, 0.5, 0);
+          camera.lookAt(0.9, 0.75, 0);
         }}
       >
         <Luces />
@@ -201,8 +201,8 @@ export const Camion3D: React.FC<{ readonly local: number }> = ({ local }) => {
         <div
           style={{
             position: "absolute",
-            left: 130,
-            top: 120,
+            left: 100,
+            top: 50,
             padding: "22px 44px",
             borderRadius: 24,
             border: "7px solid #2EE6A6",
@@ -210,7 +210,7 @@ export const Camion3D: React.FC<{ readonly local: number }> = ({ local }) => {
             background: "rgba(12,21,40,0.82)",
             fontFamily: FUENTE_TITULO,
             fontWeight: 700,
-            fontSize: 78,
+            fontSize: 64,
             letterSpacing: "0.02em",
             textTransform: "uppercase",
             opacity: Math.min(1, sello * 1.4),
@@ -229,7 +229,7 @@ export const Camion3D: React.FC<{ readonly local: number }> = ({ local }) => {
 const CamLook: React.FC<{ readonly x: number; readonly z: number }> = ({ x, z }) => {
   const { camera } = useThreeCamera();
   camera.position.set(x, 4.6, z);
-  camera.lookAt(0.9, 0.35, 0);
+  camera.lookAt(0.9, 0.75, 0);
   camera.updateProjectionMatrix();
   return null;
 };

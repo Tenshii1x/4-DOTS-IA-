@@ -56,9 +56,9 @@ ITEMS.forEach((a, i) => {
   });
 });
 
-const T0 = 13.6;
-const PASO = .183;
-const ACOMODO = .46;
+const T0 = 15.95;
+const PASO = .11;
+const ACOMODO = .28;
 
 const Rueda: React.FC<{ readonly p: V3 }> = ({ p }) => (
   <group position={p}>
@@ -121,11 +121,10 @@ const CamionCorte: React.FC = () => (
 const Pieza: React.FC<{ readonly it: Item; readonly s: number }> = ({ it, s }) => {
   const inicio = T0 + it.t * PASO;
   if (s < inicio) return null;
-  const escala = ip(s, [inicio, inicio + ACOMODO], [.24, 1]);
+  const escala = ip(s, [inicio, inicio + ACOMODO], [.70, 1]);
   // Cada pieza se acomoda dentro del volumen reservado para su posición final.
-  const recorrido = (1 - escala) * it.size[0] * .33;
   return (
-    <group position={[it.x - recorrido, it.y, it.z]} scale={escala} rotation={[0, it.giro ? -Math.PI / 2 : 0, 0]}>
+    <group position={[it.x, it.y, it.z]} scale={[escala, it.y === 0 ? escala : 1, escala]} rotation={[0, it.giro ? -Math.PI / 2 : 0, 0]}>
       <Mueble tipo={it.tipo} />
     </group>
   );
@@ -133,7 +132,7 @@ const Pieza: React.FC<{ readonly it: Item; readonly s: number }> = ({ it, s }) =
 
 export const Camion3D: React.FC<{ readonly local: number }> = ({ local: s }) => {
   const { fps, width, height } = useVideoConfig();
-  const orbita = ip(s, [13.15, 20], [0, 1]);
+  const orbita = ip(s, [15.6, 20], [0, 1]);
   const camX = -4.9 + orbita * 2.4;
   const camZ = 10.4 - orbita * .65;
   const asentadas = ITEMS.filter((it) => s >= T0 + it.t * PASO + ACOMODO).length;
@@ -154,7 +153,7 @@ export const Camion3D: React.FC<{ readonly local: number }> = ({ local: s }) => 
       </div>
       <div style={{ position: "absolute", left: 122, bottom: 89, width: 510, color: COLOR.crema, fontFamily: FUENTE_TEXTO }}>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 28, fontWeight: 600 }}>
-          <span>Piezas acomodadas</span><span style={{ color: "#2EE6A6" }}>{asentadas} / {ITEMS.length}</span>
+        <span>Piezas acomodadas</span><span style={{ color: "#2EE6A6", fontVariantNumeric: "tabular-nums" }}>{asentadas} / {ITEMS.length}</span>
         </div>
         <div style={{ marginTop: 15, height: 7, background: "#495772", borderRadius: 5 }}>
           <div style={{ width: `${100 * asentadas / ITEMS.length}%`, background: "#2EE6A6", height: 7, borderRadius: 5 }} />

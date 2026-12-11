@@ -13,6 +13,7 @@ export const Escena: React.FC<{
     <AbsoluteFill
       style={{
         backgroundColor: fondo,
+        scale: fundido > 0 ? String(interpolate(frame, [0, fundido * 1.6], [1.03, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.bezier(0.16, 1, 0.3, 1) })) : "1",
         opacity:
           fundido > 0
             ? interpolate(frame, [0, fundido], [0, 1], {

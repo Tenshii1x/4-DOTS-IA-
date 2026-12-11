@@ -17,9 +17,9 @@ const COL_ANCHO = 600;
 
 // Capítulos del recorrido (segundos relativos al bloque; calzan con la grabación de 55 s).
 const CASOS = [
-  { n: 1, titulo: "Foto clara", detalle: "Sala y cocina: inventario al instante", foto: "casos/caso1.jpg", ini: 0, fin: 15.1 },
-  { n: 2, titulo: "Foto mala", detalle: "Pide otra toma antes de cotizar", foto: "casos/caso2.jpg", ini: 15.1, fin: 33.6 },
-  { n: 3, titulo: "Cajas cerradas", detalle: "Pregunta el contenido; no adivina", foto: "casos/caso3.jpg", ini: 33.6, fin: 60 },
+  { n: 1, titulo: "Foto clara", detalle: "Sala y cocina: inventario al instante", foto: "casos/caso1.jpg", ini: 0, fin: 13.5 },
+  { n: 2, titulo: "Foto mala", detalle: "Pide otra toma antes de cotizar", foto: "casos/caso2.jpg", ini: 13.5, fin: 31 },
+  { n: 3, titulo: "Cajas cerradas", detalle: "Pregunta el contenido; no adivina", foto: "casos/caso3.jpg", ini: 31, fin: 60 },
 ] as const;
 
 const RielCasos: React.FC<{ readonly t: number; readonly frame: number; readonly fps: number }> = ({ t, frame, fps }) => (
@@ -147,7 +147,7 @@ export const Recorrido: React.FC<{
         <ThreeCanvas linear width={ANCHO_3D} height={height} camera={{ position: [0, 0, 6.6], fov: 30 }}>
           <ambientLight intensity={1.4} />
           <pointLight position={[6, 6, 6]} intensity={40} />
-          <group rotation={[0, interpolate(frame, [0, duracionBloque * fps], [0.22, -0.22]), 0]}>
+          <group rotation={[0, interpolate(frame, [0, duracionBloque * fps], [0.13, -0.13]), 0]}>
           <Celular
             layout={layout}
             videoSrc={recorrido?.src ?? null}

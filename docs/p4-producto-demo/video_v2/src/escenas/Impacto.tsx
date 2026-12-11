@@ -30,7 +30,7 @@ const ICONOS: React.ReactNode[] = [
 
 export const Impacto: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 }) => {
   const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
+  const { fps } = useVideoConfig();
   const b = bloque("impacto");
   const productos = b.productos ?? [];
 
@@ -51,7 +51,7 @@ export const Impacto: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 }
         </h2>
         <div style={{ display: "flex", gap: 36, marginTop: 26 }}>
           {productos.map((p, i) => {
-            const desde = Math.round(0.9 * fps + i * 0.7 * fps);
+            const desde = Math.round(([1.25, 3.8, 5.5][i] ?? 5.5) * fps);
             return (
               <div
                 key={p.nombre}
@@ -80,14 +80,14 @@ export const Impacto: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 }
                   height={84}
                   viewBox="0 0 64 64"
                   fill="none"
-                  stroke={COLOR.naranja}
+                  stroke="#A64513"
                   strokeWidth={4}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 >
                   {ICONOS[i % ICONOS.length]}
                 </svg>
-                <span style={{ ...estiloTitulo, color: COLOR.marino, fontSize: 50 }}>{p.nombre}</span>
+                <span style={{ ...estiloTitulo, color: COLOR.marino, fontSize: 50, minHeight: 104 }}>{p.nombre}</span>
                 <div style={{ height: 3, backgroundColor: COLOR.cremaOscuro, borderRadius: 2 }} />
                 <span
                   style={{
@@ -118,13 +118,13 @@ export const Impacto: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 }
               gap: 18,
               padding: "18px 30px",
               borderRadius: 999,
-              border: `3px solid ${COLOR.naranja}`,
-              color: COLOR.crema,
-              ...entrada(frame, Math.round(durationInFrames * 0.38)),
+              backgroundColor: COLOR.crema,
+              color: COLOR.marino,
+              ...entrada(frame, Math.round(6.55 * fps), 12),
             }}
           >
-            <span style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: COLOR.naranja }} />
-            <span style={{ ...estiloTexto, fontSize: 40, fontWeight: 600 }}>{b.subtitulo}</span>
+            <span style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: "#A64513" }} />
+            <span style={{ ...estiloTexto, fontSize: 44, fontWeight: 700 }}>{b.subtitulo}</span>
           </div>
         ) : null}
       </AbsoluteFill>

@@ -2,8 +2,9 @@
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { Escena3D } from "../three/escena_problema/Escena3D";
 import { ProblemaHud } from "../three/escena_problema/Hud";
+import { CORTES_PROBLEMA } from "../three/escena_problema/linea";
 import { COLOR } from "../tema";
-import { Escena } from "./comunes";
+import { Escena, PasoDeEscena } from "./comunes";
 
 export const Problema: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 }) => {
   const frame = useCurrentFrame();
@@ -17,6 +18,7 @@ export const Problema: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 
         boxShadow: "inset 0 40px #080B15, inset 0 -40px #080B15",
       }} />
       <ProblemaHud t={t} />
+      {CORTES_PROBLEMA.map((corte) => <PasoDeEscena key={corte} corte={Math.round(corte * fps)} />)}
     </Escena>
   );
 };

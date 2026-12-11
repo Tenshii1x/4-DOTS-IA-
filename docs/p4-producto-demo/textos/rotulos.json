@@ -75,30 +75,30 @@
     },
     {
       "inicio_s": 6,
-      "fin_s": 15,
+      "fin_s": 17,
       "texto": "Otro ángulo no duplica; cocina: 2 refrigeradoras y cocina",
       "tipo": "paso"
     },
     {
-      "inicio_s": 15,
+      "inicio_s": 17,
       "fin_s": 21,
       "texto": "Foto borrosa: no ve la mesa lateral",
       "tipo": "decision"
     },
     {
       "inicio_s": 21,
-      "fin_s": 31,
+      "fin_s": 35.5,
       "texto": "Pide otra foto; confirma cama y mesa lateral",
       "tipo": "paso"
     },
     {
-      "inicio_s": 31,
-      "fin_s": 37,
+      "inicio_s": 35.5,
+      "fin_s": 39.5,
       "texto": "Seis cajas cerradas: pregunta qué contienen",
       "tipo": "decision"
     },
     {
-      "inicio_s": 37,
+      "inicio_s": 39.5,
       "fin_s": 43,
       "texto": "Ropa 2 · libros 2 · utensilios 1 · varios 1",
       "tipo": "paso"

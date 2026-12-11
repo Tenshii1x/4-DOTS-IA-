@@ -82,18 +82,13 @@ export const estiloTexto: React.CSSProperties = {
   margin: 0,
 };
 
-export const PasoDeEscena: React.FC<{ readonly corte: number; readonly acento?: string }> = ({
-  corte,
-  acento = COLOR.naranja,
-}) => {
+export const PasoDeEscena: React.FC<{ readonly corte: number }> = ({ corte }) => {
   const frame = useCurrentFrame();
   const f = frame - corte;
-  if (f < -12 || f > 16) return null;
-  const avance = interpolate(f, [-12, 0, 16], [-2400, 0, 2400], { easing: Easing.inOut(Easing.cubic) });
+  if (f < -8 || f > 10) return null;
+  const opacity = interpolate(f, [-8, 0, 10], [0, 1, 0], { easing: Easing.inOut(Easing.sin) });
   return (
-    <AbsoluteFill style={{ overflow: "hidden", pointerEvents: "none" }}>
-      <div style={{ position: "absolute", width: 2160, top: -80, bottom: -80, left: -120, background: COLOR.marinoProfundo, borderInline: `20px solid ${acento}`, transform: `translateX(${avance}px) skewX(-10deg)` }} />
-    </AbsoluteFill>
+    <AbsoluteFill style={{ pointerEvents: "none", background: COLOR.marinoProfundo, opacity }} />
   );
 };
 

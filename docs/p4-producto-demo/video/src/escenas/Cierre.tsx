@@ -23,6 +23,8 @@ export const Cierre: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 })
         style={{
           background: `radial-gradient(circle at 50% 38%, rgba(255,155,92,${brillo * 0.35}) 0%, ${COLOR.marino} 38%, ${COLOR.marinoProfundo} 100%)`,
           opacity: salida,
+          display: "flex",
+          flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
           gap: 34,

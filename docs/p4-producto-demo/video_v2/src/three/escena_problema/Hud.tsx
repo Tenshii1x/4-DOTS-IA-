@@ -23,39 +23,44 @@ const Reloj: React.FC<{ readonly t: number }> = ({ t }) => {
 
 export const ProblemaHud: React.FC<{ readonly t: number }> = ({ t }) => {
   const viaje = GOLPES_VIAJE.filter((inicio) => t >= inicio).length;
-  const pulso = viaje === 0 ? 0 : 1 - seg(t, GOLPES_VIAJE[viaje - 1], GOLPES_VIAJE[viaje - 1] + .35);
-  const mostrarViajes = seg(t, 4.3, 4.65) * (1 - seg(t, 12.8, 13.45));
-  const pasaTiempo = seg(t, 8.6, 9.2) * (1 - seg(t, 13.2, 13.7));
-  const huecos = seg(t, 14.1, 14.7) * (1 - seg(t, 17.3, 17.75));
-  const duda = seg(t, 17.9, 18.5, Easing.out(Easing.cubic));
-  const inicio = seg(t, .2, .85) * (1 - seg(t, 3, 3.25));
+  const mostrarViajes = seg(t, 4.55, 4.72) * (1 - seg(t, 13.38, 13.6));
+  const pasaTiempo = seg(t, 8.85, 9.1) * (1 - seg(t, 13.38, 13.6));
+  const huecos = seg(t, 13.65, 13.95) * (1 - seg(t, 16.5, 16.75));
+  const duda = seg(t, 16.75, 17.12, Easing.out(Easing.cubic));
+  const inicio = seg(t, .2, .75) * (1 - seg(t, 3.4, 3.65));
+  const costo = Math.round(interpolate(t, [17, 19.15], [120, 360], {
+    extrapolateLeft: "clamp", extrapolateRight: "clamp",
+  }) / 20) * 20;
 
   return (
     <>
-      <div style={{ position: "absolute", right: 120, top: 642, width: 660, opacity: inicio, transform: `translateY(${(1 - inicio) * 22}px)` }}>
+      <div style={{ position: "absolute", right: 120, bottom: 117, width: 645, opacity: inicio, padding: "26px 34px", borderRadius: 26, background: "#10182B" }}>
         <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 24, fontWeight: 700, letterSpacing: ".18em", color: COLOR.naranja }}>EL DÍA DE LA MUDANZA</div>
-        <h1 style={{ ...estiloTitulo, textWrap: "pretty", fontSize: 94, marginTop: 18, color: COLOR.crema }}>Lucía contó con un solo viaje.</h1>
+        <h1 style={{ ...estiloTitulo, textWrap: "pretty", fontSize: 76, marginTop: 18, color: COLOR.crema }}>Lucía contó con un solo viaje.</h1>
       </div>
-      <div style={{ position: "absolute", top: 115, left: 116, opacity: mostrarViajes, color: viaje === 3 ? ALERTA : COLOR.naranja }}>
+      <div style={{ position: "absolute", top: 90, left: 104, opacity: mostrarViajes, color: viaje === 3 ? "#FF9497" : COLOR.naranja, padding: "20px 28px 23px", borderRadius: 24, background: "#10182B" }}>
         <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 26, fontWeight: 700, letterSpacing: ".18em" }}>VIAJE</div>
-        <div style={{ ...estiloTitulo, fontVariantNumeric: "tabular-nums", fontSize: 180, transform: `translateX(${pulso * 16}px)` }}>{String(Math.max(1, viaje)).padStart(2, "0")}</div>
+        <div style={{ ...estiloTitulo, fontVariantNumeric: "tabular-nums", fontSize: 132 }}>{String(viaje).padStart(2, "0")}</div>
         <div style={{ display: "flex", gap: 10 }}>
           {[1, 2, 3].map((n) => <span key={n} style={{ display: "block", width: 34, height: 4, background: n <= viaje ? "currentColor" : "#8E7D7E" }} />)}
         </div>
       </div>
-      <div style={{ position: "absolute", right: 116, top: 112, display: "flex", alignItems: "center", flexDirection: "column", gap: 24, opacity: pasaTiempo, color: COLOR.crema }}>
+      <div style={{ position: "absolute", right: 104, top: 90, display: "flex", alignItems: "center", flexDirection: "column", gap: 18, opacity: pasaTiempo, color: COLOR.crema, padding: "20px 26px", borderRadius: 24, background: "#10182B" }}>
         <Reloj t={t} />
         <div style={{ ...estiloTitulo, fontSize: 36 }}>Horas perdidas</div>
       </div>
       <div style={{ position: "absolute", left: 116, bottom: 118, opacity: huecos, borderLeft: `5px solid ${ALERTA}`, paddingLeft: 24 }}>
         <div style={{ ...estiloTitulo, fontSize: 67, color: COLOR.crema, textAlign: "left" }}>Espacio<br />desperdiciado</div>
       </div>
-      <div style={{ position: "absolute", right: 116, top: 342, width: 690, opacity: duda, transform: `translateX(${(1 - duda) * 55}px)` }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 28, marginBottom: 34 }}>
+      <div style={{ position: "absolute", right: 112, top: 282, width: 670, opacity: duda, padding: "32px 40px", borderRadius: 30, background: "#10182B" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 26, marginBottom: 20 }}>
           <Reloj t={t} />
-          <div style={{ ...estiloTitulo, fontSize: 40, color: ALERTA }}>El costo sigue subiendo <span style={{ fontSize: 54 }}>↑</span></div>
+          <div>
+            <div style={{ ...estiloTitulo, fontSize: 35, color: "#FF9497" }}>El costo sigue subiendo ↑</div>
+            <div style={{ ...estiloTitulo, fontVariantNumeric: "tabular-nums", fontSize: 84, color: COLOR.crema, marginTop: 12 }}>US$ {t >= 19.35 ? "???" : costo}</div>
+          </div>
         </div>
-        <h2 style={{ ...estiloTitulo, fontSize: 100, color: COLOR.crema, textWrap: "pretty" }}>¿Cuánto va a costar?</h2>
+        <h2 style={{ ...estiloTitulo, fontSize: 70, color: COLOR.crema, textWrap: "pretty" }}>¿Cuánto va a costar?</h2>
       </div>
     </>
   );

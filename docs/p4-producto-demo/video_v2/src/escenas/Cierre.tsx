@@ -44,12 +44,12 @@ export const Cierre: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 })
             maxWidth: 1400,
             margin: 0,
             textWrap: "balance",
-            ...entrada(frame, 22),
+            ...entrada(frame, Math.round(2.38 * fps)),
           }}
         >
           {frase}
         </p>
-        <div style={{ marginTop: 50, display: "flex", alignItems: "center", gap: 28, ...entrada(frame, 42) }}>
+        <div style={{ marginTop: 50, display: "flex", alignItems: "center", gap: 28, ...entrada(frame, Math.round(5.78 * fps)) }}>
           <span
             style={{
               fontFamily: FUENTE_TEXTO,

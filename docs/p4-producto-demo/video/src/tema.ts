@@ -28,4 +28,4 @@ export const MARGEN_X = 120;
 export const MARGEN_Y = 100;
 
 // Frames de fundido entre bloques (la escena siguiente aparece encima).
-export const FUNDIDO = 15;
+export const FUNDIDO = 24;

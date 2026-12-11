@@ -1,6 +1,6 @@
 import React from "react";
 import { BoxGeometry as BoxGeo } from "three";
-import { Easing, random } from "remotion";
+import { Easing } from "remotion";
 import { CamionCorte } from "./CamionCorte";
 import { Bloque, COL, PersonaP } from "./Muebles";
 import { Caja, Lampara, Mesa, Planta, Ropero, Sofa, Television } from "../modelos";
@@ -42,7 +42,7 @@ type Pieza = {
 const P = PISO_FURGON;
 // Medidas reales de los modelos [x, alto, z]
 const M = {
-  sofa: [2.28, 0.83, 0.95] as V3,
+  sofa: [2.30, 1.03, 0.98] as V3,
   ropero: [1.36, 1.99, 0.68] as V3,
   mesa: [1.45, 0.9, 0.9] as V3,
   tele: [1.2, 1.2, 0.38] as V3,
@@ -52,20 +52,18 @@ const M = {
 };
 export const PIEZAS: readonly Pieza[] = [
   // ---- Viaje 1: se va con la mitad, el sofá torcido y dos cajas que se caen
-  { id: "sofa", tipo: "sofa", size: M.sofa, sala: { x: -1.4, z: -2.0 }, viaje: 0, lanza: 4.95, dur: 0.95, dest: [-0.3, P + 0.46, 0.0], rot: [0.04, 0.2, 0.16] },
-  { id: "c1", tipo: "caja", tam: "grande", size: M.grande, sala: { x: 2.6, z: -0.5, ry: 0.2 }, viaje: 0, lanza: 5.5, dur: 0.7, dest: [0.55, P + 0.275, -0.3], rot: [0, 0.5, 0] },
-  { id: "c2", tipo: "caja", tam: "mediana", size: M.mediana, sala: { x: 2.6, z: -0.5, base: 0.55, ry: -0.2 }, viaje: 0, lanza: 6.0, dur: 0.65, dest: [-1.78, P + 0.62, 0.3], rot: [0.5, 0.3, 0.4], cae: { pos: [-2.7, 0.2, 0.7], rot: [0.2, 0.9, 1.45] } },
-  { id: "c3", tipo: "caja", tam: "chica", size: M.chica, sala: { x: 2.9, z: 0.9, ry: 0.4 }, viaje: 0, lanza: 6.55, dur: 0.65, dest: [-1.76, P + 0.55, -0.3], rot: [0.3, 0.2, -0.5], cae: { pos: [-2.5, 0.16, -0.55], rot: [1.2, 0.3, 0.2] } },
+  { id: "sofa", tipo: "sofa", size: M.sofa, sala: { x: -1.4, z: -2.0 }, viaje: 0, lanza: 4.75, dur: 1.2, dest: [-0.52, P + 0.515, 0], rot: [0, 0.08, 0] },
+  { id: "c2", tipo: "caja", tam: "mediana", size: M.mediana, sala: { x: 2.65, z: -0.6, ry: -0.2 }, viaje: 0, lanza: 5.95, dur: 0.67, dest: [-2.15, P + 0.3, 0.28], rot: [0.2, 0.3, 0.3], cae: { pos: [-2.8, 0.20, 0.5], rot: [0, 0.8, Math.PI / 2] } },
+  { id: "c3", tipo: "caja", tam: "chica", size: M.chica, sala: { x: 2.9, z: 0.9, ry: 0.4 }, viaje: 0, lanza: 6.6, dur: 0.72, dest: [-2.13, P + 0.24, -0.35], rot: [0.2, 0.2, -0.3], cae: { pos: [-3.27, 0.105, -0.28], rot: [Math.PI / 2, 0, 0] } },
   // ---- Viaje 2
-  { id: "ropero", tipo: "ropero", size: M.ropero, sala: { x: -3.2, z: -0.5, ry: Math.PI / 2 }, viaje: 1, lanza: 9.65, dur: 0.6, dest: [-0.3, P + 0.69, 0.0], rot: [0.0, 0.1, Math.PI / 2] },
-  { id: "mesa", tipo: "mesa", size: M.mesa, sala: { x: 0.6, z: 0.3 }, viaje: 1, lanza: 9.9, dur: 0.55, dest: [-0.5, P + 1.5, 0.1], rot: [0.0, 0.6, 0.45] },
-  { id: "c4", tipo: "caja", tam: "mediana", size: M.mediana, sala: { x: -2.9, z: 1.6, ry: 0.5 }, viaje: 1, lanza: 10.15, dur: 0.5, dest: [0.5, P + 0.2, 0.2], rot: [0, 0.2, 0] },
+  { id: "ropero", tipo: "ropero", size: M.ropero, sala: { x: -3.2, z: -0.5, ry: Math.PI / 2 }, viaje: 1, lanza: 9.51, dur: 0.91, dest: [-0.33, P + 0.68, -0.21], rot: [0, 0, Math.PI / 2] },
+  { id: "c4", tipo: "caja", tam: "mediana", size: M.mediana, sala: { x: -2.9, z: 1.6, ry: 0.5 }, viaje: 1, lanza: 10.20, dur: 0.58, dest: [-1.62, P + 0.2, 0.37], rot: [0, 0.15, 0] },
   // ---- Viaje 3: se queda en el furgón para la escena interior
-  { id: "c5", tipo: "caja", tam: "grande", size: M.grande, sala: { x: 2.3, z: 1.7, ry: -0.3 }, viaje: 2, lanza: 12.45, dur: 0.55, dest: [0.15, P + 0.275, 0.38], rot: [0, 0.35, 0] },
-  { id: "c6", tipo: "caja", tam: "mediana", size: M.mediana, sala: { x: 1.2, z: 2.0, ry: 0.1 }, viaje: 2, lanza: 12.62, dur: 0.5, dest: [0.3, P + 0.55 + 0.2, 0.3], rot: [0.14, 0.7, 0.12] },
-  { id: "c7", tipo: "caja", tam: "mediana", size: M.mediana, sala: { x: -1.5, z: 2.0, ry: 0.2 }, viaje: 2, lanza: 12.79, dur: 0.5, dest: [-0.45, P + 0.2, -0.42], rot: [0, 0.95, 0] },
-  { id: "tele", tipo: "tele", size: M.tele, sala: { x: 1.7, z: -2.1 }, viaje: 2, lanza: 12.96, dur: 0.55, dest: [0.62, P + 0.6, -0.1], rot: [0, -Math.PI / 2, 0.14] },
-  { id: "c8", tipo: "caja", tam: "chica", size: M.chica, sala: { x: -0.2, z: 2.1, ry: 0.4 }, viaje: 2, lanza: 13.13, dur: 0.5, dest: [-1.6, P + 0.15, 0.4], rot: [0, 0.2, 0.05] },
+  { id: "tele", tipo: "tele", size: M.tele, sala: { x: 1.7, z: -2.1 }, viaje: 2, lanza: 12.40, dur: 0.83, dest: [0.60, P + 0.6, 0], rot: [0, -Math.PI / 2, 0] },
+  { id: "c5", tipo: "caja", tam: "grande", size: M.grande, sala: { x: 2.3, z: 1.7, ry: -0.3 }, viaje: 2, lanza: 12.79, dur: 0.66, dest: [-0.2, P + 0.275, 0.36], rot: [0, 0.10, 0] },
+  { id: "c6", tipo: "caja", tam: "mediana", size: M.mediana, sala: { x: 1.2, z: 2.0, ry: 0.1 }, viaje: 2, lanza: 13.35, dur: 0.65, dest: [-0.2, P + 0.762, 0.36], rot: [0, 0.18, 0] },
+  { id: "c7", tipo: "caja", tam: "mediana", size: M.mediana, sala: { x: -1.5, z: 2.0, ry: 0.2 }, viaje: 2, lanza: 13.69, dur: 0.58, dest: [-0.9, P + 0.2, -0.38], rot: [0, 0.38, 0] },
+  { id: "c8", tipo: "caja", tam: "chica", size: M.chica, sala: { x: -0.2, z: 2.1, ry: 0.4 }, viaje: 2, lanza: 14, dur: 0.56, dest: [-1.57, P + 0.15, 0.43], rot: [0, 0.2, 0] },
 ];
 
 const Cuerpo: React.FC<{ readonly p: Pieza }> = ({ p }) => (
@@ -96,12 +94,10 @@ const salaEnCamion = (p: Pieza): { pos: V3; rot: V3 } => ({
 // Una pieza en cualquier momento: en la sala, volando, dentro del furgón o tirada en la calle.
 const PiezaViva: React.FC<{ readonly p: Pieza; readonly t: number }> = ({ p, t }) => {
   const salida = VIAJES[p.viaje].s;
-  const finCaida = p.cae ? p.lanza + p.dur + 0.6 : Infinity;
-  const yaSeFue = salida !== null && t >= salida[1] && !(p.cae && t > finCaida - 0.6);
+  const yaSeFue = salida !== null && t >= salida[1] && !p.cae;
   if (yaSeFue) return null;
 
   if (t < p.lanza) {
-    // En la sala, esperando. Un leve temblor delata que "algo viene".
     return (
       <group position={salaPos(p)} rotation={[0, p.sala.ry ?? 0, 0]}>
         <Cuerpo p={p} />
@@ -110,29 +106,29 @@ const PiezaViva: React.FC<{ readonly p: Pieza; readonly t: number }> = ({ p, t }
   }
 
   const ini = salaEnCamion(p);
-  const u = seg(t, p.lanza, p.lanza + p.dur, suave);
+  const u = seg(t, p.lanza, p.lanza + p.dur);
+  const puerta: V3 = [p.tipo === "sofa" || p.tipo === "ropero" ? -3.1 : -2.49, Math.max(P + p.size[1] / 2 + .06, p.dest[1] + .06), p.dest[2]];
+  const dentro: V3 = [p.dest[0], puerta[1], p.dest[2]];
+  // Primero rodea la pared lateral y después entra por la abertura trasera.
+  const vuelo = u < .58
+    ? mezcla3(ini.pos, puerta, seg(u, 0, .58, suave))
+    : mezcla3(puerta, dentro, seg(u, .58, .9, suave));
+  vuelo[1] += Math.sin(Math.PI * seg(u, 0, .58)) * .35;
+  const entrega = mezcla3(vuelo, p.dest, seg(u, .9, 1, Easing.out(Easing.quad)));
+  const giro = mezcla3(ini.rot, p.rot, seg(u, 0, .58, suave));
   let pos: V3;
   let rot: V3;
   if (p.cae) {
     // Llega a la puerta trasera y se desploma fuera del furgón.
     const v = seg(t, p.lanza + p.dur, p.lanza + p.dur + 0.6);
-    const vuelo = mezcla3(ini.pos, p.dest, u);
-    vuelo[1] += Math.sin(u * Math.PI) * 1.1;
     const piso = mezcla3(p.dest, p.cae.pos, Easing.in(Easing.quad)(v));
     const rebote = v >= 1 ? Math.max(0, 0.16 * Math.sin(((t - p.lanza - p.dur - 0.6) / 0.4) * Math.PI) * Math.exp(-(t - p.lanza - p.dur - 0.6) * 5)) : 0;
     piso[1] = mezcla(p.dest[1], p.cae.pos[1], Easing.in(Easing.quad)(v)) + rebote;
-    pos = v > 0 ? piso : vuelo;
-    rot = v > 0 ? mezcla3(p.rot, p.cae.rot, Easing.out(Easing.cubic)(v)) : mezcla3(ini.rot, p.rot, u);
+    pos = v > 0 ? piso : entrega;
+    rot = v > 0 ? mezcla3(p.rot, p.cae.rot, Easing.out(Easing.cubic)(v)) : giro;
   } else {
-    pos = mezcla3(ini.pos, p.dest, u);
-    pos[1] += Math.sin(u * Math.PI) * (p.tipo === "sofa" ? 1.5 : 1.0);
-    // al aterrizar rebota un poco
-    if (u >= 1) {
-      const dt = t - (p.lanza + p.dur);
-      pos[1] += Math.max(0, 0.1 * Math.sin((dt / 0.3) * Math.PI) * Math.exp(-dt * 6));
-    }
-    rot = mezcla3(ini.rot, p.rot, u);
-    rot[1] += (1 - u) * 1.4 * (random(`giro-${p.id}`) > 0.5 ? 1 : -1);
+    pos = entrega;
+    rot = giro;
   }
   return (
     <group position={[CAMION_X, 0, CAMION_Z]} rotation={[0, GIRO_CAMION, 0]}>
@@ -168,6 +164,9 @@ const Sala: React.FC = () => (
     </group>
     <group position={[3.2, PISO_Y, -2.2]}>
       <Lampara />
+    </group>
+    <group position={[.6, PISO_Y, .3]}>
+      <Mesa />
     </group>
   </group>
 );
@@ -210,9 +209,8 @@ const Vacio: React.FC<{ readonly centro: V3; readonly size: V3; readonly t: numb
 
 // Volúmenes vacíos del furgón (marco del camión).
 export const VACIOS: readonly { centro: V3; size: V3; inicio: number }[] = [
-  { centro: [-0.95, P + 0.85, 0], size: [1.3, 1.1, 1.38], inicio: 14.0 },
-  { centro: [-0.55, P + 1.37, 0], size: [2.6, 0.28, 1.38], inicio: 14.55 },
-  { centro: [-1.55, P + 0.25, 0.0], size: [0.55, 0.45, 1.38], inicio: 15.2 },
+  { centro: [-1.38, P + .87, -.08], size: [.86, .65, 1.15], inicio: 14.4 },
+  { centro: [-.62, P + 1.35, -.08], size: [2.25, .25, 1.15], inicio: 14.9 },
 ];
 
 const Persona: React.FC<{ readonly t: number }> = ({ t }) => (

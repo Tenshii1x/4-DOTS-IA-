@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { FUENTE_TEXTO, FUENTE_TITULO } from "../../tema";
 import { REBOTE, ip, pulso } from "./util";
 
@@ -239,7 +239,7 @@ const Camara: React.FC<{ readonly s: number }> = ({ s }) => {
           ✓ Foto guardada
         </div>
       </div>
-      <AbsoluteFill style={{ background: "#fff", opacity: flash }} />
+    <AbsoluteFill style={{ background: "#fff", opacity: flash * .45 }} />
     </AbsoluteFill>
   );
 };
@@ -292,14 +292,14 @@ const Analisis: React.FC<{ readonly s: number }> = ({ s }) => {
               <div
                 style={{
                   position: "absolute",
-                  left: -2,
+                  left: d.nombre === "Sofá" ? 112 : -2,
                   top: d.nombre === "Silla" ? (y2 - y1) * k + 1 : arriba ? 2 : -22,
                   padding: "2px 7px",
                   background: VERDE,
                   color: MARINO,
                   fontFamily: FUENTE_TEXTO,
                   fontWeight: 700,
-                  fontSize: 12,
+                  fontSize: 15,
                   borderRadius: 5,
                   whiteSpace: "nowrap",
                 }}
@@ -348,6 +348,11 @@ const Analisis: React.FC<{ readonly s: number }> = ({ s }) => {
         </div>
         <div style={{ marginTop: 2, fontSize: 18, color: "#7A8399", fontWeight: 500 }}>(estimado)</div>
       </div>
+      {s >= 11.12 ? (
+        <div style={{ position: "absolute", top: 749, left: 16, right: 16, background: "#D6F6EE", borderRadius: 16, padding: "12px 18px", fontFamily: FUENTE_TEXTO, fontSize: 21, fontWeight: 700, color: MARINO, opacity: ip(s, [11.12, 11.28], [0, 1]) }}>
+          ✓ PDF de cotización listo
+        </div>
+      ) : null}
       {/* botón */}
       <div
         style={{
@@ -392,23 +397,30 @@ const Analisis: React.FC<{ readonly s: number }> = ({ s }) => {
 };
 
 const LEYENDAS = [
-  { desde: .35, hasta: 3.9, texto: "Cotiza Carga", detalle: "Tu mudanza empieza con una foto." },
-  { desde: 3.9, hasta: 8.0, texto: "Fotografía tu mudanza", detalle: "El agente revisa lo que se ve y pregunta lo que falta." },
-  { desde: 8.0, hasta: 11.45, texto: "Revisa tu cotización", detalle: "Volumen y peso estimados, camión, ayudantes y rango de precio." },
-  { desde: 11.45, hasta: 13.25, texto: "Pide el camión", detalle: "Con el plan de carga listo." },
+  { desde: 0, texto: "Cotiza Carga", detalle: "Tu mudanza empieza con una foto." },
+  { desde: 3.4, texto: "Fotografía tu mudanza", detalle: "Encuadra lo que quieres mover." },
+  { desde: 7.7, texto: "El agente revisa la foto", detalle: "Reconoce los objetos y pregunta lo que falta." },
+  { desde: 9.9, texto: "Revisa tu cotización", detalle: "Volumen y peso estimados, camión, ayudantes y rango de precio." },
+  { desde: 11.12, texto: "Genera el PDF", detalle: "Guarda la cotización para compartirla." },
+  { desde: 11.55, texto: "Pide el camión", detalle: "Con el plan de carga listo." },
 ];
 
 export const Telefono: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const s = frame / fps;
+  const t = frame / fps;
+  // Los hitos del teléfono siguen las frases de la locución de este bloque.
+  const s = interpolate(t, [0, 2.35, 3.68, 7.96, 13.18, 14.18, 15.6], [0, 3.4, 7.7, 9.9, 11.12, 11.65, 13.2], {
+    extrapolateLeft: "clamp", extrapolateRight: "clamp",
+  });
+  const leyenda = [...LEYENDAS].reverse().find((l) => s >= l.desde) ?? LEYENDAS[0];
 
   const entra = ip(s, [0, 1.1], [0, 1], (t) => 1 - Math.pow(1 - t, 4));
   const dolly = ip(s, [0, 13.2], [0, 1]);
 
   // Cambios de pantalla
   const verCamara = ip(s, [3.4, 4.1], [0, 1], (t) => t);
-  const verAnalisis = ip(s, [7.7, 8.3], [0, 1], (t) => t);
+  const verAnalisis = ip(s, [7.68, 7.88], [0, 1], (t) => t);
   // el ícono se expande hasta llenar la pantalla
   const exp = ip(s, [3.4, 4.1], [0, 1]);
   const clip = `inset(${(1 - exp) * (ICONO_Y - 14 - 40)}px ${(1 - exp) * (W - ICONO_X - 40)}px ${(1 - exp) * (H - ICONO_Y + 14 - 40)}px ${(1 - exp) * (ICONO_X - 40)}px round ${20 + exp * 40}px)`;
@@ -416,15 +428,10 @@ export const Telefono: React.FC = () => {
   return (
     <AbsoluteFill>
       <div style={{ position: "absolute", left: 122, top: 278, color: NARANJA, fontFamily: FUENTE_TEXTO, fontSize: 24, fontWeight: 700, letterSpacing: ".16em" }}>DE LA FOTO AL CAMIÓN</div>
-      {LEYENDAS.map((l) => {
-        const o = ip(s, [l.desde, l.desde + .38], [0, 1]) * (1 - ip(s, [l.hasta - .24, l.hasta], [0, 1]));
-        return (
-          <div key={l.texto} style={{ position: "absolute", left: 122, top: 350, width: 840, opacity: o, transform: `translateY(${(1 - o) * 26}px)` }}>
-            <div style={{ fontFamily: FUENTE_TITULO, fontWeight: 700, fontSize: 122, lineHeight: 1.02, letterSpacing: "-.04em", color: CREMA }}>{l.texto}</div>
-            <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 40, color: "#CFD9E9", maxWidth: 740, lineHeight: 1.28 }}>{l.detalle}</p>
-          </div>
-        );
-      })}
+      <div style={{ position: "absolute", left: 122, top: 350, width: 840 }}>
+        <div style={{ fontFamily: FUENTE_TITULO, fontWeight: 700, fontSize: 115, lineHeight: 1.02, letterSpacing: "-.04em", color: CREMA }}>{leyenda.texto}</div>
+        <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 40, color: "#CFD9E9", maxWidth: 740, lineHeight: 1.28 }}>{leyenda.detalle}</p>
+      </div>
       {/* celular */}
       <div
         style={{
