@@ -19,17 +19,17 @@ export const Subtitulos: React.FC<{ readonly lineas: SubtituloVoz[] }> = ({ line
     extrapolateRight: "clamp",
   });
   return (
-    <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 56 }}>
+    <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 26 }}>
       <div
         style={{
-          maxWidth: 1500,
-          padding: "16px 34px",
+          maxWidth: 1320,
+          padding: "12px 28px",
           borderRadius: 18,
           backgroundColor: "rgba(12, 21, 40, 0.86)",
           color: COLOR.crema,
           fontFamily: FUENTE_TEXTO,
           fontWeight: 600,
-          fontSize: 42,
+          fontSize: 34,
           lineHeight: 1.25,
           textAlign: "center",
           textWrap: "balance",

@@ -103,7 +103,7 @@ export const Recorrido: React.FC<{
         }}
       />
       <div style={{ position: "absolute", left: 30, top: 0 }}>
-        <ThreeCanvas linear width={ANCHO_3D} height={height} camera={{ position: [0, 0, 8], fov: 30 }}>
+        <ThreeCanvas linear width={ANCHO_3D} height={height} camera={{ position: [0, 0, 6.8], fov: 30 }}>
           <ambientLight intensity={1.4} />
           <pointLight position={[6, 6, 6]} intensity={40} />
           <Celular

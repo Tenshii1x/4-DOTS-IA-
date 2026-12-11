@@ -113,39 +113,139 @@
   ],
   "subtitulos_voz": [
     {
-      "inicio_s": 0,
-      "fin_s": 18,
-      "texto": "Cotizar un traslado suele empezar con fotos y una lista incompleta. Si algo no se ve, llegan más preguntas; un cálculo a ojo puede dejar corto el camión."
+      "inicio_s": 1.1,
+      "fin_s": 5.1,
+      "texto": "Cotizar un traslado suele empezar con fotos y una lista incompleta."
     },
     {
-      "inicio_s": 18,
-      "fin_s": 35,
-      "texto": "Cotiza Carga convierte fotos en una cotización revisable. El agente comprueba imágenes, identifica objetos y consulta medidas y pesos de referencia. Si falta información, pregunta. Después estima volumen, vehículo y ayudantes, y prepara un PDF con código."
+      "inicio_s": 5.05,
+      "fin_s": 7.72,
+      "texto": "Si algo no se ve, llegan más preguntas; un"
     },
     {
-      "inicio_s": 35,
-      "fin_s": 50,
-      "texto": "En el primer caso, identifica sofá, televisor, mueble, escritorio y silla. La segunda toma es otro ángulo: no duplica objetos. En la cocina registra dos refrigeradoras y una cocina."
+      "inicio_s": 7.72,
+      "fin_s": 10.4,
+      "texto": "cálculo a ojo puede dejar corto el camión."
     },
     {
-      "inicio_s": 50,
-      "fin_s": 68,
-      "texto": "En el segundo caso, la foto del dormitorio está oscura y borrosa. La mesa lateral no se distingue. El agente explica el problema y pide otra foto con más luz y enfoque. Con la nueva toma completa el inventario de cama y mesa lateral."
+      "inicio_s": 18.3,
+      "fin_s": 21.9,
+      "texto": "Cotiza Carga convierte fotos en una cotización revisable."
     },
     {
-      "inicio_s": 68,
-      "fin_s": 95,
-      "texto": "En el tercero, ve un sofá, una lámpara de pie y seis cajas cerradas. Pregunta qué contiene cada caja; no lo supone. La persona confirma dos cajas de ropa, dos de libros, una de utensilios y una de cosas varias. El agente consolida ocho objetos, calcula volumen y peso, recomienda uno de tres camiones y estima ayudantes. Con tarifas de ejemplo, muestra un rango en USD, genera el PDF y registra un código de seguimiento del caso."
+      "inicio_s": 21.85,
+      "fin_s": 24.83,
+      "texto": "El agente comprueba imágenes, identifica objetos y"
     },
     {
-      "inicio_s": 95,
-      "fin_s": 110,
-      "texto": "El proceso sirve a Cotiza Mudanza, Flete para emprendedores y Espacio de retorno, que aprovecha camiones que vuelven vacíos."
+      "inicio_s": 24.83,
+      "fin_s": 27.15,
+      "texto": "consulta medidas y pesos de referencia."
     },
     {
-      "inicio_s": 110,
-      "fin_s": 120,
-      "texto": "Cotiza Carga: sube fotos, responde lo que falta y sigue tu caso. Somos 4 DOTS IA."
+      "inicio_s": 27.15,
+      "fin_s": 29.82,
+      "texto": "Si falta información, pregunta."
+    },
+    {
+      "inicio_s": 29.82,
+      "fin_s": 35.01,
+      "texto": "Después estima volumen, vehículo y ayudantes, y prepara un PDF con código."
+    },
+    {
+      "inicio_s": 35.6,
+      "fin_s": 41.02,
+      "texto": "En el primer caso, identifica sofá, televisor, mueble, escritorio y silla."
+    },
+    {
+      "inicio_s": 40.97,
+      "fin_s": 44.67,
+      "texto": "La segunda toma es otro ángulo: no duplica objetos."
+    },
+    {
+      "inicio_s": 44.67,
+      "fin_s": 48.06,
+      "texto": "En la cocina registra dos refrigeradoras y una cocina."
+    },
+    {
+      "inicio_s": 52.1,
+      "fin_s": 56.24,
+      "texto": "En el segundo caso, la foto del dormitorio está oscura y borrosa."
+    },
+    {
+      "inicio_s": 56.19,
+      "fin_s": 58.55,
+      "texto": "La mesa lateral no se distingue."
+    },
+    {
+      "inicio_s": 58.55,
+      "fin_s": 62.49,
+      "texto": "El agente explica el problema y pide otra foto con más luz y enfoque."
+    },
+    {
+      "inicio_s": 62.49,
+      "fin_s": 66.11,
+      "texto": "Con la nueva toma completa el inventario de cama y mesa lateral."
+    },
+    {
+      "inicio_s": 70.1,
+      "fin_s": 74.34,
+      "texto": "En el tercero, ve un sofá, una lámpara de pie y seis cajas cerradas."
+    },
+    {
+      "inicio_s": 74.29,
+      "fin_s": 77.16,
+      "texto": "Pregunta qué contiene cada caja; no lo supone."
+    },
+    {
+      "inicio_s": 77.16,
+      "fin_s": 79.73,
+      "texto": "La persona confirma dos cajas de ropa, dos de"
+    },
+    {
+      "inicio_s": 79.73,
+      "fin_s": 82.48,
+      "texto": "libros, una de utensilios y una de cosas varias."
+    },
+    {
+      "inicio_s": 82.48,
+      "fin_s": 85.74,
+      "texto": "El agente consolida ocho objetos, calcula volumen y peso,"
+    },
+    {
+      "inicio_s": 85.74,
+      "fin_s": 88.66,
+      "texto": "recomienda uno de tres camiones y estima ayudantes."
+    },
+    {
+      "inicio_s": 88.66,
+      "fin_s": 91.79,
+      "texto": "Con tarifas de ejemplo, muestra un rango en USD, genera"
+    },
+    {
+      "inicio_s": 91.79,
+      "fin_s": 94.75,
+      "texto": "el PDF y registra un código de seguimiento del caso."
+    },
+    {
+      "inicio_s": 96.1,
+      "fin_s": 99.41,
+      "texto": "El proceso sirve a Cotiza Mudanza, Flete para emprendedores y"
+    },
+    {
+      "inicio_s": 99.41,
+      "fin_s": 102.77,
+      "texto": "Espacio de retorno, que aprovecha camiones que vuelven vacíos."
+    },
+    {
+      "inicio_s": 111.1,
+      "fin_s": 115.63,
+      "texto": "Cotiza Carga: sube fotos, responde lo que falta y sigue tu caso."
+    },
+    {
+      "inicio_s": 115.58,
+      "fin_s": 117.58,
+      "texto": "Somos 4 DOTS IA."
     }
   ]
 }
