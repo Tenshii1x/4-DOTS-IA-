@@ -12,9 +12,13 @@ venv/
 __pycache__/
 
 # Build and test artifacts
- dist/
+dist/
+frontend/dist/
 build/
 coverage/
 *.log
 .DS_Store
 Thumbs.db
+
+# Local visual reference
+/Cotiza_Carga_Mockups_MVP.pdf
