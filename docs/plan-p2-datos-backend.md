@@ -151,6 +151,7 @@ Una cotización en `manual_review` ya no depende de P1 para salir: el negocio la
 - Las preguntas pendientes quedan resueltas (`revision_manual`) y los grupos en `manual_review`, `failed` o `awaiting_information` pasan a `awaiting_confirmation`.
 - 409 si la cotización no está en `manual_review` o tiene una foto en análisis; 422 `vehiculo_invalido`, `moneda_requerida` o `inventario_vacio` sin tocar la cotización.
 - Migración `a9d05c6a97fa`: tabla `revisiones_manuales`.
+- Para el panel (P3): redondea el precio antes de enviarlo (`Number(x.toFixed(2))`) o mándalo como texto (`"11020.00"`); un float de JS como `11020.000000000002` da 422.
 
 ### Consumo de IA (bloque 5, CT-006)
 
