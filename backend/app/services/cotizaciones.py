@@ -646,20 +646,22 @@ def _fijar_estado_grupo(cotizacion: Cotizacion, grupo: Grupo, estado: Estado, mo
         motivo = motivo or f"Se usaron las {MAX_INTENTOS_USUARIO} fotos del grupo y el análisis falló"
     grupo.estado = estado.value
     grupo.motivo = motivo
-    _fijar_estado(cotizacion, estado, motivo)
+    _fijar_estado(cotizacion, estado, motivo, fijado=grupo)
 
 
-def _fijar_estado(cotizacion: Cotizacion, propuesto: Estado, motivo: str | None) -> None:
+def _fijar_estado(
+    cotizacion: Cotizacion, propuesto: Estado, motivo: str | None, fijado: Grupo | None = None
+) -> None:
     """Pone el estado propuesto, salvo que un grupo esté en uno más urgente.
 
     Un grupo que esperaba información y ya no tiene preguntas que bloqueen (se
-    resolvieron al editar o confirmar) pasa a awaiting_confirmation y no cuenta.
+    resolvieron al editar o confirmar) pasa a awaiting_confirmation y no cuenta. El
+    grupo que se acaba de guardar (`fijado`) conserva el estado que pidió el agente.
     """
     con_bloqueos = {a.grupo_id for a in _bloqueos(cotizacion)}
     for grupo in _grupos_en(cotizacion, Estado.AWAITING_INFORMATION):
-        if grupo.grupo_id not in con_bloqueos:
+        if grupo is not fijado and grupo.grupo_id not in con_bloqueos:
             grupo.estado = Estado.AWAITING_CONFIRMATION.value
-            grupo.motivo = None
     for urgente in PRIORIDAD_GRUPOS:
         if propuesto is urgente:
             break

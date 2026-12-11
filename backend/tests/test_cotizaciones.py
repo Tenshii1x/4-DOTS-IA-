@@ -668,3 +668,20 @@ def test_un_grupo_sin_preguntas_pendientes_no_tapa_el_estado(db_session, cotizac
     assert estado.acciones_pendientes == []
     assert estado.estado == "awaiting_confirmation"
     assert estado.grupos[0].estado == "awaiting_confirmation"
+
+
+def test_el_grupo_guardado_conserva_el_estado_que_pidio_el_agente(db_session, cotizacion_id):
+    servicio.registrar_intento(db_session, cotizacion_id, "sala-01")
+
+    estado = servicio.guardar_estado(
+        db_session,
+        cotizacion_id,
+        "awaiting_information",
+        [ObjetoInventario.model_validate(SOFA)],
+        [],
+        grupo_id="sala-01",
+        motivo="Falta la distancia",
+    )
+
+    assert estado.estado == "awaiting_information"
+    assert (estado.grupos[0].estado, estado.grupos[0].motivo) == ("awaiting_information", "Falta la distancia")
