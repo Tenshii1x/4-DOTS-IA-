@@ -159,7 +159,7 @@ def test_precio_manual_cuando_nada_cabe(db):
     assert (resultado.precio.min, resultado.precio.max, resultado.precio.moneda) == (
         Decimal("9500"),
         Decimal("11000"),
-        "MXN",  # la moneda de la tarifa del servicio
+        "USD",  # la moneda de la tarifa del servicio
     )
     assert resultado.volumen_m3 is not None  # volumen y peso siguen siendo los de las reglas
     assert resultado.caso_id.startswith("CASO-") and resultado.pdf_url is not None
@@ -225,10 +225,10 @@ def test_precio_manual_con_otra_moneda(db):
     resuelta = servicio.resolver_revision(
         db,
         cotizacion_id,
-        _resolucion(decision="precio_manual", precio_manual={**PRECIO_MANUAL, "moneda": "USD"}),
+        _resolucion(decision="precio_manual", precio_manual={**PRECIO_MANUAL, "moneda": "EUR"}),
     )
 
-    assert resuelta.resultado.precio.moneda == "USD"
+    assert resuelta.resultado.precio.moneda == "EUR"
 
 
 def test_sin_tarifa_el_precio_manual_pide_la_moneda(db):
@@ -345,7 +345,7 @@ def test_por_http_precio_manual(client, db, panel_token):
     cuerpo = respuesta.json()
     assert respuesta.status_code == 200
     assert (cuerpo["decision"], cuerpo["nota"]) == ("precio_manual", "Cotizado con grúa")
-    assert cuerpo["resultado"]["precio"] == {"min": 9500.0, "max": 11000.0, "moneda": "MXN"}
+    assert cuerpo["resultado"]["precio"] == {"min": 9500.0, "max": 11000.0, "moneda": "USD"}
     assert publico["estado"] == "completed"
     assert "revision" not in publico and "Cotizado con grúa" not in str(publico)  # la nota es interna
     casos_de_la_cotizacion = (

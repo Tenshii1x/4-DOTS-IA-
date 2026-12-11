@@ -22,7 +22,7 @@ VEHICULOS = [
     VehiculoDatos("rabon", "Rabón", (D(700), D(240), D(240)), D(40), D(8000), D(3500), D(40), 3),
 ]
 TARIFA = TarifaDatos(
-    moneda="MXN",
+    moneda="USD",
     costo_ayudante=D(450),
     costo_piso_sin_elevador=D(150),
     tarifa_kg=D(0),
@@ -220,7 +220,7 @@ def test_confirmar_calcula_y_completa(con_catalogo):
     assert resultado.vehiculo.id == "camioneta"
     assert resultado.ayudantes == 2
     assert resultado.precio.min <= resultado.precio.max
-    assert resultado.precio.moneda == "MXN"
+    assert resultado.precio.moneda == "USD"
     assert resultado.pdf_url == f"/api/cotizaciones/{cotizacion_id}/pdf"
     assert resultado.caso_id.startswith("CASO-")
     assert len(resultado.inventario) == 2

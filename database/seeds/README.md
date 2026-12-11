@@ -25,4 +25,4 @@ Reglas:
 - Medidas entre 0.1 y 2000 cm y pesos entre 0.01 y 5000 kg (los mismos límites del contrato).
 - Si un archivo tiene un error, el backend no arranca y el log dice qué campo falla: `docker compose logs backend`.
 
-Los valores actuales son **de muestra** (precios en MXN).
+Moneda del proyecto: **USD**. Tarifas y vehículos son los de P4 (camiones de caja de 10, 15 y 26 pies, con su `fuente`); los precios siguen siendo de ejemplo. El resto del catálogo sigue con datos de muestra hasta que entre el feature de P4.

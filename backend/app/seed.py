@@ -69,7 +69,7 @@ class SeedVehiculo(SeedModel):
 
 class SeedTarifa(SeedModel):
     tipo_servicio: str
-    moneda: str = Field(default="MXN", min_length=3, max_length=3)
+    moneda: str = Field(default="USD", min_length=3, max_length=3)
     costo_ayudante: Decimal = Field(ge=0)
     costo_piso_sin_elevador: Decimal = Field(ge=0)
     tarifa_kg: Decimal = Field(default=Decimal("0"), ge=0)

@@ -55,7 +55,7 @@ def _datos(inventario=(SOFA, CAJAS)) -> pdf.DatosPDF:
         peso_maximo_estimado_kg=178.5,
         vehiculo={"id": "camioneta", "nombre": "Camioneta 1.5 t", "capacidad_m3": 9, "carga_util_kg": 1500},
         ayudantes=2,
-        precio={"min": Decimal(2200), "max": Decimal(2850), "moneda": "MXN"},
+        precio={"min": Decimal(2200), "max": Decimal(2850), "moneda": "USD"},
         inventario=list(inventario),
     )
     return pdf.DatosPDF(
@@ -83,7 +83,7 @@ def test_html_con_los_datos_de_la_cotizacion():
         "2.41 m³ (2.77 m³ con margen)",
         "135 kg (máximo 178.5 kg)",
         "Camioneta 1.5 t",
-        "$2,200.00 – $2,850.00 MXN",
+        "$2,200.00 – $2,850.00 USD",
         "Catálogo / Usuario",
         "http://localhost:8000/api/seguimiento/abc",
         "no garantiza que todo quepa",
@@ -248,8 +248,8 @@ def test_seguimiento_publico(db):
 
     assert seguimiento.estado == "registrado"
     assert [e.estado for e in seguimiento.historial] == ["registrado"]
-    assert seguimiento.vehiculo == "Camioneta 1.5 t"
-    assert seguimiento.precio.moneda == "MXN"
+    assert seguimiento.vehiculo == "Camioneta de caja 10 pies (1.3 t)"
+    assert seguimiento.precio.moneda == "USD"
 
 
 def test_seguimiento_con_token_invalido(db):
@@ -338,7 +338,7 @@ def test_seguimiento_por_http_sin_datos_sensibles(client, db):
     assert respuesta.headers["cache-control"] == "no-store"
     assert cotizacion_id not in respuesta.text
     assert "Calle Uno" not in respuesta.text
-    assert respuesta.json()["precio"] == {"min": 2200.0, "max": 2850.0, "moneda": "MXN"}
+    assert respuesta.json()["precio"] == {"min": 370.0, "max": 480.0, "moneda": "USD"}
 
 
 def test_panel_de_casos_por_http(client, db, panel_token):

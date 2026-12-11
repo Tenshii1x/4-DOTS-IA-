@@ -128,7 +128,7 @@ class Tarifa(Base):
     tipo_servicio_id: Mapped[int] = mapped_column(
         ForeignKey("tipos_servicio.id", ondelete="CASCADE"), unique=True
     )
-    moneda: Mapped[str] = mapped_column(String(3), server_default="MXN")
+    moneda: Mapped[str] = mapped_column(String(3), server_default="USD")
     costo_ayudante: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     costo_piso_sin_elevador: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     tarifa_kg: Mapped[Decimal] = mapped_column(Numeric(10, 4), server_default="0")

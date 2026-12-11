@@ -159,10 +159,10 @@ def test_solicitud_ct001_con_distancia_pendiente():
 
 
 def test_precio_es_decimal_y_sale_como_numero_en_json():
-    precio = PrecioRango(min=Decimal("1800.50"), max=Decimal("2300"), moneda="MXN")
+    precio = PrecioRango(min=Decimal("1800.50"), max=Decimal("2300"), moneda="USD")
 
     assert isinstance(precio.min, Decimal)
-    assert json.loads(precio.model_dump_json()) == {"min": 1800.5, "max": 2300.0, "moneda": "MXN"}
+    assert json.loads(precio.model_dump_json()) == {"min": 1800.5, "max": 2300.0, "moneda": "USD"}
 
 
 def test_evento_consumo_ia_distingue_costo_desconocido_de_cero():

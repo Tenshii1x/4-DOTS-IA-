@@ -202,5 +202,5 @@ Pendiente de decidir con el equipo: el cálculo usa la cota del catálogo aunque
 - [ ] P1: ubicación del agente. Propuesta de P2: `backend/app/ai_agents/` con su router registrado en `main.py` bajo `/api/ai`.
 - [ ] P1/P3: aprobar los esquemas de `schemas/contrato.py` (implementan CT v0.1 sin cambios de nombres).
 - [ ] P4: 15–20 objetos con medidas y rangos de peso reales, cajas por contenido y los 3 vehículos con dimensiones interiores.
-- [ ] País y moneda de las tarifas (los ejemplos de CT usan USD; el seed de muestra, MXN).
+- [x] Moneda: **USD** (decidido por el equipo). Tarifas y vehículos del seed tomados de P4; `tarifas.moneda` tiene USD por defecto.
 - [ ] Valores de `acceso` además de `normal` (p. ej. `restringido`, `dificil`) y su recargo.

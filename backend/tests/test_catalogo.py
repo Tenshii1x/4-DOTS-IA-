@@ -201,5 +201,5 @@ def test_vehiculos_ordenados_por_tamano(client):
     vehiculos = client.get("/api/vehiculos").json()
 
     assert [v["id"] for v in vehiculos] == ["camioneta", "camion-3-5", "rabon"]
-    assert vehiculos[0]["dimensiones_interiores_cm"] == [300, 180, 170]
+    assert vehiculos[0]["dimensiones_interiores_cm"] == [302, 190, 185]
     assert isinstance(vehiculos[0]["tarifa_base"], float)
