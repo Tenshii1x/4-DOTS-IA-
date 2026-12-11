@@ -16,8 +16,11 @@ P1 llama a estas funciones directo en Python desde sus rutas /api/ai/...:
     cot.registrar_respuesta(db, "COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E", respuesta)                # valida la acción y el método
     cot.guardar_estado(db, "COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E", "awaiting_confirmation",
                        inventario=objetos_del_grupo, acciones=[], grupo_id="sala-01")
-    cot.confirmar_inventario(db, "COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E", inventario_editado)      # -> calculating o manual_review
+    cot.confirmar_inventario(db, "COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E", inventario_editado)      # calcula: completed o manual_review
     db.commit()
+
+    # CT-005: el resultado (volumen, vehículo, ayudantes, precio) queda guardado
+    cot.obtener_resultado(db, "COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E")
 
 Las funciones hacen flush, no commit: quien llama hace db.commit() al final de su ruta,
 así varias operaciones quedan en una sola transacción. Los errores son AppError con el
@@ -26,12 +29,13 @@ formato común (404 no existe, 409 estado incompatible, 422 dato inválido, 429 
 
 import secrets
 from datetime import UTC, datetime
+from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
-from app.models import Accion, Cotizacion, Grupo, InventarioItem
+from app.models import Accion, CatalogoItem, Cotizacion, Grupo, InventarioItem, Tarifa, Vehiculo
 from app.models.cotizacion import MAX_INTENTOS_USUARIO
 from app.schemas.contrato import (
     AccionRequerida,
@@ -50,6 +54,7 @@ from app.schemas.contrato import (
     Traslado,
 )
 from app.schemas.cotizacion import EstadoCotizacion, GrupoEstado, ResumenCotizacion
+from app.services import calculo
 from app.services.catalogo import obtener_tipo_servicio
 
 # MVP: empresa fija. Nunca se toma un empresa_id del cliente.
@@ -92,11 +97,16 @@ def recuperar_estado(db: Session, cotizacion_id: str) -> EstadoCotizacion:
 
 
 def obtener_resultado(db: Session, cotizacion_id: str) -> ResultadoCotizacion:
-    """CT-005 (GET /api/cotizaciones/{id}): estado, resultado del cálculo si existe e inventario."""
+    """CT-005 (GET /api/cotizaciones/{id}): estado, resultado del cálculo si existe e inventario.
+
+    Un resultado calculado para otra versión del inventario o del traslado no se muestra.
+    """
     cotizacion = _obtener(db, cotizacion_id)
+    resultado = cotizacion.resultado or {}
+    vigente = resultado if resultado.get("version") == cotizacion.version else {}
     return ResultadoCotizacion.model_validate(
         {
-            **(cotizacion.resultado or {}),
+            **vigente,
             "cotizacion_id": cotizacion.codigo,
             "estado": cotizacion.estado,
             "motivo": cotizacion.motivo,
@@ -342,7 +352,8 @@ def confirmar_inventario(
 
     Las preguntas que el usuario ya atendió al editar (objeto borrado, o con medidas y
     peso conocidos) se resuelven solas. Si aún quedan preguntas que bloquean, pasa a
-    manual_review con el motivo; si no, a calculating para que corra el cálculo (CT-005).
+    manual_review con el motivo; si no, corre el cálculo (CT-005) y queda en completed,
+    o en manual_review si al cálculo le falta un dato crítico.
     """
     cotizacion = _obtener(db, cotizacion_id, bloquear=True)
     _exigir_editable(cotizacion)
@@ -366,7 +377,152 @@ def confirmar_inventario(
     else:
         cotizacion.estado = Estado.CALCULATING.value
         cotizacion.motivo = None
+        _calcular(db, cotizacion)
     return _guardar_y_leer(db, cotizacion)
+
+
+# --- CT-005 ---------------------------------------------------------------------
+
+
+def calcular_cotizacion(db: Session, cotizacion_id: str) -> ResultadoCotizacion:
+    """Vuelve a calcular una cotización confirmada (confirmar_inventario ya lo hace solo).
+
+    Útil si P4 cambió tarifas o vehículos. No recalcula una cotización completed (su
+    precio ya se entregó) ni una con preguntas pendientes.
+    """
+    cotizacion = _obtener(db, cotizacion_id, bloquear=True)
+    if (
+        not cotizacion.confirmada
+        or cotizacion.estado not in (Estado.CALCULATING.value, Estado.MANUAL_REVIEW.value)
+        or _bloqueos(cotizacion)
+    ):
+        raise AppError(
+            409,
+            "estado_incompatible",
+            "Solo se calcula un inventario confirmado, sin preguntas pendientes y aún no completado",
+            {"estado": cotizacion.estado, "confirmada": cotizacion.confirmada},
+        )
+    cotizacion.estado = Estado.CALCULATING.value
+    _calcular(db, cotizacion)
+    db.flush()
+    return obtener_resultado(db, cotizacion_id)
+
+
+def _calcular(db: Session, cotizacion: Cotizacion) -> None:
+    """Corre las reglas de app.services.calculo y guarda el resultado con su versión."""
+    db.flush()
+    for item in cotizacion.items:
+        db.refresh(item)  # calcula con lo que quedó guardado (redondeos de NUMERIC incluidos)
+    inventario = [_a_objeto(item) for item in cotizacion.items]
+    tipo = cotizacion.tipo_servicio
+
+    tarifa = db.scalar(select(Tarifa).where(Tarifa.tipo_servicio_id == tipo.id))
+    if tarifa is None:
+        resultado = calculo.Calculo(moneda="", motivos=[f"El servicio '{tipo.codigo}' no tiene tarifa"])
+    else:
+        vehiculos = [
+            _vehiculo_datos(v)
+            for v in db.scalars(select(Vehiculo).where(Vehiculo.activo).order_by(Vehiculo.orden))
+        ]
+        resultado = calculo.calcular(
+            inventario,
+            Traslado.model_validate(cotizacion.traslado),
+            vehiculos,
+            _tarifa_datos(tarifa),
+            _referencias_catalogo(db, tipo.id, inventario),
+        )
+
+    cotizacion.resultado = _resultado_json(resultado, cotizacion.version)
+    if resultado.requiere_revision:
+        cotizacion.estado = Estado.MANUAL_REVIEW.value
+        cotizacion.motivo = "; ".join(resultado.motivos)
+    else:
+        cotizacion.estado = Estado.COMPLETED.value
+        cotizacion.motivo = None
+
+
+def _vehiculo_datos(vehiculo: Vehiculo) -> calculo.VehiculoDatos:
+    return calculo.VehiculoDatos(
+        codigo=vehiculo.codigo,
+        nombre=vehiculo.nombre,
+        dimensiones_cm=(vehiculo.largo_interior_cm, vehiculo.ancho_interior_cm, vehiculo.alto_interior_cm),
+        capacidad_m3=vehiculo.capacidad_m3,
+        carga_util_kg=vehiculo.carga_util_kg,
+        tarifa_base=vehiculo.tarifa_base,
+        tarifa_km=vehiculo.tarifa_km,
+        ayudantes_base=vehiculo.ayudantes_base,
+    )
+
+
+def _tarifa_datos(tarifa: Tarifa) -> calculo.TarifaDatos:
+    return calculo.TarifaDatos(
+        moneda=tarifa.moneda,
+        costo_ayudante=tarifa.costo_ayudante,
+        costo_piso_sin_elevador=tarifa.costo_piso_sin_elevador,
+        tarifa_kg=tarifa.tarifa_kg,
+        factor_servicio=tarifa.factor_servicio,
+        margen_volumen=tarifa.margen_volumen,
+        rango_bajo=tarifa.rango_bajo,
+        rango_alto=tarifa.rango_alto,
+        redondeo=tarifa.redondeo,
+        factores_acceso={k: Decimal(str(v)) for k, v in (tarifa.factores_acceso or {}).items()},
+    )
+
+
+def _referencias_catalogo(
+    db: Session, tipo_servicio_id: int, inventario: list[ObjetoInventario]
+) -> dict[str, calculo.ReferenciaCatalogo]:
+    codigos = {o.catalogo_id for o in inventario if o.catalogo_id}
+    if not codigos:
+        return {}
+    items = db.scalars(
+        select(CatalogoItem).where(
+            CatalogoItem.tipo_servicio_id == tipo_servicio_id, CatalogoItem.codigo.in_(codigos)
+        )
+    )
+    return {
+        item.codigo: calculo.ReferenciaCatalogo(
+            peso_max_kg=item.peso_max_kg if item.peso_max_kg is not None else item.peso_estimado_kg,
+            requiere_2_personas=item.requiere_2_personas,
+        )
+        for item in items
+    }
+
+
+def _resultado_json(resultado: calculo.Calculo, version: int) -> dict:
+    """Formato de CT-005 más lo que necesita el PDF (desglose y motivos)."""
+
+    def numero(valor, decimales: int = 4) -> float | None:
+        return None if valor is None else round(float(valor), decimales)
+
+    vehiculo = resultado.vehiculo
+    precio = None
+    if resultado.precio_min is not None:
+        precio = {
+            "min": str(resultado.precio_min),
+            "max": str(resultado.precio_max),
+            "moneda": resultado.moneda,
+        }
+    return {
+        "version": version,
+        "calculado_en": _ahora().isoformat(),
+        "volumen_m3": numero(resultado.volumen_m3),
+        "volumen_con_margen_m3": numero(resultado.volumen_con_margen_m3),
+        "peso_estimado_kg": numero(resultado.peso_estimado_kg, 2),
+        "peso_maximo_estimado_kg": numero(resultado.peso_maximo_estimado_kg, 2),
+        "vehiculo": None
+        if vehiculo is None
+        else {
+            "id": vehiculo.codigo,
+            "nombre": vehiculo.nombre,
+            "capacidad_m3": float(vehiculo.capacidad_m3),
+            "carga_util_kg": float(vehiculo.carga_util_kg),
+        },
+        "ayudantes": resultado.ayudantes,
+        "precio": precio,
+        "desglose": {clave: str(valor) for clave, valor in resultado.desglose.items()},
+        "motivos": resultado.motivos,
+    }
 
 
 # --- Internos -------------------------------------------------------------------

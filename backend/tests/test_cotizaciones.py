@@ -331,7 +331,7 @@ def test_confirmar_con_preguntas_pendientes_pasa_a_revision_manual(db_session, c
     assert estado.confirmada is True
 
 
-def test_confirmar_con_el_inventario_corregido_pasa_a_calcular(db_session, cotizacion_id):
+def test_confirmar_con_el_inventario_corregido_queda_cotizada(db_session, cotizacion_id):
     sofa, cajas = _primera_foto(db_session, cotizacion_id).objetos
     cajas_corregidas = ObjetoInventario.model_validate(
         {
@@ -343,11 +343,17 @@ def test_confirmar_con_el_inventario_corregido_pasa_a_calcular(db_session, cotiz
             "requiere_revision": False,
         }
     )
-    lampara = ObjetoInventario(nombre="Lámpara de pie", medidas_cm=(40, 40, 160), origen_medidas="usuario")
+    lampara = ObjetoInventario(
+        nombre="Lámpara de pie",
+        medidas_cm=(40, 40, 160),
+        origen_medidas="usuario",
+        peso_unitario_kg={"estimado": 8},
+        origen_peso="usuario",
+    )
 
     estado = servicio.confirmar_inventario(db_session, cotizacion_id, [sofa, cajas_corregidas, lampara])
 
-    assert estado.estado == "calculating"
+    assert estado.estado == "completed"
     assert estado.confirmada is True
     assert estado.acciones_pendientes == []
     assert [o.id for o in estado.inventario] == [sofa.id, cajas.id, "obj-003"]
@@ -360,7 +366,7 @@ def test_borrar_una_linea_resuelve_su_pregunta(db_session, cotizacion_id):
 
     estado = servicio.confirmar_inventario(db_session, cotizacion_id, [sofa])
 
-    assert estado.estado == "calculating"
+    assert estado.estado == "completed"
     assert [o.id for o in estado.inventario] == [sofa.id]
 
 
@@ -384,7 +390,7 @@ def test_mismo_traslado_no_sube_la_version(db_session, cotizacion_id):
     assert estado.version == 1
 
 
-def test_calculando_no_acepta_cambios(db_session, cotizacion_id):
+def test_cotizacion_completada_no_acepta_cambios(db_session, cotizacion_id):
     sofa = _primera_foto(db_session, cotizacion_id).objetos[0]
     servicio.confirmar_inventario(db_session, cotizacion_id, [sofa])
 
