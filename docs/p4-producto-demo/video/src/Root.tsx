@@ -7,6 +7,7 @@ import { Impacto } from "./escenas/Impacto";
 import { Problema } from "./escenas/Problema";
 import { Recorrido } from "./escenas/Recorrido";
 import { Solucion } from "./escenas/Solucion";
+import { VistaModelos } from "./escenas/VistaModelos";
 import { leerRecorrido } from "./helpers/metadata-recorrido";
 
 // Composición principal: CotizaCarga (1920×1080, 30 fps, máx. 2:00).
@@ -23,7 +24,7 @@ export const RemotionRoot: React.FC = () => {
         durationInFrames={duracionTotalFrames()}
         schema={esquemaVideo}
         defaultProps={{
-          mostrarSubtitulos: true,
+          mostrarSubtitulos: false,
           volumenMusica: 0.12,
           recorrido: null,
         }}
@@ -32,6 +33,7 @@ export const RemotionRoot: React.FC = () => {
           props: { ...props, recorrido: await leerRecorrido() },
         })}
       />
+      <Composition id="VistaModelos" component={VistaModelos} fps={30} width={1920} height={1080} durationInFrames={1} />
       <Folder name="Bloques">
         <Composition
           id="Problema"

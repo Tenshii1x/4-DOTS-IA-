@@ -5,7 +5,7 @@ export const COLOR = {
   marino: "#13203B",
   marinoClaro: "#1C2D52",
   marinoProfundo: "#0C1528",
-  naranja: "#F2894B",
+  naranja: "#FF9B5C",
   crema: "#F4F1EA",
   cremaOscuro: "#E6E0D2",
   verde: "#1F7A6B",

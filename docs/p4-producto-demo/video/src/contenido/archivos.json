@@ -1,7 +1,16 @@
 {
   "archivos": [
     "LEEME.txt",
+    "casos/caso1.jpg",
+    "casos/caso2.jpg",
+    "casos/caso3.jpg",
+    "marca/cotiza_carga_cabecera.png",
+    "marca/cotiza_carga_icono.svg",
+    "marca/equipo_4dotsia_icono.png",
+    "marca/equipo_4dotsia_logo.png",
+    "marca/equipo_4dotsia_original.png",
     "recorrido.mp4",
+    "solucion/sala.jpg",
     "voz.mp3"
   ]
 }

@@ -1,13 +1,13 @@
-Cotizar un traslado suele empezar con fotos y una lista incompleta. Si algo no se ve, llegan más preguntas; un cálculo a ojo puede dejar corto el camión.
+Lucía pensó que una sola salida bastaría. El camión llegó, pero era demasiado chico: se fue con la mitad y volvió dos veces más. Cajas tiradas dejaban huecos mientras otras no cabían. Pasaron horas acomodando a la carrera; el reloj avanzaba, el costo subía y nadie sabía cuánto terminaría pagando.
 
-Cotiza Carga convierte fotos en una cotización revisable. El agente comprueba imágenes, identifica objetos y consulta medidas y pesos de referencia. Si falta información, pregunta. Después estima volumen, vehículo y ayudantes, y prepara un PDF con código.
+Con Cotiza Carga, Lucía fotografía la mudanza. El agente reconoce objetos, revisa las imágenes y pregunta lo que falta. Calcula volumen y peso, recomienda camión y ayudantes, y estima un rango de precio. Lucía revisa la cotización, genera el PDF y pide el camión: todo listo para salir en un solo viaje.
 
-En el primer caso, identifica sofá, televisor, mueble, escritorio y silla. La segunda toma es otro ángulo: no duplica objetos. En la cocina registra dos refrigeradoras y una cocina.
+Una foto clara de sala identifica sofá, televisor, mueble, escritorio y silla. La segunda muestra otro ángulo, sin duplicar objetos. En la cocina registra dos refrigeradoras y una cocina.
 
-En el segundo caso, la foto del dormitorio está oscura y borrosa. La mesa lateral no se distingue. El agente explica el problema y pide otra foto con más luz y enfoque. Con la nueva toma completa el inventario de cama y mesa lateral.
+La foto del dormitorio está oscura y borrosa. El agente explica que no ve la mesa lateral y pide otra toma. Con la nueva imagen completa el inventario: cama y mesa lateral.
 
-En el tercero, ve un sofá, una lámpara de pie y seis cajas cerradas. Pregunta qué contiene cada caja; no lo supone. La persona confirma dos cajas de ropa, dos de libros, una de utensilios y una de cosas varias. El agente consolida ocho objetos, calcula volumen y peso, recomienda uno de tres camiones y estima ayudantes. Con tarifas de ejemplo, muestra un rango en USD, genera el PDF y registra un código de seguimiento del caso.
+Hay seis cajas cerradas. El agente pregunta su contenido; no adivina. La persona confirma: ropa, dos; libros, dos; utensilios, una; varios, una. Calcula volumen y peso, recomienda camioneta de diez pies y un ayudante. Con tarifas de ejemplo, estima entre doscientos cincuenta y trescientos treinta dólares. Genera PDF, código de seguimiento y permite pedir el camión.
 
-El proceso sirve a Cotiza Mudanza, Flete para emprendedores y Espacio de retorno, que aprovecha camiones que vuelven vacíos.
+Un agente impulsa Cotiza Mudanza, pagado por la empresa; Flete para emprendedores; y Espacio de retorno, que conecta cargas con camiones que volverían vacíos.
 
-Cotiza Carga: sube fotos, responde lo que falta y sigue tu caso. Somos 4 DOTS IA.
+Cotiza Carga. Una mudanza clara, desde la foto hasta el camino. Un proyecto de 4dotsIA.
