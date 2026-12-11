@@ -1,277 +1,215 @@
 import React from "react";
-import { BoxGeometry as BoxGeo } from "three";
+import { BoxGeometry } from "three";
 import { Easing } from "remotion";
 import { CamionCorte } from "./CamionCorte";
-import { Bloque, COL, PersonaP } from "./Muebles";
-import { Caja, Lampara, Mesa, Planta, Ropero, Sofa, Television } from "../modelos";
-import {
-  CAMION_X,
-  CAMION_Z,
-  GIRO_CAMION,
-  PISO_FURGON,
-  PISO_Y,
-  VIAJES,
-  camionZ,
-  mezcla,
-  mezcla3,
-  mundoACamion,
-  seg,
-  suave,
-  type V3,
-} from "./linea";
-
-type Tipo = "sofa" | "caja" | "ropero" | "mesa" | "tele";
-
-type Pieza = {
-  readonly id: string;
-  readonly tipo: Tipo;
-  readonly tam?: "chica" | "mediana" | "grande";
-  readonly size: V3;
-  /** posición en la sala (mundo): x, z y altura de la base */
-  readonly sala: { x: number; z: number; base?: number; ry?: number };
-  readonly viaje: 0 | 1 | 2;
-  readonly lanza: number;
-  readonly dur: number;
-  /** posición y giro final dentro del furgón (marco del camión, centro de la caja) */
-  readonly dest: V3;
-  readonly rot: V3;
-  /** si cae por la puerta trasera: a dónde termina tirada */
-  readonly cae?: { pos: V3; rot: V3 };
-};
-
-const P = PISO_FURGON;
-// Medidas reales de los modelos [x, alto, z]
-const M = {
-  sofa: [2.30, 1.03, 0.98] as V3,
-  ropero: [1.36, 1.99, 0.68] as V3,
-  mesa: [1.45, 0.9, 0.9] as V3,
-  tele: [1.2, 1.2, 0.38] as V3,
-  chica: [0.35, 0.3, 0.3] as V3,
-  mediana: [0.5, 0.4, 0.4] as V3,
-  grande: [0.7, 0.55, 0.55] as V3,
-};
-export const PIEZAS: readonly Pieza[] = [
-  // ---- Viaje 1: se va con la mitad, el sofá torcido y dos cajas que se caen
-  { id: "sofa", tipo: "sofa", size: M.sofa, sala: { x: -1.4, z: -2.0 }, viaje: 0, lanza: 4.75, dur: 1.2, dest: [-0.52, P + 0.515, 0], rot: [0, 0.08, 0] },
-  { id: "c2", tipo: "caja", tam: "mediana", size: M.mediana, sala: { x: 2.65, z: -0.6, ry: -0.2 }, viaje: 0, lanza: 5.95, dur: 0.67, dest: [-2.15, P + 0.3, 0.28], rot: [0.2, 0.3, 0.3], cae: { pos: [-2.8, 0.20, 0.5], rot: [0, 0.8, Math.PI / 2] } },
-  { id: "c3", tipo: "caja", tam: "chica", size: M.chica, sala: { x: 2.9, z: 0.9, ry: 0.4 }, viaje: 0, lanza: 6.6, dur: 0.72, dest: [-2.13, P + 0.24, -0.35], rot: [0.2, 0.2, -0.3], cae: { pos: [-3.27, 0.105, -0.28], rot: [Math.PI / 2, 0, 0] } },
-  // ---- Viaje 2
-  { id: "ropero", tipo: "ropero", size: M.ropero, sala: { x: -3.2, z: -0.5, ry: Math.PI / 2 }, viaje: 1, lanza: 9.51, dur: 0.91, dest: [-0.33, P + 0.68, -0.21], rot: [0, 0, Math.PI / 2] },
-  { id: "c4", tipo: "caja", tam: "mediana", size: M.mediana, sala: { x: -2.9, z: 1.6, ry: 0.5 }, viaje: 1, lanza: 10.20, dur: 0.58, dest: [-1.62, P + 0.2, 0.37], rot: [0, 0.15, 0] },
-  // ---- Viaje 3: se queda en el furgón para la escena interior
-  { id: "tele", tipo: "tele", size: M.tele, sala: { x: 1.7, z: -2.1 }, viaje: 2, lanza: 12.40, dur: 0.83, dest: [0.60, P + 0.6, 0], rot: [0, -Math.PI / 2, 0] },
-  { id: "c5", tipo: "caja", tam: "grande", size: M.grande, sala: { x: 2.3, z: 1.7, ry: -0.3 }, viaje: 2, lanza: 12.79, dur: 0.66, dest: [-0.2, P + 0.275, 0.36], rot: [0, 0.10, 0] },
-  { id: "c6", tipo: "caja", tam: "mediana", size: M.mediana, sala: { x: 1.2, z: 2.0, ry: 0.1 }, viaje: 2, lanza: 13.35, dur: 0.65, dest: [-0.2, P + 0.762, 0.36], rot: [0, 0.18, 0] },
-  { id: "c7", tipo: "caja", tam: "mediana", size: M.mediana, sala: { x: -1.5, z: 2.0, ry: 0.2 }, viaje: 2, lanza: 13.69, dur: 0.58, dest: [-0.9, P + 0.2, -0.38], rot: [0, 0.38, 0] },
-  { id: "c8", tipo: "caja", tam: "chica", size: M.chica, sala: { x: -0.2, z: 2.1, ry: 0.4 }, viaje: 2, lanza: 14, dur: 0.56, dest: [-1.57, P + 0.15, 0.43], rot: [0, 0.2, 0] },
-];
-
-const Cuerpo: React.FC<{ readonly p: Pieza }> = ({ p }) => (
-  // Los modelos tienen el origen en la base; aquí el origen es el centro de la caja envolvente.
-  <group position={[0, -p.size[1] / 2, 0]}>
-    {p.tipo === "sofa" ? (
-      <Sofa />
-    ) : p.tipo === "ropero" ? (
-      <Ropero />
-    ) : p.tipo === "mesa" ? (
-      <Mesa />
-    ) : p.tipo === "tele" ? (
-      <Television />
-    ) : (
-      <Caja tamano={p.tam ?? "mediana"} />
-    )}
-  </group>
-);
-
-const salaPos = (p: Pieza): V3 => [p.sala.x, PISO_Y + (p.sala.base ?? 0) + p.size[1] / 2, p.sala.z];
-
-// El marco del camión gira π/2 sobre el mundo: un giro en Y del mundo equivale a (ry − π/2) en el marco.
-const salaEnCamion = (p: Pieza): { pos: V3; rot: V3 } => ({
-  pos: mundoACamion(salaPos(p)),
-  rot: [0, (p.sala.ry ?? 0) - GIRO_CAMION, 0],
-});
-
-// Una pieza en cualquier momento: en la sala, volando, dentro del furgón o tirada en la calle.
-const PiezaViva: React.FC<{ readonly p: Pieza; readonly t: number }> = ({ p, t }) => {
-  const salida = VIAJES[p.viaje].s;
-  const yaSeFue = salida !== null && t >= salida[1] && !p.cae;
-  if (yaSeFue) return null;
-
-  if (t < p.lanza) {
-    return (
-      <group position={salaPos(p)} rotation={[0, p.sala.ry ?? 0, 0]}>
-        <Cuerpo p={p} />
-      </group>
-    );
-  }
-
-  const ini = salaEnCamion(p);
-  const u = seg(t, p.lanza, p.lanza + p.dur);
-  const puerta: V3 = [p.tipo === "sofa" || p.tipo === "ropero" ? -3.1 : -2.49, Math.max(P + p.size[1] / 2 + .06, p.dest[1] + .06), p.dest[2]];
-  const dentro: V3 = [p.dest[0], puerta[1], p.dest[2]];
-  // Primero rodea la pared lateral y después entra por la abertura trasera.
-  const vuelo = u < .58
-    ? mezcla3(ini.pos, puerta, seg(u, 0, .58, suave))
-    : mezcla3(puerta, dentro, seg(u, .58, .9, suave));
-  vuelo[1] += Math.sin(Math.PI * seg(u, 0, .58)) * .35;
-  const entrega = mezcla3(vuelo, p.dest, seg(u, .9, 1, Easing.out(Easing.quad)));
-  const giro = mezcla3(ini.rot, p.rot, seg(u, 0, .58, suave));
-  let pos: V3;
-  let rot: V3;
-  if (p.cae) {
-    // Llega a la puerta trasera y se desploma fuera del furgón.
-    const v = seg(t, p.lanza + p.dur, p.lanza + p.dur + 0.6);
-    const piso = mezcla3(p.dest, p.cae.pos, Easing.in(Easing.quad)(v));
-    const rebote = v >= 1 ? Math.max(0, 0.16 * Math.sin(((t - p.lanza - p.dur - 0.6) / 0.4) * Math.PI) * Math.exp(-(t - p.lanza - p.dur - 0.6) * 5)) : 0;
-    piso[1] = mezcla(p.dest[1], p.cae.pos[1], Easing.in(Easing.quad)(v)) + rebote;
-    pos = v > 0 ? piso : entrega;
-    rot = v > 0 ? mezcla3(p.rot, p.cae.rot, Easing.out(Easing.cubic)(v)) : giro;
-  } else {
-    pos = entrega;
-    rot = giro;
-  }
-  return (
-    <group position={[CAMION_X, 0, CAMION_Z]} rotation={[0, GIRO_CAMION, 0]}>
-      <group position={pos} rotation={rot}>
-        <Cuerpo p={p} />
-      </group>
-    </group>
-  );
-};
-
-const Sala: React.FC = () => (
-  <group>
-    <Bloque size={[7.4, 0.1, 5.2]} pos={[0, -.008, 0]} color="#553B35" />
-    {Array.from({ length: 14 }, (_, i) => (
-      <Bloque key={i} size={[7.4, .008, .362]} pos={[0, .046, -2.413 + i * .371]} color={["#B58362", "#A97755", "#BE906F"][i % 3]} />
-    ))}
-    <mesh position={[-.9, .062, 1.3]} rotation={[-Math.PI / 2, 0, 0]} scale={[.54, .31, 1]}>
-      <circleGeometry args={[1, 32]} />
-      <meshBasicMaterial color="#182137" transparent opacity={.32} depthWrite={false} />
-    </mesh>
-    <Bloque size={[2.8, 0.012, 2.0]} pos={[-0.4, PISO_Y + 0.006, 0.9]} color={COL.alfombra} />
-    <Bloque size={[7.4, 2.6, 0.14]} pos={[0, 1.35, -2.6]} color={COL.pared} />
-    <Bloque size={[0.14, 2.6, 5.2]} pos={[-3.7, 1.35, 0]} color={COL.paredSombra} />
-    <Bloque size={[7.4, 0.12, 0.2]} pos={[0, 0.06, -2.5]} color={COL.paredSombra} />
-    <Bloque size={[1.5, 1.1, 0.05]} pos={[-0.3, 1.6, -2.52]} color="#9CC3F0" />
-    <Bloque size={[1.6, 0.06, 0.08]} pos={[-0.3, 1.04, -2.5]} color={COL.paredSombra} />
-    <Bloque size={[0.04, 1.1, 0.08]} pos={[-0.3, 1.6, -2.5]} color={COL.paredSombra} />
-    <Bloque size={[.86, .61, .05]} pos={[1.7, 1.9, -2.52]} color="#694734" />
-    <Bloque size={[.74, .49, .015]} pos={[1.7, 1.9, -2.486]} color="#E7B98D" />
-    <Bloque size={[.31, .26, .012]} pos={[1.77, 1.88, -2.476]} rot={[0, 0, -.25]} color="#AD623E" />
-    <group position={[-3.3, PISO_Y, -2.2]}>
-      <Planta />
-    </group>
-    <group position={[3.2, PISO_Y, -2.2]}>
-      <Lampara />
-    </group>
-    <group position={[.6, PISO_Y, .3]}>
-      <Mesa />
-    </group>
-  </group>
-);
+import { Bloque } from "./Muebles";
+import { Caja, Planta, Sofa } from "../modelos";
+import { Personaje, Sombra, luciaEn } from "./Personajes";
+import { Sala } from "./Sala";
+import { CAMION_X, CORTES, PISO_FURGON as P, TRASERA, camionZ, mezcla, seg, suave, type V3 } from "./linea";
 
 const Calle: React.FC = () => (
   <group>
-    <Bloque size={[40, 0.1, 80]} pos={[0, -0.12, 0]} color="#15233F" />
-    {/* carril del camión */}
-    <Bloque size={[3.2, 0.02, 80]} pos={[CAMION_X, -0.06, 0]} color="#0F1A32" />
-    <Bloque size={[0.14, 0.02, 80]} pos={[CAMION_X - 1.62, -0.05, 0]} color="#27375C" />
-    <Bloque size={[0.14, 0.02, 80]} pos={[CAMION_X + 1.62, -0.05, 0]} color="#27375C" />
-    {/* banqueta */}
-    <Bloque size={[1.4, 0.1, 40]} pos={[3.9, -0.02, 0]} color="#243556" />
+    <Bloque size={[70, .1, 90]} pos={[0, -.051, 0]} color="#394354" />
+    <Bloque size={[2.15, .087, 48]} pos={[3.39, -.023, 0]} color="#8C8D8B" />
+    <Bloque size={[.095, .051, 48]} pos={[4.45, .003, 0]} color="#A5A4A0" />
+    {Array.from({ length: 22 }, (_, i) => (
+      <React.Fragment key={i}>
+        <Bloque size={[2.04, .004, .015]} pos={[3.39, .023, i * 1.25 - 13]} color="#676C75" />
+        <Bloque size={[.057, .004, .7]} pos={[7.53, .001, i * 1.95 - 20]} color="#B4A690" />
+      </React.Fragment>
+    ))}
+    <Bloque size={[4.09, 3.15, 10]} pos={[1.29, 1.575, -.1]} color="#697787" />
+    <Bloque size={[.096, .155, 10.15]} pos={[3.386, 3.07, -.1]} color="#9A9B9C" />
+    {[-3.6, .1, 3.74].map((z) => (
+      <group key={z} position={[3.346, 1.92, z]}>
+        <Bloque size={[.074, 1.33, 1.26]} color="#4D596D" />
+        <Bloque size={[.077, 1.177, 1.09]} pos={[.013, 0, 0]} color={z > 0 ? "#B39377" : "#6E859B"} />
+        <Bloque size={[.11, .049, 1.27]} pos={[.028, -.63, 0]} color="#A4A5A5" />
+        <Bloque size={[.1, 1.22, .046]} pos={[.028, 0, 0]} color="#777982" />
+      </group>
+    ))}
+    <Bloque size={[.1, 2.22, .96]} pos={[3.394, 1.13, 1.96]} color="#434B5C" />
+    <Bloque size={[.11, .095, 1.08]} pos={[3.48, .065, 1.96]} color="#A39D92" />
+    <Bloque size={[.04, .9, .15]} pos={[3.453, 1.56, 1.96]} color="#6F7F95" />
+    <Bloque size={[.11, .19, .16]} pos={[3.47, 1.93, 2.7]} color="#CAC09A" />
+    <pointLight color="#FFD19F" position={[3.64, 1.94, 2.7]} intensity={2.3} distance={2.14} />
+    <Bloque size={[.03, .048, .155]} pos={[3.461, 1.08, 2.27]} color="#BEB2A2" />
+    <Planta position={[3.79, .022, .98]} scale={.89} />
+    <Planta position={[3.83, .022, 3.92]} scale={.67} />
   </group>
 );
 
-const Vacio: React.FC<{ readonly centro: V3; readonly size: V3; readonly t: number; readonly inicio: number }> = ({
-  centro,
-  size,
-  t,
-  inicio,
-}) => {
-  const a = seg(t, inicio, inicio + 0.7, Easing.out(Easing.cubic));
-  if (a <= 0) return null;
-  const pulso = 0.15 + Math.sin((t - inicio) * 4.2) * 0.04;
-  const s = mezcla(0.6, 1, a);
+const Carga: React.FC<{ t: number }> = ({ t }) => {
+  const final = t >= CORTES.tercero;
+  const primerViaje = t >= CORTES.sofa && t < CORTES.regreso;
+  if (!primerViaje && !final) return null;
   return (
-    <group position={centro} scale={[s, s, s]}>
-      <mesh>
-        <boxGeometry args={size} />
-        <meshBasicMaterial color="#E5484D" transparent opacity={pulso * a} depthWrite={false} />
-      </mesh>
-      <lineSegments>
-        <edgesGeometry args={[new BoxGeo(...size)]} />
-        <lineBasicMaterial color="#FF6B70" transparent opacity={a} />
-      </lineSegments>
-    </group>
+    <>
+      <Caja position={[.50, P, -.33]} rotation={[0, .22, 0]} tamano="grande" />
+      <Caja position={[.39, P + .562, -.33]} rotation={[0, -.23, 0]} tamano="mediana" />
+      <Caja position={[-.44, P, .39]} tamano="mediana" rotation={[0, -.25, 0]} />
+      <Caja position={[-1.09, P, -.35]} tamano="grande" rotation={[0, .24, 0]} />
+      {final && <Caja position={[-1.07, P + .562, -.34]} tamano="chica" rotation={[0, -.31, 0]} />}
+      {t >= 15.225 && <Caja position={[-1.54, P, .38]} rotation={[0, .27, 0]} />}
+      {primerViaje && t > 9.19 && <Caja position={[-1.51, P, .36]} tamano="mediana" rotation={[0, .12, 0]} />}
+    </>
   );
 };
 
-// Volúmenes vacíos del furgón (marco del camión).
-export const VACIOS: readonly { centro: V3; size: V3; inicio: number }[] = [
-  { centro: [-1.38, P + .87, -.08], size: [.86, .65, 1.15], inicio: 14.4 },
-  { centro: [-.62, P + 1.35, -.08], size: [2.25, .25, 1.15], inicio: 14.9 },
-];
-
-const Persona: React.FC<{ readonly t: number }> = ({ t }) => (
-  <group position={[-0.9, PISO_Y, 1.3]} rotation={[0, 0.7, 0]}>
-    <PersonaP t={t} />
+const Vacio: React.FC<{ centro: V3; size: V3; a: number }> = ({ centro, size, a }) => (
+  <group position={centro}>
+    <mesh>
+      <boxGeometry args={size} />
+      <meshBasicMaterial color="#F33847" transparent opacity={.37 * a} depthWrite={false} />
+    </mesh>
+    <lineSegments>
+      <edgesGeometry args={[new BoxGeometry(...size)]} />
+      <lineBasicMaterial color="#FF887E" transparent opacity={a} />
+    </lineSegments>
   </group>
 );
 
-export const Mundo: React.FC<{ readonly t: number }> = ({ t }) => {
-  const z = camionZ(t);
+const Huecos: React.FC<{ t: number }> = ({ t }) => (
+  <>
+    <Vacio centro={[-.57, P + .245, -.01]} size={[.31, .49, .43]} a={seg(t, 19.48, 20.09, suave)} />
+    <Vacio centro={[-.41, 1.458, .37]} size={[1.91, .79, .39]} a={seg(t, 19.74, 20.55, suave)} />
+    <Vacio centro={[.04, 1.8, -.27]} size={[1.32, .38, .52]} a={seg(t, 20.07, 20.92, suave)} />
+  </>
+);
+
+const ManiobraSofa: React.FC<{ t: number }> = ({ t }) => {
+  const empuja = seg(t, 5.26, 5.92, suave);
+  const retira = seg(t, 6.10, 6.48, suave);
+  const aparta = seg(t, 6.39, 7.12, suave);
+  const baja = seg(t, 6.89, 7.12, suave);
+  const x = mezcla(CAMION_X, 4.82, aparta);
+  const z = 2.59 - .23 * empuja + .65 * retira + .55 * aparta;
+  const y = .585 * (1 - baja) + .033 * baja;
+  const giro = -.095 * Math.sin(Math.PI * empuja) + 1.09 * aparta;
   return (
     <>
-      <color attach="background" args={["#161B2D"]} />
-      <fog attach="fog" args={["#161B2D", 24, 52]} />
-      <ambientLight color="#FFDBC0" intensity={0.49} />
-      <directionalLight color="#FFAF6C" position={[-4, 5, 4]} intensity={2.8} />
-      <directionalLight color="#7B9FDA" position={[8, 3, -5]} intensity={1.15} />
-      <pointLight color="#FF9B5C" position={[2.65, 2.2, -1.95]} distance={7} intensity={8} />
-      <Calle />
-      <Sala />
-      <Persona t={t} />
-      {/* sombra de contacto del camión + camión chico */}
-      <group position={[CAMION_X, 0, z]} rotation={[0, GIRO_CAMION, 0]}>
-        <mesh position={[-0.2, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[3.3, 1.2]} />
-          <meshBasicMaterial color="#050A16" transparent opacity={0.35} />
-        </mesh>
-        <CamionCorte />
-        {VACIOS.map((v, i) => (
-          <Vacio key={i} {...v} t={t} />
-        ))}
-      </group>
-      {/* piezas de la mudanza */}
-      <group position={[0, 0, 0]}>
-        <CargamentoMundo t={t} />
+      <Sombra x={x} z={z} y={.033} ancho={1.233} fondo={.5} />
+      <Sofa position={[x, y, z]} rotation={[0, giro, 0]} />
+      {t < CORTES.caja && [-1, 1].map((lado) => {
+        const caminar = Math.sin(Math.PI * aparta) + .4 * Math.sin(Math.PI * empuja);
+        return (
+          <Personaje key={lado} t={t} pos={[x + lado * 1.39 * Math.cos(giro), x + lado * 1.39 * Math.cos(giro) < 4.4 ? .022 : 0, z + .13 - lado * 1.39 * Math.sin(giro)]}
+            giro={giro - lado * Math.PI / 2} tension={.6 + baja * .39} pasos={empuja * .75 + retira * .68 + aparta * 2.3} marcha={caminar * .82}
+            carga={[[-.18, 1.02 - .36 * baja, .25], [.18, 1.00 - .36 * baja, .25]]} oficio={lado > 0 ? "cargador" : "ayudante"} />
+        );
+      })}
+    </>
+  );
+};
+
+const Entrega: React.FC<{ t: number }> = ({ t }) => {
+  const avanza = seg(t, CORTES.caja, 8.61, suave);
+  const deja = seg(t, 8.62, 9.19, suave);
+  const repliega = seg(t, 9.19, 9.65, suave);
+  const onda = Math.sin(avanza * 6 * Math.PI) * Math.sin(avanza * Math.PI);
+  const aparta = seg(t, 9.43, 10.35, suave);
+  const x = CAMION_X + .36 + .38 * aparta;
+  const z = mezcla(3.54, 2.27, avanza) + .42 * repliega + .71 * aparta;
+  const altura = mezcla(.73, P, deja) + .018 * onda;
+  const cajaZ = z - .43 - .33 * deja;
+  const manoY = altura + .126 + .15 * repliega;
+  const alcance = .43 + .19 * deja * (1 - repliega);
+  return (
+    <>
+      <Personaje t={t} pos={[x, 0, z]} giro={Math.PI + .14 * repliega - 2.58 * aparta} oficio="cargador"
+        marcha={Math.sin(avanza * Math.PI) * .9 + Math.sin(repliega * Math.PI) * .54 + Math.sin(aparta * Math.PI) * .85} pasos={avanza * 2.6 + repliega * .7 + aparta * 1.8}
+        mira={-.13 + .42 * repliega} tension={.33 * deja * (1 - repliega)}
+        carga={repliega < .97 ? [[-.243, manoY, alcance], [.243, manoY, alcance]] : undefined} />
+      {t <= 9.19 && <Caja position={[x, altura, cajaZ]} rotation={[0, Math.PI + .12 * deja, 0]} />}
+    </>
+  );
+};
+
+const UltimoAjuste: React.FC<{ t: number }> = ({ t }) => {
+  const acomoda = seg(t, CORTES.ajuste + .043, 15.225, suave);
+  const suelta = seg(t, 15.225, 15.35, suave);
+  const z = mezcla(1.91, 1.54, acomoda);
+  const y = mezcla(.685, P, acomoda);
+  const giro = .27 * acomoda + .43 * (1 - acomoda);
+  return (
+    <>
+      {t < 15.225 && <Caja position={[CAMION_X + .38, y, z]} rotation={[0, Math.PI / 2 + giro, 0]} />}
+      <Personaje t={t} pos={[CAMION_X + .39, 0, 2.27 + .13 * suelta]} giro={Math.PI} oficio="cargador"
+        tension={.45 * acomoda * (1 - suelta)} mira={-.16}
+        carga={[[-.246, y + .28 - .05 * suelta, 2.30 - z - .24 * suelta], [.246, y + .24 - .05 * suelta, 2.30 - z - .24 * suelta]]} />
+    </>
+  );
+};
+
+const Derrumbe: React.FC<{ t: number }> = ({ t }) => {
+  const inicio = 9.31;
+  const punta = seg(t, 9.19, inicio, Easing.in(Easing.quad));
+  const dt = Math.max(0, t - inicio);
+  const altoInicial = P + .234;
+  const g = 9.8;
+  const dtSuelo = Math.sqrt(2 * (altoInicial - .205) / g);
+  const aire = Math.min(dt, dtSuelo);
+  const despues = Math.max(0, dt - dtSuelo);
+  const rebote = Math.max(0, .86 * despues - g * despues * despues / 2);
+  const angulo = .035 + .135 * punta + (Math.PI / 2 - .17) * seg(dt, 0, dtSuelo, Easing.out(Easing.quad));
+  const apoyo = P + .204 * Math.cos(angulo) + .204 * Math.sin(angulo);
+  const y = dt > 0 ? altoInicial - g * aire * aire / 2 + rebote : apoyo;
+  const x = CAMION_X - .24 + .16 * aire;
+  const z = TRASERA - .135 + .305 * punta + 1.01 * aire + .135 * seg(despues, 0, .27, Easing.out(Easing.quad));
+  return (
+    <>
+      <Sombra x={x} z={z} ancho={.35 + y * .19} fondo={.285 + y * .12} opacidad={.44 - y * .25} />
+      <group position={[x, y, z]} rotation={[angulo, -.18, 0]}>
+        <Caja position={[0, -.205, 0]} />
       </group>
     </>
   );
 };
 
-// Las piezas sobre el camión van en su propio marco (se desplazan con la Z del camión).
-const CargamentoMundo: React.FC<{ readonly t: number }> = ({ t }) => {
+export const Mundo: React.FC<{ t: number }> = ({ t }) => {
+  const sala = t < CORTES.llegada || (t >= CORTES.reloj && t < CORTES.interior);
+  const interior = t >= CORTES.interior;
   const z = camionZ(t);
-  const enCamion = (p: Pieza) => t >= p.lanza && !(p.cae && t > p.lanza + p.dur);
-  const enSala = PIEZAS.filter((p) => t < p.lanza);
-  const sobre = PIEZAS.filter(enCamion);
-  const tiradas = PIEZAS.filter((p) => p.cae && t > p.lanza + p.dur);
+  const puerta = t < CORTES.sofa
+    ? 2.97 * seg(t, 4.92, CORTES.sofa, suave)
+    : 2.97 * (1 - seg(t, 10.41, 10.75, suave)) + 2.97 * seg(t, 14.65, CORTES.ajuste, suave);
   return (
     <>
-      {enSala.map((p) => (
-        <PiezaViva key={p.id} p={p} t={t} />
-      ))}
-      <group position={[0, 0, z - CAMION_Z]}>
-        {sobre.map((p) => (
-          <PiezaViva key={p.id} p={p} t={t} />
-        ))}
-      </group>
-      {tiradas.map((p) => (
-        <PiezaViva key={p.id} p={p} t={t} />
-      ))}
+      <color attach="background" args={[sala ? "#5C4447" : "#536482"]} />
+      <fog attach="fog" args={[sala ? "#5C4447" : "#536482", 14, 34]} />
+      <ambientLight color={sala ? "#FFE4CD" : "#C9DBFF"} intensity={sala ? .72 : interior ? .26 : .68} />
+      <directionalLight color={sala ? "#FFD0A7" : "#CADCFF"} position={[7, 6, 4]} intensity={sala ? 2.15 : interior ? .65 : 2.13} />
+      <directionalLight color={sala ? "#FFAE73" : "#879ED6"} position={[-5, 2, -2]} intensity={interior ? .38 : .83} />
+      {sala ? (
+        <>
+          <Sala despues={t >= CORTES.reloj} />
+          <Personaje t={t} {...luciaEn(t)} />
+        </>
+      ) : (
+        <>
+          {!interior && <Calle />}
+          <Sombra x={CAMION_X} z={z + .16} ancho={.99} fondo={2.18} opacidad={.76} />
+          <group position={[CAMION_X, 0, z]} rotation={[0, Math.PI / 2, 0]}>
+            {interior && <pointLight color="#FFDEAD" position={[-.97, 1.92, 0]} intensity={3.15} distance={3.1} />}
+            <CamionCorte puerta={puerta} rodar={z / .27} freno={(t > 4.69 && t < 5.15) || (t > 10.35 && t < 10.68)}>
+              <Carga t={t} />
+              {interior && <Huecos t={t} />}
+            </CamionCorte>
+          </group>
+          {t >= CORTES.sofa && t < CORTES.reloj && <ManiobraSofa t={t} />}
+          {t >= CORTES.caja && t < 10.4 && <Entrega t={t} />}
+          {t >= CORTES.ajuste && t < CORTES.reloj && <UltimoAjuste t={t} />}
+          {t >= CORTES.caja && t < CORTES.regreso && <Derrumbe t={t} />}
+          {t >= CORTES.sofa && t < CORTES.tercero && (
+            <>
+              <Caja position={[3.92, .022, 4.41]} tamano="grande" />
+              <Caja position={[3.96, .022, 4.94]} rotation={[0, -.34, 0]} tamano="chica" />
+              {t < CORTES.regreso && <Caja position={[3.92, .584, 4.41]} rotation={[0, .18, 0]} tamano="chica" />}
+            </>
+          )}
+        </>
+      )}
     </>
   );
 };
-

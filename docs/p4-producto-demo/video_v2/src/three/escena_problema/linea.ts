@@ -1,76 +1,64 @@
 import { Easing, interpolate } from "remotion";
 
-// Línea de tiempo de la escena PROBLEMA, en segundos (0–22). Todo depende de `t`.
 export type V3 = [number, number, number];
+export const PISO_Y = .05;
+export const PISO_FURGON = .583;
+export const CAMION_X = 5.65;
+export const TRASERA = 1.845;
 
-export const DURACION_BASE = 22;
-export const PISO_Y = 0.05; // cara superior del piso de la sala
-export const CAMION_X = 5.3;
-export const CAMION_Z = -0.3; // donde se estaciona
-export const GIRO_CAMION = Math.PI / 2; // cabina hacia -Z, puerta trasera hacia la cámara (+Z)
-export const ESCALA_CAMION = 0.7;
-export const ESCALA_FURGON = 0.9; // camión "chico" (el de Piezas mide 4.4 m)
-export const PISO_FURGON = 0.62 * ESCALA_FURGON + 0.025; // cara superior del piso del furgón
+export const suave = Easing.inOut(Easing.sin);
+export const seg = (t: number, a: number, b: number, easing = Easing.linear) =>
+  interpolate(t, [a, b], [0, 1], { easing, extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
-export const seg = (t: number, a: number, b: number, easing?: (n: number) => number): number =>
-  interpolate(t, [a, b], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing,
-  });
+export const mezcla = (a: number, b: number, p: number) => a + (b - a) * p;
+const mezcla3 = (a: V3, b: V3, p: number): V3 =>
+  [mezcla(a[0], b[0], p), mezcla(a[1], b[1], p), mezcla(a[2], b[2], p)];
 
-export const suave = Easing.bezier(0.45, 0, 0.2, 1);
-export const salida = Easing.bezier(0.16, 1, 0.3, 1);
-export const entradaFuerte = Easing.bezier(0.6, 0, 0.9, 0.5);
-
-export const mezcla = (a: number, b: number, p: number): number => a + (b - a) * p;
-export const mezcla3 = (a: V3, b: V3, p: number): V3 => [
-  mezcla(a[0], b[0], p),
-  mezcla(a[1], b[1], p),
-  mezcla(a[2], b[2], p),
-];
-
-// ---- Camión: tres viajes. a = llegada, s = salida.
-export const VIAJES = [
-  { a: [2.3, 4.6], s: [7.6, 8.6] },
-  { a: [8.7, 9.5], s: [10.8, 11.6] },
-  { a: [11.7, 12.4], s: null },
-] as const;
-
-export const camionZ = (t: number): number => {
-  for (let k = 0; k < VIAJES.length; k++) {
-    const v = VIAJES[k];
-    if (t < v.a[0]) return -45;
-    if (t < v.a[1]) return mezcla(-45, CAMION_Z, salida(seg(t, v.a[0], v.a[1])));
-    if (v.s === null || t < v.s[0]) return CAMION_Z;
-    if (t < v.s[1]) return mezcla(CAMION_Z, -45, entradaFuerte(seg(t, v.s[0], v.s[1])));
-  }
-  return CAMION_Z;
+export const CORTES = {
+  lucia: 2.2, llegada: 3.55, sofa: 5.15, caja: 7.12, caida: 9.22,
+  partida: 10.4, regreso: 12.1, tercero: 13.8, ajuste: 14.98, reloj: 15.35, interior: 19,
 };
 
-// Marca de tiempo de cada "Viaje N" (el contador golpea aquí).
-export const GOLPES_VIAJE = [4.55, 8.85, 11.85] as const;
+// Editamos las acciones con las pausas de la locución y dejamos respirar el plano final.
+export const tiempoDelPlano = (t: number) => interpolate(
+  t,
+  [0, 2.2, 3.66, 4.96, 6.48, 8.15, 8.96, 10.35, 11.74, 13.31, 15.17, 19, 22],
+  [0, CORTES.lucia, CORTES.llegada, CORTES.sofa, CORTES.caja, CORTES.caida, CORTES.partida, CORTES.regreso, CORTES.tercero, CORTES.ajuste, CORTES.reloj, CORTES.interior, 22],
+);
 
-// ---- Cámara
-type Plano = { desde: number; hasta: number; pos: V3; fin: V3; mira: V3; fov: number };
+type Plano = { desde: number; pos: V3; fin: V3; mira: V3; fov: number };
 const PLANOS: Plano[] = [
-  { desde: 0, hasta: 3.65, pos: [1.6, 2.5, 7.9], fin: [1.3, 2.35, 7.45], mira: [0, 1.05, .3], fov: 44 },
-  { desde: 3.65, hasta: 13.6, pos: [7.2, 4.55, 9.3], fin: [7.3, 4.8, 8.5], mira: [1.65, .85, .32], fov: 38 },
-  { desde: 13.6, hasta: 16.75, pos: [9.5, 3.85, 4.45], fin: [9.1, 3.6, 4.1], mira: [4.65, 1.0, .69], fov: 47 },
-  { desde: 16.75, hasta: 22, pos: [.5, 1.86, 4.95], fin: [.4, 1.82, 4.65], mira: [0, 1.17, 1.16], fov: 42 },
+  { desde: 0, pos: [3.65, 2.62, 6.2], fin: [3.0, 2.35, 5.55], mira: [-.22, 1.02, -.62], fov: 48 },
+  { desde: CORTES.lucia, pos: [.42, 1.65, 3.55], fin: [.27, 1.61, 3.29], mira: [-.57, 1.31, .76], fov: 40 },
+  { desde: CORTES.llegada, pos: [10.3, 2.7, -4.85], fin: [9.9, 2.45, -4.63], mira: [5.36, 1.07, -.43], fov: 46 },
+  { desde: CORTES.sofa, pos: [7.95, 1.86, 5.65], fin: [7.64, 1.76, 5.38], mira: [5.54, 1.05, 1.72], fov: 41 },
+  { desde: CORTES.caja, pos: [8.23, 1.61, 4.3], fin: [8.02, 1.48, 4.05], mira: [5.91, .93, 1.95], fov: 47 },
+  { desde: CORTES.caida, pos: [7.23, .86, 2.55], fin: [7.13, .82, 2.56], mira: [5.55, .42, 1.99], fov: 48 },
+  { desde: CORTES.partida, pos: [9.2, 2.57, 5.67], fin: [9.03, 2.47, 5.43], mira: [4.75, .94, -.8], fov: 47 },
+  { desde: CORTES.regreso, pos: [9.2, 2.48, -4.68], fin: [9.03, 2.38, -4.5], mira: [5.47, .94, -.37], fov: 43 },
+  { desde: CORTES.tercero, pos: [9.2, 2.48, -4.68], fin: [9.03, 2.38, -4.5], mira: [5.47, .94, -.37], fov: 43 },
+  { desde: CORTES.ajuste, pos: [7.83, 2.08, 4.37], fin: [7.53, 1.82, 4.19], mira: [5.74, .96, 1.65], fov: 40 },
+  { desde: CORTES.reloj, pos: [.64, 1.56, 2.98], fin: [.47, 1.51, 2.75], mira: [.04, 1.34, .8], fov: 40 },
+  { desde: CORTES.interior, pos: [5.72, 1.31, 2.24], fin: [5.67, 1.28, 1.81], mira: [5.62, 1.30, -.45], fov: 66 },
 ];
 
-export const CORTES_PROBLEMA = PLANOS.slice(1).map((plano) => plano.desde);
-
-export const camaraEn = (t: number): { pos: V3; mira: V3; fov: number } => {
-  const plano = PLANOS.find((p) => t < p.hasta) ?? PLANOS[PLANOS.length - 1];
+export const camaraEn = (t: number) => {
+  const siguiente = PLANOS.findIndex((plano) => t < plano.desde);
+  const i = siguiente < 0 ? PLANOS.length - 1 : siguiente - 1;
+  const plano = PLANOS[i];
   return {
-    pos: mezcla3(plano.pos, plano.fin, seg(t, plano.desde, plano.hasta, Easing.inOut(Easing.sin))),
+    pos: mezcla3(plano.pos, plano.fin, seg(t, plano.desde, PLANOS[i + 1]?.desde ?? 22, suave)),
     mira: plano.mira,
     fov: plano.fov,
   };
 };
 
-// Marco del camión (x adelante hacia la cabina, y arriba, z lateral) → mundo, con el camión estacionado.
-export const camionAMundo = (l: V3): V3 => [CAMION_X + l[2], l[1], CAMION_Z - l[0]];
-export const mundoACamion = (w: V3): V3 => [-(w[2] - CAMION_Z), w[1], w[0] - CAMION_X];
+export const camionZ = (t: number) => {
+  if (t < CORTES.sofa) return mezcla(-5.8, 0, seg(t, CORTES.llegada, 5.01, Easing.out(Easing.cubic)));
+  if (t < CORTES.regreso) return mezcla(0, -10, seg(t, 10.52, 12.08, Easing.in(Easing.quad)));
+  if (t < CORTES.tercero) {
+    return mezcla(-5.4, 0, seg(t, CORTES.regreso, 13.03, Easing.out(Easing.quad)))
+      - 6.4 * seg(t, 13.33, CORTES.tercero, Easing.in(Easing.quad));
+  }
+  return mezcla(-5.4, 0, seg(t, CORTES.tercero, 14.89, Easing.out(Easing.quad)));
+};
