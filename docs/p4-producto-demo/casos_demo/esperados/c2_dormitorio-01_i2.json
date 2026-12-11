@@ -35,7 +35,7 @@
       "grupo_id": "dormitorio-01",
       "catalogo_id": "mesa-lateral",
       "nombre": "Mesa lateral",
-      "categoria": "recamara",
+      "categoria": "sala",
       "cantidad": 1,
       "medidas_cm": [
         50,
