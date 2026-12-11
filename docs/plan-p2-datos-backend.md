@@ -86,7 +86,9 @@ Código: `app/services/calculo.py` (sin BD, con `Decimal`). Corre solo al confir
 6. **`manual_review` con motivo** si: falta la distancia, faltan medidas, un peso no se puede acotar, un objeto no cabe, ningún vehículo alcanza, el acceso no tiene tarifa o el inventario está vacío. El precio queda `null`.
 7. El resultado se guarda con la versión del inventario: si después cambia algo, `GET /api/cotizaciones/{id}` ya no lo muestra.
 
-## 6. Orden de trabajo (una rama por bloque, un commit por petición)
+## 6. Orden de trabajo
+
+**Desde el 11/12/2026: un solo feature por persona.** Todo lo de P2 está en `feature/backend` (PR #10 → `develop`). La tabla de abajo es el historial: esas ramas y los PRs #1–#9 quedaron cerrados sin borrar.
 
 | # | Rama | Contenido | Estado |
 |---|---|---|---|
@@ -98,7 +100,7 @@ Código: `app/services/calculo.py` (sin BD, con `Decimal`). Corre solo al confir
 | 5 | `feature/p2-consumo-ia` | Tabla, `registrar_consumo_ia()` y resumen por cotización y acumulado | PR #7 |
 | — | `feature/p2-correcciones-auditoria` | Correcciones de la auditoría independiente (ver abajo) | PR #8 |
 | — | `feature/p2-integracion-p1` | CT-006 ampliado para el agente de P1 y variables de IA en Docker | PR #9 |
-| — | `feature/p2-revision-manual` | El negocio resuelve la revisión manual desde el panel | Hecho, PR pendiente |
+| — | `feature/p2-revision-manual` | El negocio resuelve la revisión manual desde el panel | En #10 |
 
 Meta: bloques 1–4 antes de la **hora 20** (foto → PDF → caso). Si falta tiempo se recorta primero el seguimiento; el PDF no se recorta.
 El alcance creció respecto a la tarjeta original (persistencia de estados y consumo de IA), por lo que el bloque 5 puede quedar mínimo.
@@ -191,7 +193,9 @@ Pendiente de decidir con el equipo: el cálculo usa la cota del catálogo aunque
 
 - Cada persona toca sus carpetas: P2 `backend/app` (salvo la carpeta del agente), `database/`, `docker-compose.yml`; P1 la carpeta del agente y `requirements-ai.txt`; P3 `frontend/`; P4 `docs/` y `database/seeds/`.
 - Cambios en `docker-compose.yml`, `.env.example`, `Dockerfile`, `main.py` (registro de routers) o `schemas/contrato.py` se avisan antes del PR.
-- `git pull --rebase origin develop` antes de cada PR; PRs chicos.
+- Una rama por persona y por área: `feature/backend` (P2), `feature/frontend` (P3), `feature/agente` (P1), `feature/productoDemo` (P4). Cada uno abre un solo PR contra `develop` y sigue empujando a esa misma rama.
+- Un commit por petición (Conventional Commits). Antes de empujar: `git fetch` y `git rebase origin/develop` (o merge de `develop`) si `develop` avanzó.
+- Después de que el PR entre a `develop`, se sigue en la misma rama: se actualiza desde `develop` y se abre un PR nuevo con lo que siga.
 
 ## 8. Pendientes por confirmar
 
