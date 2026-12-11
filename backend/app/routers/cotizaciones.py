@@ -2,6 +2,9 @@
 
 Analizar fotos, responder preguntas y confirmar son rutas de P1 (/api/ai/cotizaciones/...),
 que usan las funciones de app.services.cotizaciones.
+
+Acceso en el MVP sin login: quien tiene el cotizacion_id (aleatorio, no adivinable) es
+quien creó la cotización; el listado del panel pide además X-Panel-Token.
 """
 
 from fastapi import APIRouter, Depends, Path, Query, status
@@ -16,11 +19,12 @@ from app.schemas.contrato import (
     Traslado,
 )
 from app.schemas.cotizacion import EstadoCotizacion, ResumenCotizacion
+from app.seguridad import exigir_token_panel
 from app.services import cotizaciones as servicio
 
 router = APIRouter(prefix="/cotizaciones", tags=["cotizaciones"])
 
-CotizacionId = Path(min_length=1, max_length=20, examples=["COT-000001"])
+CotizacionId = Path(min_length=1, max_length=20, examples=["COT-7KQ2M9XH4PRT"])
 
 
 @router.post(
@@ -39,6 +43,8 @@ def crear(solicitud: SolicitudCotizacion, db: Session = Depends(get_db)) -> Coti
     "",
     response_model=list[ResumenCotizacion],
     summary="Listar las solicitudes de la empresa (panel del negocio)",
+    description="Requiere el encabezado `X-Panel-Token` con el valor de `PANEL_TOKEN`.",
+    dependencies=[Depends(exigir_token_panel)],
 )
 def listar(
     estado: Estado | None = Query(default=None),

@@ -28,6 +28,8 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cotiza}:${POSTGRES_PASSWORD:-cotiza_local}@db:5432/${POSTGRES_DB:-cotiza_carga}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8000}
+      # Sin valor el panel del negocio queda cerrado (503); defínelo en tu .env
+      PANEL_TOKEN: ${PANEL_TOKEN:-}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:

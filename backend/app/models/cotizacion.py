@@ -1,8 +1,8 @@
 """Estado persistente de una cotización (CT-001, CT-002 y CT-004).
 
 Una cotización se puede pausar y reanudar: todo lo que el agente sabe vive aquí,
-no en memoria. Los IDs públicos (COT-000123, obj-001, act-001) son cadenas opacas;
-los asigna el servidor.
+no en memoria. Los IDs públicos (COT-7KQ2M9XH4PRT, obj-001, act-001) son cadenas
+opacas; los asigna el servidor. obj-/act- solo valen dentro de su cotización.
 """
 
 from datetime import datetime
@@ -11,7 +11,6 @@ from decimal import Decimal
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
-    Computed,
     DateTime,
     ForeignKey,
     Integer,
@@ -54,9 +53,9 @@ class Cotizacion(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    codigo: Mapped[str] = mapped_column(
-        String(20), Computed("'COT-' || lpad(id::text, 6, '0')", persisted=True), unique=True
-    )
+    # ID público aleatorio (COT-7KQ2M9XH4PRT): no se puede adivinar el de otra persona.
+    # Lo genera el servicio al crear la cotización. Para humanos (PDF, caso) usar `folio`.
+    codigo: Mapped[str] = mapped_column(String(20), unique=True)
     # El MVP usa la empresa "demo"; nunca se toma del cliente.
     empresa_id: Mapped[str] = mapped_column(String(40), server_default="demo", index=True)
     tipo_servicio_id: Mapped[int] = mapped_column(ForeignKey("tipos_servicio.id", ondelete="RESTRICT"))
@@ -93,6 +92,11 @@ class Cotizacion(Base):
     acciones: Mapped[list["Accion"]] = relationship(
         back_populates="cotizacion", cascade="all, delete-orphan", order_by="Accion.id"
     )
+
+    @property
+    def folio(self) -> str:
+        """Número consecutivo legible para el PDF y el caso. Nunca se usa para buscar."""
+        return f"{self.id:06d}"
 
     @property
     def confirmada(self) -> bool:

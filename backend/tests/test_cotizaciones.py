@@ -1,11 +1,13 @@
 """Persistencia de cotizaciones: CT-001, CT-002 y CT-004 (pausar, reanudar, tomas y confirmación)."""
 
+import re
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
-from app.config import get_settings
+from app.config import Settings, get_settings
+from app.main import app
 from app.errors import AppError
 from app.schemas.contrato import (
     AccionRequerida,
@@ -96,11 +98,19 @@ def _codigo(error: pytest.ExceptionInfo) -> tuple[int, str]:
 def test_crear_cotizacion_espera_fotos(db_session, cotizacion_id):
     estado = servicio.recuperar_estado(db_session, cotizacion_id)
 
-    assert cotizacion_id.startswith("COT-")
     assert estado.estado == "awaiting_images"
     assert estado.traslado.piso_origen == 2
     assert estado.version == 1
     assert estado.confirmada is False
+
+
+def test_el_id_publico_es_aleatorio_y_no_consecutivo(db_session):
+    solicitud = SolicitudCotizacion(traslado=Traslado(**TRASLADO))
+    ids = [servicio.crear_cotizacion(db_session, solicitud).cotizacion_id for _ in range(5)]
+
+    assert all(re.fullmatch(r"COT-[2-9A-HJKMNP-Z]{12}", i) for i in ids)
+    assert len(set(ids)) == 5
+    assert not any(re.fullmatch(r"COT-\d+", i) for i in ids)
 
 
 def test_crear_con_tipo_de_servicio_inexistente_da_404(db_session):
@@ -401,12 +411,24 @@ def test_crear_por_http_no_acepta_empresa_del_cliente(client):
     assert respuesta.json()["error"]["codigo"] == "validacion"
 
 
-def test_estado_resultado_y_listado_por_http(client, db_session, cotizacion_id):
+@pytest.fixture
+def panel_token(client) -> str:
+    """Configura un PANEL_TOKEN de prueba (client limpia los overrides al terminar)."""
+    token = "token-de-prueba"
+    app.dependency_overrides[get_settings] = lambda: Settings(panel_token=token)
+    return token
+
+
+def test_estado_resultado_y_listado_por_http(client, db_session, cotizacion_id, panel_token):
     _primera_foto(db_session, cotizacion_id)
 
     estado = client.get(f"/api/cotizaciones/{cotizacion_id}/estado").json()
     resultado = client.get(f"/api/cotizaciones/{cotizacion_id}").json()
-    listado = client.get("/api/cotizaciones", params={"estado": "awaiting_information"}).json()
+    listado = client.get(
+        "/api/cotizaciones",
+        params={"estado": "awaiting_information"},
+        headers={"X-Panel-Token": panel_token},
+    ).json()
 
     assert estado["acciones_pendientes"][0]["id"] == "act-001"
     assert resultado["estado"] == "awaiting_information"
@@ -415,6 +437,23 @@ def test_estado_resultado_y_listado_por_http(client, db_session, cotizacion_id):
     fila = next(f for f in listado if f["cotizacion_id"] == cotizacion_id)
     assert fila["objetos"] == 2
     assert fila["acciones_pendientes"] == 1
+
+
+@pytest.mark.parametrize("encabezados", [{}, {"X-Panel-Token": "otro"}, {"X-Panel-Token": ""}])
+def test_panel_sin_token_valido_da_401(client, panel_token, encabezados):
+    respuesta = client.get("/api/cotizaciones", headers=encabezados)
+
+    assert respuesta.status_code == 401
+    assert respuesta.json()["error"]["codigo"] == "no_autorizado"
+
+
+def test_panel_sin_configurar_queda_cerrado(client):
+    app.dependency_overrides[get_settings] = lambda: Settings(panel_token="")
+
+    respuesta = client.get("/api/cotizaciones", headers={"X-Panel-Token": ""})
+
+    assert respuesta.status_code == 503
+    assert respuesta.json()["error"]["codigo"] == "panel_no_configurado"
 
 
 def test_actualizar_traslado_por_http(client, cotizacion_id):

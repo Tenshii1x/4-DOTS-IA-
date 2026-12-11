@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:8000"
     # Carpeta database/seeds montada en el contenedor (ver docker-compose.yml)
     seeds_dir: str = "/database/seeds"
+    # Token del panel del negocio (encabezado X-Panel-Token). Vacío = panel cerrado.
+    panel_token: str = ""
 
     @property
     def cors_origins_list(self) -> list[str]:
