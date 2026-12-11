@@ -38,7 +38,8 @@ def resumen(
 def eventos(
     cotizacion_id: str | None = FiltroCotizacion,
     simulado: bool | None = Query(default=None, description="true: solo mocks; false: solo reales"),
+    grupo_id: str | None = Query(default=None, min_length=1, max_length=60, description="Solo este grupo; exige cotizacion_id"),
     limite: int = Query(default=100, ge=1, le=500),
     db: Session = Depends(get_db),
 ) -> list[EventoConsumoIA]:
-    return servicio.listar_eventos(db, cotizacion_id, simulado, limite)
+    return servicio.listar_eventos(db, cotizacion_id, simulado, limite, grupo_id)

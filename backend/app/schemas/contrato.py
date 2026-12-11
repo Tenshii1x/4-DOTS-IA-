@@ -11,7 +11,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, StringConstraints, model_validator
 
 # --- Tipos base -----------------------------------------------------------------
 
@@ -272,8 +272,27 @@ class ResultadoCotizacion(BaseModel):
 
 # --- CT-006: consumo de IA ------------------------------------------------------
 
+# Metadatos técnicos del evento: solo escalares y con límites, para que no se vuelva un
+# volcado de la respuesta del proveedor. Los números van acotados a ±10^15: así JSONB
+# no los reescribe en notación exponencial y el reintento idéntico vuelve igual de la BD.
+NUMERO_METADATO_MAX = 10**15
+ClaveMetadato = Annotated[str, StringConstraints(min_length=1, max_length=60, pattern=r"^[a-z0-9_]+$")]
+ValorMetadato = (
+    Annotated[str, StringConstraints(max_length=300)]
+    | Annotated[int, Field(ge=-NUMERO_METADATO_MAX, le=NUMERO_METADATO_MAX)]
+    | Annotated[float, Field(ge=-NUMERO_METADATO_MAX, le=NUMERO_METADATO_MAX, allow_inf_nan=False)]
+    | bool
+    | None
+)
+
 
 class EventoConsumoIA(ContratoModel):
+    """Un intento real al proveedor de IA (también los fallidos o sin resultado).
+
+    Costo: `costo_reportado_usd` es el que informa el proveedor; `costo_estimado_usd`, el
+    que calcula P1 con su tarifa. Pueden venir los dos; ninguno = costo desconocido.
+    """
+
     request_id: str = Field(min_length=1, max_length=100)
     cotizacion_id: str | None = Field(default=None, max_length=40)
     empresa_id: str = Field(default="demo", max_length=40)
@@ -285,8 +304,26 @@ class EventoConsumoIA(ContratoModel):
     imagenes: int = Field(default=0, ge=0, le=10_000)
     # La BD guarda 8 decimales (NUMERIC(14,8)); el registro redondea a eso.
     costo_estimado_usd: Dinero | None = Field(default=None, ge=0, le=999_999)
+    costo_reportado_usd: Dinero | None = Field(
+        default=None, ge=0, le=999_999, description="Costo que informa el proveedor; manda sobre el estimado"
+    )
     version_tarifa: str | None = Field(default=None, max_length=60)
     latencia_ms: int | None = Field(default=None, ge=0, le=ENTERO_MAX)
     estado: Codigo = Field(default="ok", max_length=40)
     simulado: bool = False
     fecha: datetime
+    grupo_id: str | None = Field(default=None, min_length=1, max_length=60)
+    metadatos: dict[ClaveMetadato, ValorMetadato] | None = Field(
+        default=None,
+        max_length=30,
+        description="Datos técnicos extra (evidencia_id, generation_id, http_status…): solo escalares",
+    )
+
+    @model_validator(mode="after")
+    def _sin_caracter_nulo(self) -> "EventoConsumoIA":
+        # PostgreSQL no guarda \x00 en textos ni en JSONB: mejor 422 aquí que un error de la BD.
+        textos = [v for v in self.__dict__.values() if isinstance(v, str)]
+        textos += [v for v in (self.metadatos or {}).values() if isinstance(v, str)]
+        if any("\x00" in texto for texto in textos):
+            raise ValueError("los textos no pueden contener el carácter nulo (\\x00)")
+        return self

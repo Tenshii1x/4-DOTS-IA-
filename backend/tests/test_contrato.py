@@ -183,10 +183,55 @@ def test_evento_consumo_ia_distingue_costo_desconocido_de_cero():
 
 @pytest.mark.parametrize(
     "cambio",
-    [{"proveedor": "p" * 61}, {"modelo": ""}, {"tokens_entrada": 2**31}, {"costo_estimado_usd": 10**6}],
+    [
+        {"proveedor": "p" * 61},
+        {"modelo": ""},
+        {"tokens_entrada": 2**31},
+        {"costo_estimado_usd": 10**6},
+        {"costo_reportado_usd": -0.01},
+        {"costo_reportado_usd": 10**6},
+        {"grupo_id": "g" * 61},
+        {"grupo_id": ""},
+        # Metadatos: máximo 30 claves, claves [a-z0-9_]{1,60}, solo escalares, textos de 300.
+        {"metadatos": {f"clave_{i}": i for i in range(31)}},
+        {"metadatos": {"Modelo": "x"}},
+        {"metadatos": {"http-status": 200}},
+        {"metadatos": {"": 1}},
+        {"metadatos": {"c" * 61: 1}},
+        {"metadatos": {"lista": [1, 2]}},
+        {"metadatos": {"anidado": {"a": 1}}},
+        {"metadatos": {"texto": "x" * 301}},
+        {"metadatos": {"numero": float("nan")}},
+        {"metadatos": {"numero": float("inf")}},
+        {"metadatos": {"numero": 10**15 + 1}},
+        {"metadatos": {"numero": 1.5e300}},
+    ],
 )
 def test_evento_consumo_ia_fuera_de_rango_falla(cambio):
     datos = {"request_id": "r", "proveedor": "gemini", "modelo": "m", "fecha": datetime.now(UTC)}
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as error:
         EventoConsumoIA(**{**datos, **cambio})
+
+    # Falla por el límite del campo, no porque el campo no exista (extra="forbid").
+    assert all(e["type"] != "extra_forbidden" for e in error.value.errors())
+
+
+def test_evento_consumo_ia_campos_nuevos_son_opcionales_y_conservan_el_tipo():
+    datos = {"request_id": "r", "proveedor": "gemini", "modelo": "m", "fecha": datetime.now(UTC)}
+    metadatos = {"reintento_tecnico": True, "http_status": 200, "fraccion": 0.5, "rol": "x" * 300, "nulo": None}
+
+    sin_nuevos = EventoConsumoIA(**datos)
+    con_nuevos = EventoConsumoIA(**datos, costo_reportado_usd="0.0012", grupo_id="sala-01", metadatos=metadatos)
+    al_limite = EventoConsumoIA(**datos, metadatos={f"clave_{i}": i for i in range(30)})
+
+    assert (sin_nuevos.costo_reportado_usd, sin_nuevos.grupo_id, sin_nuevos.metadatos) == (None, None, None)
+    assert con_nuevos.costo_reportado_usd == Decimal("0.0012")
+    assert {k: type(v) for k, v in con_nuevos.metadatos.items()} == {
+        "reintento_tecnico": bool,
+        "http_status": int,
+        "fraccion": float,
+        "rol": str,
+        "nulo": type(None),
+    }
+    assert len(al_limite.metadatos) == 30
