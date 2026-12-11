@@ -33,7 +33,7 @@ formato común (404 no existe, 409 estado incompatible, 422 dato inválido, 429 
 
 import dataclasses
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -76,6 +76,8 @@ EMPRESA_DEMO = "demo"
 ALFABETO_CODIGO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # sin 0, 1, I, L, O
 LARGO_CODIGO = 26  # 31^26 ≈ 2^128
 MAX_REINTENTOS_TECNICOS = 3
+# Más que la llamada más larga al proveedor (AI_REQUEST_TIMEOUT_S ≤ 180 s, con un reintento).
+ANALISIS_VENCIDO = timedelta(minutes=10)
 LARGO_MAX_GRUPO = 60  # grupos.grupo_id
 
 # Estados que el agente no puede asignar con guardar_estado: los pone el cálculo.
@@ -215,9 +217,26 @@ def registrar_intento(db: Session, cotizacion_id: str, grupo_id: str) -> int:
             {"grupo_id": grupo_id},
         )
     grupo.intentos_usuario += 1
+    grupo.analizando_desde = _ahora()
     _fijar_estado_grupo(cotizacion, grupo, Estado.ANALYZING, None)
     db.flush()
     return grupo.intentos_usuario
+
+
+def liberar_analisis_vencidos(db: Session, cotizacion_id: str) -> list[str]:
+    """Devuelve la foto de los grupos cuyo análisis no terminó (p. ej. el proceso se reinició
+    a media llamada): sin esto el grupo quedaría en analyzing para siempre y no se podría
+    subir otra foto ni confirmar. Cuenta como fallo técnico. Devuelve los grupos liberados."""
+    cotizacion = _obtener(db, cotizacion_id, bloquear=True)
+    limite = _ahora() - ANALISIS_VENCIDO
+    vencidos = [
+        g.grupo_id
+        for g in cotizacion.grupos
+        if g.estado == Estado.ANALYZING.value and (g.analizando_desde is None or g.analizando_desde < limite)
+    ]
+    for grupo_id in vencidos:
+        anular_intento_por_fallo(db, cotizacion_id, grupo_id, "El análisis anterior no terminó; vuelve a intentarlo")
+    return vencidos
 
 
 def anular_intento_por_fallo(
@@ -495,6 +514,7 @@ def resolver_revision(db: Session, cotizacion_id: str, resolucion: ResolucionRev
       (volumen y peso, los de las reglas si se pueden calcular) → completed (caso y PDF).
     Cada resolución queda en el historial (revisiones_manuales), que no se reescribe.
     """
+    liberar_analisis_vencidos(db, cotizacion_id)
     cotizacion = _obtener(db, cotizacion_id, bloquear=True)
     if cotizacion.estado != Estado.MANUAL_REVIEW.value:
         raise AppError(

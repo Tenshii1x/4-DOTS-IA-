@@ -12,16 +12,20 @@ técnico no cuenta como toma del usuario.
 Consumo de IA: el real se registra con la transformación CT-006 de P1 desde su registro JSONL
 (el mismo evento que exportaría P1, así que exportarlo después no choca); el simulado, en cero.
 
-Idempotency-Key: si el cliente reintenta una acción que ya terminó, recibe la misma respuesta.
+Idempotency-Key: la llave se reserva (commit) antes de actuar. Un reintento de una acción que
+ya terminó recibe la misma respuesta; uno que llega mientras la primera sigue en curso recibe
+409 solicitud_en_curso (no gasta otra foto ni paga otra llamada). Si la acción falla, la llave
+se libera y el reintento vuelve a ejecutarla.
 """
 
 import hashlib
 import logging
 import os
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import cache
 
+from sqlalchemy import delete, func, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -74,6 +78,8 @@ HTTP_POR_ERROR_PROVEEDOR = {
     "credenciales_ausentes": 503,
 }
 HTTP_POR_ERROR_IMAGEN = {"imagen_dimensiones_excesivas": 413, "imagen_pixeles_excesivos": 413}
+# Una llave reservada por una petición que murió (reinicio del proceso) se puede volver a tomar.
+RESERVA_VENCIDA = timedelta(minutes=10)
 
 
 def config_ia() -> ConfigIA:
@@ -147,19 +153,30 @@ async def analizar_foto(
     """Analiza una foto del grupo. Devuelve (respuesta JSON, si es la repetición de una anterior)."""
     sha = hashlib.sha256(datos).hexdigest()
     firma = _huella("analizar", grupo_id, sha)
-    previa = await run_in_threadpool(_respuesta_previa, db, cotizacion_id, clave, "analizar", firma)
+    previa = await run_in_threadpool(_reservar, db, cotizacion_id, clave, "analizar", firma)
     if previa is not None:
         return previa, True
+    try:
+        return await _analizar(db, cotizacion_id, grupo_id, datos, nombre, sha, clave, firma), False
+    except Exception:
+        await run_in_threadpool(_liberar, db, cotizacion_id, clave)
+        raise
 
+
+async def _analizar(
+    db: Session, cotizacion_id: str, grupo_id: str, datos: bytes, nombre: str, sha: str, clave: str | None, firma: str
+) -> dict:
     cfg = config_ia()
     proveedor = _proveedor(cfg)
     imagen = await _procesar(datos, cfg)  # 413/422 sin gastar un intento del grupo
     real = not proveedor.simulado
+    dentro = False
     if real:
         if not controles().tasa.intentar(cfg.max_solicitudes_por_minuto):
             raise AppError(429, "limite_de_uso", f"Máximo {cfg.max_solicitudes_por_minuto} análisis por minuto")
         if not controles().concurrencia.entrar(cfg.max_concurrentes):
             raise AppError(429, "ocupado", "Hay otros análisis en curso; vuelve a intentarlo en unos segundos")
+        dentro = True
     try:
         intento, tipo_servicio = await run_in_threadpool(_abrir_intento, db, cotizacion_id, grupo_id)
         solicitud = SolicitudAnalisis(
@@ -187,9 +204,9 @@ async def analizar_foto(
         except Exception:
             await run_in_threadpool(_cerrar_por_fallo, db, cotizacion_id, grupo_id, None, real)
             raise
-        return cuerpo, False
+        return cuerpo
     finally:
-        if real:
+        if dentro:
             controles().concurrencia.salir()
 
 
@@ -221,6 +238,7 @@ async def _procesar(datos: bytes, cfg: ConfigIA) -> ImagenProcesada:
 
 
 def _abrir_intento(db: Session, cotizacion_id: str, grupo_id: str) -> tuple[int, str]:
+    cotizaciones.liberar_analisis_vencidos(db, cotizacion_id)
     intento = cotizaciones.registrar_intento(db, cotizacion_id, grupo_id)
     tipo_servicio = cotizaciones.cargar(db, cotizacion_id).tipo_servicio.codigo
     db.commit()
@@ -246,7 +264,7 @@ def _guardar_analisis(
         proveedor=resultado.meta.proveedor,
         modelo=resultado.meta.modelo,
     ).model_dump(mode="json")
-    _guardar_respuesta(db, solicitud.cotizacion_id, clave, "analizar", firma, cuerpo)
+    _completar(db, solicitud.cotizacion_id, clave, cuerpo)
     db.commit()
     return cuerpo
 
@@ -322,20 +340,23 @@ def responder(db: Session, cotizacion_id: str, respuesta: RespuestaAccion, clave
     Si no se reconoce, el peso no se inventa: la caja queda para revisión.
     """
     firma = _huella("responder", respuesta.model_dump_json())
-    previa = _respuesta_previa(db, cotizacion_id, clave, "responder", firma)
+    previa = _reservar(db, cotizacion_id, clave, "responder", firma)
     if previa is not None:
         return previa, True
-
-    accion = cotizaciones.registrar_respuesta(db, cotizacion_id, respuesta)
-    if (
-        accion.tipo is TipoAccion.CONFIRMAR_CONTENIDO
-        and respuesta.metodo is MetodoRespuesta.DESCRIPCION
-        and respuesta.descripcion
-    ):
-        _aplicar_contenido(db, cotizacion_id, accion, respuesta.descripcion)
-    cuerpo = cotizaciones.recuperar_estado(db, cotizacion_id).model_dump(mode="json")
-    _guardar_respuesta(db, cotizacion_id, clave, "responder", firma, cuerpo)
-    db.commit()
+    try:
+        accion = cotizaciones.registrar_respuesta(db, cotizacion_id, respuesta)
+        if (
+            accion.tipo is TipoAccion.CONFIRMAR_CONTENIDO
+            and respuesta.metodo is MetodoRespuesta.DESCRIPCION
+            and respuesta.descripcion
+        ):
+            _aplicar_contenido(db, cotizacion_id, accion, respuesta.descripcion)
+        cuerpo = cotizaciones.recuperar_estado(db, cotizacion_id).model_dump(mode="json")
+        _completar(db, cotizacion_id, clave, cuerpo)
+        db.commit()
+    except Exception:
+        _liberar(db, cotizacion_id, clave)
+        raise
     return cuerpo, False
 
 
@@ -344,13 +365,18 @@ def confirmar(
 ) -> tuple[dict, bool]:
     """Confirma el inventario editado y calcula la cotización (o la deja en revisión manual)."""
     firma = _huella("confirmar", confirmacion.model_dump_json())
-    previa = _respuesta_previa(db, cotizacion_id, clave, "confirmar", firma)
+    previa = _reservar(db, cotizacion_id, clave, "confirmar", firma)
     if previa is not None:
         return previa, True
-
-    cuerpo = cotizaciones.confirmar_inventario(db, cotizacion_id, confirmacion.inventario).model_dump(mode="json")
-    _guardar_respuesta(db, cotizacion_id, clave, "confirmar", firma, cuerpo)
-    db.commit()
+    try:
+        cotizaciones.liberar_analisis_vencidos(db, cotizacion_id)
+        estado = cotizaciones.confirmar_inventario(db, cotizacion_id, confirmacion.inventario)
+        cuerpo = estado.model_dump(mode="json")
+        _completar(db, cotizacion_id, clave, cuerpo)
+        db.commit()
+    except Exception:
+        _liberar(db, cotizacion_id, clave)
+        raise
     return cuerpo, False
 
 
@@ -401,15 +427,25 @@ def _huella(*partes: str) -> str:
     return hashlib.sha256("\x1f".join(partes).encode()).hexdigest()
 
 
-def _respuesta_previa(
-    db: Session, cotizacion_id: str, clave: str | None, operacion: str, huella: str
-) -> dict | None:
+def _reservar(db: Session, cotizacion_id: str, clave: str | None, operacion: str, huella: str) -> dict | None:
+    """Respuesta de una petición anterior con la misma llave, o None tras reservar la llave (commit).
+
+    409 solicitud_en_curso si otra petición con la llave sigue trabajando.
+    """
     cotizacion = cotizaciones.cargar(db, cotizacion_id)  # 404 si no existe, con o sin llave
     if not clave:
         return None
-    fila = db.get(SolicitudIdempotente, (cotizacion.id, clave))
+    llave = (cotizacion.id, clave)
+    fila = db.get(SolicitudIdempotente, llave, populate_existing=True)
     if fila is None:
-        return None
+        try:
+            with db.begin_nested():
+                db.add(SolicitudIdempotente(cotizacion_id=cotizacion.id, clave=clave, operacion=operacion, huella=huella))
+                db.flush()
+            db.commit()
+            return None
+        except IntegrityError:  # otra petición la reservó a la vez
+            fila = db.get(SolicitudIdempotente, llave, populate_existing=True)
     if fila.operacion != operacion or fila.huella != huella:
         raise AppError(
             422,
@@ -417,23 +453,50 @@ def _respuesta_previa(
             "Esa Idempotency-Key ya se usó con otra petición; genera una nueva para esta acción",
             {"operacion": fila.operacion},
         )
-    return fila.respuesta
+    if fila.respuesta is not None:
+        return fila.respuesta
+    # Reserva sin respuesta: la otra petición sigue (409) o murió sin terminar (se retoma).
+    retomada = db.execute(
+        update(SolicitudIdempotente)
+        .where(
+            SolicitudIdempotente.cotizacion_id == cotizacion.id,
+            SolicitudIdempotente.clave == clave,
+            SolicitudIdempotente.respuesta.is_(None),
+            SolicitudIdempotente.creado_en < func.now() - RESERVA_VENCIDA,
+        )
+        .values(creado_en=func.now())
+    ).rowcount
+    db.commit()
+    if retomada:
+        return None
+    raise AppError(
+        409,
+        "solicitud_en_curso",
+        "Esta acción todavía se está procesando; espera unos segundos y vuelve a intentarlo",
+    )
 
 
-def _guardar_respuesta(
-    db: Session, cotizacion_id: str, clave: str | None, operacion: str, huella: str, respuesta: dict
-) -> None:
+def _completar(db: Session, cotizacion_id: str, clave: str | None, respuesta: dict) -> None:
+    """Guarda la respuesta en la reserva (el llamador hace commit junto con el resultado)."""
     if not clave:
         return
     cotizacion = cotizaciones.cargar(db, cotizacion_id)
-    try:
-        with db.begin_nested():
-            db.add(
-                SolicitudIdempotente(
-                    cotizacion_id=cotizacion.id, clave=clave, operacion=operacion, huella=huella, respuesta=respuesta
-                )
-            )
-            db.flush()
-    except IntegrityError:
-        # Otra petición con la misma llave terminó primero: su respuesta es la que queda.
-        logger.info("Idempotency-Key repetida en paralelo para %s (%s)", cotizacion_id, operacion)
+    fila = db.get(SolicitudIdempotente, (cotizacion.id, clave), populate_existing=True)
+    if fila is not None:
+        fila.respuesta = respuesta
+
+
+def _liberar(db: Session, cotizacion_id: str, clave: str | None) -> None:
+    """La acción falló: se borra la reserva para que el reintento vuelva a ejecutarla."""
+    db.rollback()
+    if not clave:
+        return
+    cotizacion = cotizaciones.cargar(db, cotizacion_id)
+    db.execute(
+        delete(SolicitudIdempotente).where(
+            SolicitudIdempotente.cotizacion_id == cotizacion.id,
+            SolicitudIdempotente.clave == clave,
+            SolicitudIdempotente.respuesta.is_(None),
+        )
+    )
+    db.commit()

@@ -1,20 +1,22 @@
 """Rutas del agente de IA (/api/ai/cotizaciones/...) tal como las llama el frontend."""
 
+import hashlib
 import io
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.ai_agents.providers import ErrorProveedor, MockProvider
 from app.ai_agents.schemas.analisis import ConsumoProveedor, MetaEjecucion, RespuestaProvider
 from app.config import get_settings
-from app.models import ConsumoIA
+from app.models import ConsumoIA, Cotizacion, Grupo, SolicitudIdempotente
 from app.seed import cargar
-from app.services import agente
+from app.services import agente, cotizaciones
 
 TRASLADO = {"origen": "Calle 1", "destino": "Calle 2", "distancia_km": 12}
 
@@ -291,3 +293,109 @@ def test_proveedor_real_se_llama_con_la_foto_procesada(client, monkeypatch):
     assert analisis["simulado"] is False and analisis["request_id"] == "cc-prueba-1"
     assert [o["catalogo_id"] for o in analisis["objetos"]] == ["lavadora"]
     assert analisis["estado"] == "awaiting_confirmation"
+
+
+def test_envio_sin_content_length_se_corta_al_pasar_el_limite(client, monkeypatch):
+    """Chunked (sin Content-Length): el tope se aplica al cuerpo recibido, no al encabezado."""
+    monkeypatch.setenv("AI_MAX_IMAGE_MB", "0.1")
+    cid = _cotizacion(client)
+    limite = "--lim"
+    inicio = (f"{limite}\r\nContent-Disposition: form-data; name=\"grupo_id\"\r\n\r\nsala-1\r\n"
+              f"{limite}\r\nContent-Disposition: form-data; name=\"fotos\"; filename=\"a.jpg\"\r\n"
+              "Content-Type: image/jpeg\r\n\r\n").encode()
+    def cuerpo():
+        yield inicio
+        for _ in range(40):  # 2.5 MB
+            yield b"\xff" * 64 * 1024
+
+    respuesta = client.post(
+        f"/api/ai/cotizaciones/{cid}/analizar",
+        content=cuerpo(),
+        headers={"Content-Type": "multipart/form-data; boundary=lim"},
+    )
+    assert respuesta.status_code == 413
+
+
+def _reserva(db_session, cid, clave, grupo="sala-1", foto=None):
+    cotizacion = db_session.scalar(select(Cotizacion).where(Cotizacion.codigo == cid))
+    huella = agente._huella("analizar", grupo, hashlib.sha256(foto or _foto()).hexdigest())
+    db_session.add(SolicitudIdempotente(cotizacion_id=cotizacion.id, clave=clave, operacion="analizar", huella=huella))
+    db_session.flush()
+    return cotizacion
+
+
+def test_reintento_mientras_la_primera_sigue_en_curso(client, db_session):
+    cid = _cotizacion(client)
+    clave = str(uuid.uuid4())
+    _reserva(db_session, cid, clave)
+
+    respuesta = _analizar(client, cid, clave=clave)
+    assert respuesta.status_code == 409
+    assert respuesta.json()["error"]["codigo"] == "solicitud_en_curso"
+    assert "sala-1" not in _grupos(client, cid)  # no gastó la foto
+
+
+def test_reserva_de_una_peticion_que_murio_se_retoma(client, db_session):
+    cid = _cotizacion(client)
+    clave = str(uuid.uuid4())
+    cotizacion = _reserva(db_session, cid, clave)
+    db_session.execute(
+        update(SolicitudIdempotente)
+        .where(SolicitudIdempotente.cotizacion_id == cotizacion.id)
+        .values(creado_en=SolicitudIdempotente.creado_en - agente.RESERVA_VENCIDA - timedelta(minutes=1))
+    )
+
+    assert _analizar(client, cid, clave=clave).status_code == 200
+
+
+def test_si_falla_la_llave_se_libera_para_el_reintento(client, monkeypatch):
+    class ProveedorCaido(MockProvider):
+        def analizar(self, solicitud):
+            raise ErrorProveedor("timeout", "Tardó demasiado (prueba)")
+
+    cid = _cotizacion(client)
+    clave = str(uuid.uuid4())
+    monkeypatch.setattr(agente, "_proveedor", lambda cfg: ProveedorCaido())
+    assert _analizar(client, cid, clave=clave).status_code == 504
+
+    monkeypatch.setattr(agente, "_proveedor", lambda cfg: MockProvider())
+    respuesta = _analizar(client, cid, clave=clave)
+    assert respuesta.status_code == 200 and "idempotent-replayed" not in respuesta.headers
+    assert respuesta.json()["intento"] == 1
+
+
+def test_error_al_guardar_devuelve_la_foto(client, monkeypatch):
+    cid = _cotizacion(client)
+
+    def falla(*_a, **_k):
+        raise RuntimeError("fallo inesperado (prueba)")
+
+    monkeypatch.setattr(cotizaciones, "guardar_analisis", falla)
+    with pytest.raises(RuntimeError):
+        _analizar(client, cid)
+    grupo = _grupos(client, cid)["sala-1"]
+    assert grupo["estado"] == "failed" and grupo["intentos_usuario"] == 0
+
+
+def test_analisis_que_nunca_termino_se_libera(client, db_session):
+    """Si el proceso murió a media llamada, el grupo no se queda en analyzing para siempre."""
+    cid = _cotizacion(client)
+    cotizaciones.registrar_intento(db_session, cid, "sala-1")
+    db_session.execute(
+        update(Grupo)
+        .where(Grupo.grupo_id == "sala-1")
+        .values(analizando_desde=Grupo.analizando_desde - cotizaciones.ANALISIS_VENCIDO - timedelta(minutes=1))
+    )
+    assert _grupos(client, cid)["sala-1"]["estado"] == "analyzing"
+
+    analisis = _analizar(client, cid).json()
+    assert analisis["intento"] == 1  # la foto perdida no contó
+    assert _grupos(client, cid)["sala-1"]["reintentos_tecnicos"] == 1
+
+
+def test_analisis_reciente_no_se_libera(client, db_session):
+    cid = _cotizacion(client)
+    cotizaciones.registrar_intento(db_session, cid, "sala-1")
+
+    assert cotizaciones.liberar_analisis_vencidos(db_session, cid) == []
+    assert _grupos(client, cid)["sala-1"]["estado"] == "analyzing"

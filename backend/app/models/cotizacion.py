@@ -143,6 +143,9 @@ class Grupo(Base):
     # un grupo en análisis, fallido o en revisión manual no se pierde porque otro termine después.
     estado: Mapped[str | None] = mapped_column(String(30))
     motivo: Mapped[str | None] = mapped_column(Text)
+    # Cuándo empezó el análisis en curso: si el proceso muere a media llamada, el grupo no
+    # se queda en analyzing para siempre (ver cotizaciones.liberar_analisis_vencidos).
+    analizando_desde: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     cotizacion: Mapped[Cotizacion] = relationship(back_populates="grupos")
@@ -274,5 +277,6 @@ class SolicitudIdempotente(Base):
     operacion: Mapped[str] = mapped_column(String(20))
     # sha256 de lo que se pidió: la misma llave con otra petición es un error del cliente.
     huella: Mapped[str] = mapped_column(String(64))
-    respuesta: Mapped[dict] = mapped_column(JSONB)
+    # NULL = la acción sigue en curso: un reintento con la misma llave espera (409) en vez de repetirla.
+    respuesta: Mapped[dict | None] = mapped_column(JSONB)
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

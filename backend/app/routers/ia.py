@@ -14,6 +14,7 @@ from pathlib import PurePath
 from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -22,7 +23,7 @@ from app.errors import AppError
 from app.routers.cotizaciones import CotizacionId
 from app.schemas.contrato import ConfirmacionInventario, RespuestaAccion
 from app.schemas.cotizacion import AnalisisFoto, EstadoCotizacion
-from app.services import agente
+from app.services import agente, cotizaciones
 
 router = APIRouter(prefix="/ai/cotizaciones", tags=["agente de IA"])
 
@@ -91,12 +92,14 @@ async def analizar(
     clave: str | None = Depends(clave_idempotencia),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
+    await run_in_threadpool(cotizaciones.cargar, db, cotizacion_id)  # 404 antes de recibir la foto
     limite = agente.max_imagen_bytes()
     largo = request.headers.get("content-length")
     if largo and largo.isdigit() and int(largo) > limite + SOBRECARGA_MULTIPART:
         raise _foto_grande(limite)
+    cuerpo_limitado = _con_tope(request, limite + SOBRECARGA_MULTIPART, limite)
     try:
-        async with request.form(max_files=1, max_fields=4, max_part_size=MAX_CAMPO_BYTES) as form:
+        async with cuerpo_limitado.form(max_files=1, max_fields=4, max_part_size=MAX_CAMPO_BYTES) as form:
             grupo_id, foto = form.get("grupo_id"), form.get("fotos") or form.get("foto")
             if not isinstance(grupo_id, str) or not _GRUPO.match(grupo_id.strip()):
                 raise AppError(422, "grupo_invalido", "Falta grupo_id o no es válido (letras, números, '-', '_')")
@@ -152,6 +155,27 @@ def confirmar(
     db: Session = Depends(get_db),
 ) -> JSONResponse:
     return _respuesta(*agente.confirmar(db, cotizacion_id, confirmacion, clave))
+
+
+def _con_tope(request: Request, maximo: int, limite_foto: int) -> Request:
+    """La misma petición, pero corta con 413 al pasar `maximo` bytes mientras se recibe.
+
+    Sin esto, un envío sin Content-Length (chunked) se escribiría entero a disco antes de
+    poder medirlo: Starlette solo limita los campos de texto, no los archivos.
+    """
+    recibidos = 0
+    recibir = request.receive
+
+    async def receive():
+        nonlocal recibidos
+        mensaje = await recibir()
+        if mensaje["type"] == "http.request":
+            recibidos += len(mensaje.get("body", b""))
+            if recibidos > maximo:
+                raise _foto_grande(limite_foto)
+        return mensaje
+
+    return Request(request.scope, receive)
 
 
 def _foto_grande(limite: int) -> AppError:
