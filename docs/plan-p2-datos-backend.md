@@ -75,12 +75,15 @@ Decisiones clave:
 
 ## 5. Reglas de cálculo (CT-005, funciones puras con pruebas)
 
+Código: `app/services/calculo.py` (sin BD, con `Decimal`). Corre solo al confirmar el inventario; `calcular_cotizacion()` recalcula si P4 cambia tarifas.
+
 1. Volumen = Σ cantidad × largo × ancho × alto; **margen de 15 % una sola vez**.
-2. Peso estimado y peso máximo solo si todos los pesos se conocen.
-3. Vehículo = el más chico que cumpla volumen con margen, **peso máximo** y dimensiones interiores del objeto más largo.
-4. Ayudantes según vehículo, objetos pesados, pisos sin elevador y acceso.
-5. Precio = base + distancia × tarifa_km + ayudantes + pisos sin elevador, × factor de acceso; rango `[×(1−bajo), ×(1+alto)]`.
-6. **Pasa a `manual_review` con motivo** si falta la distancia, hay un peso crítico desconocido o ningún vehículo alcanza.
+2. Peso estimado y máximo solo si todos los pesos se conocen (si no, `null`). Para elegir vehículo se usa el **peso conservador**: el máximo de cada objeto y, si un peso es desconocido, el máximo del catálogo para ese objeto (p. ej. caja cerrada → 30 kg). Sin esa cota → `manual_review`.
+3. Vehículo = el más chico que cumple volumen con margen, peso conservador y en el que **cabe cada objeto** por las dimensiones interiores (se permite girarlo).
+4. Ayudantes = los del vehículo; mínimo 2 si hay una pieza de dos personas (catálogo o ≥ 50 kg); +1 con 3 o más pisos sin elevador en total; tope 6.
+5. Precio = (base del vehículo + km × tarifa_km + ayudantes × costo + pisos sin elevador × costo + kg × tarifa_kg) × factor de servicio × factor de acceso; rango `[×(1−bajo), ×(1+alto)]` redondeado hacia afuera al múltiplo de `redondeo`.
+6. **`manual_review` con motivo** si: falta la distancia, faltan medidas, un peso no se puede acotar, un objeto no cabe, ningún vehículo alcanza, el acceso no tiene tarifa o el inventario está vacío. El precio queda `null`.
+7. El resultado se guarda con la versión del inventario: si después cambia algo, `GET /api/cotizaciones/{id}` ya no lo muestra.
 
 ## 6. Orden de trabajo (una rama por bloque, un commit por petición)
 
@@ -88,8 +91,8 @@ Decisiones clave:
 |---|---|---|---|
 | 0 | `feature/p2-docker-backend` | Docker, esqueleto, contratos CT en Pydantic, requirements | PR #1 |
 | 1 | `feature/p2-catalogo` | Esquema y seed de catálogo y vehículos, `buscar_objeto()`, `GET /api/catalogo`, `/vehiculos` | PR #2 |
-| 2 | `feature/p2-cotizaciones` | `POST/GET /api/cotizaciones`, `guardar_estado()`/`recuperar_estado()`, grupos, intentos y acciones | Hecho, PR pendiente |
-| 3 | `feature/p2-calculo` | `calcular_cotizacion()` con reglas y `manual_review` | |
+| 2 | `feature/p2-cotizaciones` | `POST/GET /api/cotizaciones`, `guardar_estado()`/`recuperar_estado()`, grupos, intentos y acciones | PR #3 |
+| 3 | `feature/p2-calculo` | `calcular_cotizacion()` con reglas y `manual_review` | Hecho, PR pendiente |
 | 4 | `feature/p2-pdf-casos` | `generar_pdf()`, `registrar_caso()` idempotente, `GET /pdf`, seguimiento | |
 | 5 | `feature/p2-consumo-ia` | Tabla, `registrar_consumo_ia()` y resumen por cotización y acumulado | |
 
@@ -107,7 +110,8 @@ Todo en `app.services.cotizaciones`. Las funciones hacen flush; la ruta de P1 ha
 | Termina el análisis | `guardar_analisis(db, resultado)` | Guarda el CT-002 del grupo y lo devuelve con IDs `obj-NNN`/`act-NNN` del servidor |
 | El usuario responde | `registrar_respuesta(db, id, respuesta)` | Valida acción y método; `peso_manual` se aplica al objeto |
 | Tras interpretar una descripción | `guardar_estado(db, id, estado, inventario, acciones, grupo_id=...)` | Reemplaza el inventario y las preguntas del grupo |
-| El usuario confirma | `confirmar_inventario(db, id, inventario)` | `calculating` si no quedan bloqueos; si no, `manual_review` con motivo |
+| El usuario confirma | `confirmar_inventario(db, id, inventario)` | Calcula (CT-005): `completed`, o `manual_review` con motivo si quedan preguntas o falta un dato |
+| Mostrar el resultado | `obtener_resultado(db, id)` | Volumen, peso, vehículo, ayudantes, precio e inventario (CT-005) |
 | Reanudar | `recuperar_estado(db, id)` | Inventario, preguntas pendientes, grupos, versión y si está confirmada |
 
 Reglas que aplica P2: una segunda foto reemplaza el inventario del grupo (no suma repetidos); con 2 fotos usadas y aún falta evidencia, `manual_review`; cambiar inventario o traslado sube la `version` e invalida la confirmación; `calculating` y `completed` no aceptan cambios.
