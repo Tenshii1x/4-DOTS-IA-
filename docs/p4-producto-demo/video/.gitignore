@@ -7,3 +7,4 @@ out/
 # Renders y archivos de prueba en MP4 (los clips reales se comparten aparte, pesan mucho)
 /*.mp4
 !public/clips/.gitkeep
+public/recorrido.mp4

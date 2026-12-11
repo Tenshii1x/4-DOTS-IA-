@@ -1,6 +1,6 @@
 {
-  "_nota": "Respuesta esperada del agente (CT-002). Comparar: catalogo_id y cantidad exactos; medidas Â±15 %; peso dentro de [min, max]; calidad, estado y tipo de acciÃ³n exactos. Las medidas y pesos son la referencia de P4 (ver tipo_dato en inventario_referencia.csv).",
-  "_escenario": "Sala clara: sofÃ¡, TV, mueble de TV, escritorio y silla de oficina.",
+  "_nota": "Respuesta esperada del agente (CT-002). Comparar: catalogo_id y cantidad exactos; medidas ±15 %; peso dentro de [min, max]; calidad, estado y tipo de acción exactos. Las medidas y pesos son la referencia de P4 (ver tipo_dato en inventario_referencia.csv).",
+  "_escenario": "Sala clara: sofá, TV, mueble de TV, escritorio y silla de oficina.",
   "cotizacion_id": "COT-DEMO-C1",
   "grupo_id": "sala-01",
   "intento": 1,

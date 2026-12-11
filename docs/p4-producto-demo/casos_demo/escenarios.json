@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "nota": "QuÃ© debe responder el agente en cada toma (CT-002). Los objetos de cada toma salen de inventario_referencia.csv. Estado de la foto mala: awaiting_information + otra_fotografia (por confirmar con P1).",
+  "nota": "Qué debe responder el agente en cada toma (CT-002). Los objetos de cada toma salen de inventario_referencia.csv. Estado de la foto mala: awaiting_information + otra_fotografia (por confirmar con P1).",
   "cotizacion_prefijo": "COT-DEMO",
   "escenarios": [
     {
       "caso": "c1", "grupo_id": "sala-01", "intento": 1,
-      "descripcion": "Sala clara: sofÃ¡, TV, mueble de TV, escritorio y silla de oficina.",
+      "descripcion": "Sala clara: sofá, TV, mueble de TV, escritorio y silla de oficina.",
       "calidad": "ok", "motivo": "", "estado": "awaiting_confirmation", "acciones": []
     },
     {
@@ -22,36 +22,36 @@
       "caso": "c2", "grupo_id": "dormitorio-01", "intento": 1,
       "descripcion": "Foto MALA simulada: muy oscura, desenfocada y recortada; deja fuera la mesa lateral derecha que aparece en i2.",
       "calidad": "repetir",
-      "motivo": "La foto estÃ¡ oscura y borrosa; una mesa lateral queda parcialmente oculta. Toma otra foto con mÃ¡s luz y enfoque.",
+      "motivo": "La foto está oscura y borrosa; una mesa lateral queda parcialmente oculta. Toma otra foto con más luz y enfoque.",
       "estado": "awaiting_information",
       "acciones": [
         {
           "tipo": "otra_fotografia", "objeto_ref": null,
-          "pregunta": "No alcanzo a distinguir bien la mesa lateral junto a la cama. Â¿Puedes tomar otra foto con mÃ¡s luz y enfoque?",
+          "pregunta": "No alcanzo a distinguir bien la mesa lateral junto a la cama. ¿Puedes tomar otra foto con más luz y enfoque?",
           "metodos_permitidos": ["fotografia", "descripcion"], "bloquea_cotizacion": true
         }
       ]
     },
     {
       "caso": "c2", "grupo_id": "dormitorio-01", "intento": 2,
-      "descripcion": "Segunda toma nÃ­tida de la habitaciÃ³n: se distinguen la cama y la mesa lateral.",
+      "descripcion": "Segunda toma nítida de la habitación: se distinguen la cama y la mesa lateral.",
       "calidad": "ok", "motivo": "", "estado": "awaiting_confirmation", "acciones": []
     },
     {
       "caso": "c3", "grupo_id": "sala-cajas-01", "intento": 1,
-      "descripcion": "Foto nÃ­tida de seis cajas cerradas junto a un sofÃ¡ y una lÃ¡mpara; falta confirmar el contenido.",
+      "descripcion": "Foto nítida de seis cajas cerradas junto a un sofá y una lámpara; falta confirmar el contenido.",
       "calidad": "ok", "motivo": "", "estado": "awaiting_information",
       "acciones": [
         {
           "tipo": "confirmar_contenido", "objeto_ref": "C3-CAJAS",
-          "pregunta": "Veo seis cajas cerradas. Â¿QuÃ© tiene cada una? Puedes describirlo o decir que no sabes.",
+          "pregunta": "Veo seis cajas cerradas. ¿Qué tiene cada una? Puedes describirlo o decir que no sabes.",
           "metodos_permitidos": ["descripcion", "fotografia", "desconocido"], "bloquea_cotizacion": true
         }
       ]
     },
     {
       "caso": "c3", "grupo_id": "sala-cajas-01", "intento": 2,
-      "descripcion": "Misma toma reencuadrada tras la respuesta: 2 cajas de ropa, 2 de libros, 1 de cocina y 1 de contenido variado, mÃ¡s el sofÃ¡ y la lÃ¡mpara. Total esperado: 8 objetos.",
+      "descripcion": "Misma toma reencuadrada tras la respuesta: 2 cajas de ropa, 2 de libros, 1 de cocina y 1 de contenido variado, más el sofá y la lámpara. Total esperado: 8 objetos.",
       "calidad": "ok", "motivo": "", "estado": "awaiting_confirmation", "acciones": []
     }
   ]
