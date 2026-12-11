@@ -55,7 +55,7 @@ tarifas           (por tipo_servicio: costo_ayudante, costo_piso_sin_elevador, t
                    factores_acceso, margen_volumen 0.15, rango_bajo, rango_alto, moneda)
 cotizaciones      (codigo aleatorio 'COT-' + 26 car., empresa_id, tipo_servicio, estado, traslado,
                    confirmado_en, resultado del cálculo, motivo, version)
-grupos            (cotizacion, grupo_id, intentos_usuario ≤ 2, reintentos_tecnicos)
+grupos            (cotizacion, grupo_id, intentos_usuario ≤ 2, reintentos_tecnicos, estado, motivo)
 inventario_items  (id 'obj-…', cotizacion, grupo_id, campos de ObjetoInventario)
 acciones          (id 'act-…', cotizacion, grupo_id, objeto_id, tipo, pregunta, metodos, bloquea, resuelta)
 casos             (codigo 'CASO-000123', cotizacion UNIQUE, token_seguimiento, estado) + caso_eventos
@@ -94,7 +94,8 @@ Código: `app/services/calculo.py` (sin BD, con `Decimal`). Corre solo al confir
 | 2 | `feature/p2-cotizaciones` | `POST/GET /api/cotizaciones`, `guardar_estado()`/`recuperar_estado()`, grupos, intentos y acciones | PR #3 |
 | 3 | `feature/p2-calculo` | `calcular_cotizacion()` con reglas y `manual_review` | PR #4 |
 | 4 | `feature/p2-pdf-casos` | `generar_pdf()`, `registrar_caso()` idempotente, `GET /pdf`, seguimiento | PR #5 |
-| 5 | `feature/p2-consumo-ia` | Tabla, `registrar_consumo_ia()` y resumen por cotización y acumulado | Hecho, PR pendiente |
+| 5 | `feature/p2-consumo-ia` | Tabla, `registrar_consumo_ia()` y resumen por cotización y acumulado | PR #7 |
+| — | `feature/p2-correcciones-auditoria` | Correcciones de la auditoría independiente (ver abajo) | Hecho, PR pendiente |
 
 Meta: bloques 1–4 antes de la **hora 20** (foto → PDF → caso). Si falta tiempo se recorta primero el seguimiento; el PDF no se recorta.
 El alcance creció respecto a la tarjeta original (persistencia de estados y consumo de IA), por lo que el bloque 5 puede quedar mínimo.
@@ -106,7 +107,7 @@ Todo en `app.services.cotizaciones`. Las funciones hacen flush; la ruta de P1 ha
 | Momento del flujo | Función | Qué hace |
 |---|---|---|
 | Llega una foto | `registrar_intento(db, id, grupo_id)` | Devuelve 1 o 2; la 3.ª foto del grupo da 409 `intentos_agotados` |
-| Falla el proveedor de IA | `anular_intento_por_fallo(db, id, grupo_id)` | La toma no cuenta; tras 3 fallos, 429 `reintentos_agotados` |
+| Falla el proveedor de IA | `anular_intento_por_fallo(db, id, grupo_id)` | La toma no cuenta (409 si el grupo no tenía un análisis en curso); al 3.er fallo el grupo pasa a `manual_review` y otra foto da 429 `reintentos_agotados` |
 | Termina el análisis | `guardar_analisis(db, resultado)` | Guarda el CT-002 del grupo y lo devuelve con IDs `obj-NNN`/`act-NNN` del servidor |
 | El usuario responde | `registrar_respuesta(db, id, respuesta)` | Valida acción y método; `peso_manual` se aplica al objeto |
 | Tras interpretar una descripción | `guardar_estado(db, id, estado, inventario, acciones, grupo_id=...)` | Reemplaza el inventario y las preguntas del grupo |
@@ -114,7 +115,9 @@ Todo en `app.services.cotizaciones`. Las funciones hacen flush; la ruta de P1 ha
 | Mostrar el resultado | `obtener_resultado(db, id)` | Volumen, peso, vehículo, ayudantes, precio, inventario, `caso_id`, `pdf_url` y `seguimiento_url` (CT-005) |
 | Reanudar | `recuperar_estado(db, id)` | Inventario, preguntas pendientes, grupos, versión y si está confirmada |
 
-Reglas que aplica P2: una segunda foto reemplaza el inventario del grupo (no suma repetidos); con 2 fotos usadas y aún falta evidencia, `manual_review`; cambiar inventario o traslado sube la `version` e invalida la confirmación; `calculating` y `completed` no aceptan cambios.
+Reglas que aplica P2: una segunda foto reemplaza el inventario del grupo (no suma repetidos); con 2 fotos usadas y aún falta evidencia, `manual_review`; cambiar inventario o traslado sube la `version` e invalida la confirmación; `calculating` y `completed` no aceptan cambios (tampoco un fallo técnico tardío).
+
+**Estado por grupo.** Cada grupo guarda su estado (`grupos[].estado` y `motivo` en `recuperar_estado`). La cotización queda en el más urgente de sus grupos: `analyzing` > `manual_review` > `failed` > `awaiting_information`; si ninguno, en el que pidió el agente. Así la revisión manual de sala no se pierde porque cocina termine después. `confirmar_inventario` da 409 si un grupo está en análisis o su análisis falló, y deja la cotización en `manual_review` (sin precio) si algún grupo lo está.
 
 ### PDF, caso y seguimiento (bloque 4)
 
@@ -144,6 +147,19 @@ P1 registra cada intento real al proveedor (también los fallidos o reintentos q
 |---|---|
 | `GET /api/consumo-ia` | `real` (gasto), `simulado` (mocks, aparte) y `por_cotizacion` de mayor a menor costo. `llamadas_sin_costo` > 0 avisa que faltan registros de costo. Filtro opcional `cotizacion_id` |
 | `GET /api/consumo-ia/eventos` | Llamadas recientes primero; filtros `cotizacion_id` y `simulado` |
+
+### Correcciones de la auditoría independiente
+
+| Hallazgo | Corrección |
+|---|---|
+| Un fallo técnico reabría una cotización `completed` y su PDF quedaba con el precio viejo | `anular_intento_por_fallo` respeta el bloqueo y exige un análisis en curso |
+| La revisión manual de un grupo la tapaba otro grupo, y se podía confirmar con una foto en análisis | Estado por grupo (ver arriba) |
+| Un costo de IA con más de 8 decimales hacía chocar el reintento (409) | Se redondea a 8 decimales antes de guardar y de comparar |
+| Textos largos o pesos/medidas fuera de rango daban 500 | Límites en `schemas/contrato.py` iguales a las columnas (422) y red de seguridad: `DataError` → 422 `dato_fuera_de_rango` |
+| Tras 3 fallos técnicos el grupo quedaba trabado para siempre | El grupo pasa a `manual_review` |
+| El seed no podía retirar vehículos ni objetos | Lo que P4 quita del JSON queda `activo=false` (no se borra); si vuelve, se reactiva |
+
+Pendiente de decidir con el equipo: el cálculo usa la cota del catálogo aunque el objeto tenga `requiere_revision` (p. ej. caja con contenido "desconocido").
 
 ## 7. Reglas para trabajar 4 personas a la vez
 
