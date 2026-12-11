@@ -1,3 +1,10 @@
+import pytest
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+
+from app.errors import register_error_handlers
+
+
 def test_health_responde_ok_con_base_de_datos(client):
     respuesta = client.get("/health")
 
@@ -19,3 +26,25 @@ def test_cors_permite_el_frontend(client):
     )
 
     assert respuesta.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+
+@pytest.mark.parametrize(
+    ("status", "codigo"),
+    [
+        (413, "archivo_demasiado_grande"),  # imagen demasiado grande (ruta de P1)
+        (429, "limite_alcanzado"),
+        (503, "servicio_no_disponible"),  # proveedor de IA caído
+    ],
+)
+def test_codigos_http_del_contrato_usan_el_formato_de_error(status, codigo):
+    app = FastAPI()
+    register_error_handlers(app)
+
+    @app.get("/falla")
+    def falla():
+        raise HTTPException(status_code=status)
+
+    respuesta = TestClient(app).get("/falla")
+
+    assert respuesta.status_code == status
+    assert respuesta.json()["error"]["codigo"] == codigo

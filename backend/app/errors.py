@@ -14,8 +14,11 @@ CODIGOS_HTTP = {
     404: "no_encontrado",
     405: "metodo_no_permitido",
     409: "conflicto",
+    413: "archivo_demasiado_grande",
     422: "validacion",
+    429: "limite_alcanzado",
     500: "error_interno",
+    503: "servicio_no_disponible",
 }
 
 
