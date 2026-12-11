@@ -4,6 +4,13 @@ Formato: más reciente primero. Cada feature agrega una entrada.
 
 ## [Sin publicar]
 
+### AI-002 — Python, contratos y Mocks (2026-12-10)
+- Añadido `backend/app/ai_agents/`: `schemas/` (réplica provisional de CT-002 y de `ItemCatalogo`, más modelos internos `SolicitudAnalisis`, `Deteccion`, `ConsumoProveedor`, `MetaEjecucion`, `RespuestaAgente`), `providers/` (interfaz `VisionProvider`, `ErrorProveedor`, `MockProvider`), `tools/` (interfaz `BackendTools`, `FakeBackendTools`), `agents/` (`AgenteAnalisis` mínimo) y `tests/` (37 pruebas).
+- Añadido `experiments/ai/lab/` (FastAPI independiente, puerto 7860: `/health`, `POST /analizar-simulado`, Swagger en `/docs`; 10 pruebas) y `experiments/ai/pytest.ini`.
+- Añadido `backend/requirements-ai.txt` (`fastapi`, `uvicorn`, `pydantic`, con los mismos rangos que P2) y `backend/requirements-ai-dev.txt` (`pytest`, `httpx`). Sin SDK de proveedor ni Pillow (AI-004).
+- Decisiones: los metadatos de ejecución (`simulado`, proveedor, escenario) viven en `RespuestaAgente.meta`, fuera del contrato público (pendiente D-06); `schemas/contrato.py` importa los esquemas de P2 si existen y, si no, usa la réplica provisional; las pruebas viven dentro del módulo y se ejecutan con un `pytest.ini` propio para no depender de `backend/tests/conftest.py` de P2 (requiere PostgreSQL).
+- No se modificó ningún archivo de P2 ni `backend/app/main.py`. Sin llamadas externas, sin PostgreSQL, sin Docker.
+
 ### AI-001 — Ajustes finales previos al commit (2026-12-10)
 - `p2-catalogo` @ `724683e` inspeccionada: `docs/contracts/API_CONTRACTS.md` actualiza §0, §2, §5, D-10 y D-14 (CT-003: esquemas y funciones `buscar_objeto`/`enriquecer_objeto` disponibles en la rama, no integrados ni probados por P1).
 - Las diferencias abiertas quedan en D-01…D-14.

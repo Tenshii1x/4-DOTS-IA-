@@ -1,0 +1,4 @@
+# Laboratorio y pruebas del módulo de IA (P1). Separado de requirements-dev.txt (P2).
+-r requirements-ai.txt
+pytest>=8.3,<9
+httpx>=0.28,<1

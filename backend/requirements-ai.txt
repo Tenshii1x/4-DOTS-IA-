@@ -1,0 +1,6 @@
+# Dependencias propias del módulo de IA (P1). No modifica requirements.txt (P2).
+# Rangos idénticos a los de P2 para no generar conflictos en el Dockerfile compartido.
+# AI-002 solo necesita lo de abajo: no hay SDK de proveedor ni Pillow todavía (AI-004).
+fastapi>=0.115,<1
+uvicorn>=0.32,<1
+pydantic>=2.9,<3

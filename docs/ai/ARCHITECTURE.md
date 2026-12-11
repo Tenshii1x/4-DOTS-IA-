@@ -33,6 +33,21 @@ backend/app/ai_agents/
 backend/tests/ai_agents/ # pruebas P1
 ```
 
+**Estructura implementada en AI-002** (el árbol anterior es el objetivo final; solo existe lo siguiente):
+
+```
+backend/app/ai_agents/
+├── schemas/    _provisional.py (réplica CT-002 de P2), contrato.py (usa P2 si existe), catalogo.py, analisis.py (internos)
+├── providers/  base.py (VisionProvider, ErrorProveedor), mock.py (MockProvider)
+├── tools/      base.py (BackendTools), fake.py (FakeBackendTools)
+├── agents/     analisis.py (AgenteAnalisis mínimo)
+└── tests/      pruebas sin red, BD ni credenciales
+experiments/ai/lab/   server.py (FastAPI independiente, :7860), tests/, README.md
+experiments/ai/pytest.ini
+```
+
+Las pruebas viven en el módulo (no en `backend/tests/`) porque el `conftest.py` de P2 exige PostgreSQL; se ejecutan con `experiments/ai/pytest.ini`. El módulo no necesita `backend/app/__init__.py` (paquete de espacio de nombres); cuando P2 lo integre, nada cambia.
+
 Datos locales privados (fuera de Git): `.local-ai/{images,logs,results,prompts,drafts,context}/`.
 
 ## 2. Vista general
