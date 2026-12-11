@@ -1,0 +1,29 @@
+﻿tipo_servicio,concepto,valor,unidad,como_se_aplica,origen_dato,fuente
+mudanza,costo_ayudante,90,USD por ayudante y servicio,Se suma una vez por cada ayudante (los base del vehículo más los extra).,simulado,ref-mudanceros-hora
+mudanza,costo_piso_sin_elevador,30,USD por piso,Se suma por cada piso sin elevador (origen + destino).,simulado,ref-escaleras
+mudanza,tarifa_kg,0,USD por kg,Solo en servicios que cobran por peso (materiales).,simulado,estimado P4 (sin fuente directa)
+mudanza,factor_servicio,1,multiplicador,Multiplica el total del servicio (1 = sin ajuste).,estimado,estimado P4 (sin fuente directa)
+mudanza,margen_volumen,0.15,fracción,Se suma al volumen una sola vez antes de elegir vehículo.,estimado,plan-p2-ct005
+mudanza,rango_bajo,0.1,fracción,Precio mínimo del rango = precio × (1 − rango_bajo).,estimado,estimado P4 (sin fuente directa)
+mudanza,rango_alto,0.15,fracción,Precio máximo del rango = precio × (1 + rango_alto).,estimado,estimado P4 (sin fuente directa)
+mudanza,redondeo,10,USD,El precio final se redondea a múltiplos de este valor.,simulado,estimado P4 (sin fuente directa)
+mudanza,factor_acceso_normal,1,multiplicador,"Multiplica el total cuando el acceso es ""normal"".",estimado,estimado P4 (sin fuente directa)
+mudanza,factor_acceso_restringido,1.1,multiplicador,"Multiplica el total cuando el acceso es ""restringido"".",simulado,ref-acarreo-largo
+mudanza,factor_acceso_dificil,1.25,multiplicador,"Multiplica el total cuando el acceso es ""dificil"".",estimado,estimado P4 (sin fuente directa)
+materiales,costo_ayudante,80,USD por ayudante y servicio,Se suma una vez por cada ayudante (los base del vehículo más los extra).,simulado,ref-mudanceros-hora
+materiales,costo_piso_sin_elevador,20,USD por piso,Se suma por cada piso sin elevador (origen + destino).,simulado,ref-escaleras
+materiales,tarifa_kg,0.02,USD por kg,Solo en servicios que cobran por peso (materiales).,simulado,estimado P4 (sin fuente directa)
+materiales,factor_servicio,1,multiplicador,Multiplica el total del servicio (1 = sin ajuste).,estimado,estimado P4 (sin fuente directa)
+materiales,margen_volumen,0.15,fracción,Se suma al volumen una sola vez antes de elegir vehículo.,estimado,plan-p2-ct005
+materiales,rango_bajo,0.1,fracción,Precio mínimo del rango = precio × (1 − rango_bajo).,estimado,estimado P4 (sin fuente directa)
+materiales,rango_alto,0.15,fracción,Precio máximo del rango = precio × (1 + rango_alto).,estimado,estimado P4 (sin fuente directa)
+materiales,redondeo,5,USD,El precio final se redondea a múltiplos de este valor.,simulado,estimado P4 (sin fuente directa)
+materiales,factor_acceso_normal,1,multiplicador,"Multiplica el total cuando el acceso es ""normal"".",estimado,estimado P4 (sin fuente directa)
+materiales,factor_acceso_restringido,1.1,multiplicador,"Multiplica el total cuando el acceso es ""restringido"".",simulado,ref-acarreo-largo
+materiales,factor_acceso_dificil,1.25,multiplicador,"Multiplica el total cuando el acceso es ""dificil"".",estimado,estimado P4 (sin fuente directa)
+mudanza,tarifa_base_camioneta,150,USD,Monto fijo del vehículo elegido (camión + chofer).,simulado,ref-uhaul-precios
+mudanza,tarifa_km_camioneta,1.1,USD por km,Se multiplica por la distancia del recorrido.,simulado,ref-uhaul-precios
+mudanza,tarifa_base_camion-3-5,250,USD,Monto fijo del vehículo elegido (camión + chofer).,simulado,ref-uhaul-precios
+mudanza,tarifa_km_camion-3-5,1.5,USD por km,Se multiplica por la distancia del recorrido.,simulado,ref-uhaul-precios
+mudanza,tarifa_base_rabon,400,USD,Monto fijo del vehículo elegido (camión + chofer).,simulado,ref-uhaul-precios
+mudanza,tarifa_km_rabon,2.2,USD por km,Se multiplica por la distancia del recorrido.,simulado,ref-uhaul-precios

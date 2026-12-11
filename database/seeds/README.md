@@ -24,4 +24,4 @@ Reglas:
 - Borrar un objeto del JSON **no** lo borra de la BD (para no romper casos ya registrados). Para quitarlo, avisa a P2.
 - Si un archivo tiene un error, el backend no arranca y el log dice qué campo falla: `docker compose logs backend`.
 
-Los valores actuales son **de muestra** (precios en MXN).
+Mudanza: medidas y pesos reales en los objetos con `fuente` propia; los demás siguen como dato de ejemplo. Tarifas en **USD y de EJEMPLO**. Detalle y fuentes: `docs/p4-producto-demo/datos_referencia/FUENTES.md`.
