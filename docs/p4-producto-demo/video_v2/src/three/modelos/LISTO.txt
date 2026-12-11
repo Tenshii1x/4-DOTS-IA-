@@ -1,0 +1,2 @@
+Exports de src/three/modelos/index.tsx:
+Camion, CAMION_INTERIOR, Sofa, Sillon, Cama, Ropero, Comoda, Mesa, Silla, Television, Refrigeradora, Lavadora, Cocina, Lampara, Planta, Escritorio, Caja, Persona, Casa, Piso, Habitacion, MEDIDAS.

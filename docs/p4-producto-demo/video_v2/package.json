@@ -1,0 +1,47 @@
+{
+  "name": "cotiza-carga-video",
+  "version": "1.0.0",
+  "description": "Plantilla del video de presentación de Cotiza Carga (4 DOTS IA) en Remotion",
+  "repository": {},
+  "license": "UNLICENSED",
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24"
+  },
+  "private": true,
+  "dependencies": {
+    "@react-three/fiber": "9.2.0",
+    "@remotion/cli": "4.0.549",
+    "@remotion/google-fonts": "4.0.549",
+    "@remotion/media": "4.0.549",
+    "@remotion/three": "4.0.549",
+    "@remotion/zod-types": "4.0.549",
+    "mediabunny": "1.66.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.549",
+    "three": "0.178.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@remotion/eslint-config-flat": "4.0.549",
+    "@types/react": "19.3.0",
+    "@types/three": "0.170.0",
+    "@types/web": "0.0.166",
+    "eslint": "10.15.0",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "preparar": "node scripts/preparar.mjs",
+    "sync-textos": "node scripts/sync-textos.mjs",
+    "studio": "npm run preparar && remotion studio",
+    "dev": "npm run studio",
+    "render": "npm run preparar && remotion render CotizaCarga out/cotiza-carga.mp4 --concurrency=2",
+    "render:prueba": "npm run preparar && remotion render CotizaCarga out/cotiza-carga-prueba.mp4 --scale=0.5 --concurrency=2",
+    "build": "remotion bundle",
+    "lint": "eslint src && tsc"
+  },
+  "allowScripts": {
+    "esbuild": false
+  }
+}
