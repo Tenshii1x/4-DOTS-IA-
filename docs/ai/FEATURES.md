@@ -37,7 +37,7 @@ Total: **570 min + 30 min de contingencia** (10 h). Una rama (`feature/ai-agent`
 
 ## AI-003 — Laboratorio básico de pruebas (30 min)
 - **Objetivo**: página móvil para subir fotos y ver el resultado del agente.
-- **Alcance**: `lab/router.py` + `lab/static/index.html` en `/ai-lab`, `capture="environment"`, insignia MOCK/REAL, JSON, protección por `AI_LAB_TOKEN`, `AI_LAB_ENABLED=false` por defecto. Guía de Cloudflare Tunnel.
+- **Alcance**: `experiments/ai/lab/server.py` + `static/index.html` (laboratorio independiente en el puerto 7860, no dentro del backend de P2), `capture="environment"`, recepción multipart, insignia MOCK/REAL, JSON, protección por `AI_LAB_TOKEN`, `AI_LAB_ENABLED=false` por defecto. Guía de Cloudflare Tunnel (manual).
 - **Dependencias**: AI-002.
 - **Aceptación**: desde el teléfono (túnel) se sube una foto y se ve la respuesta Mock; sin token → 401; deshabilitado → 404.
 - **Pruebas**: `TestClient` (401/404/200, tamaño máximo), prueba manual móvil.

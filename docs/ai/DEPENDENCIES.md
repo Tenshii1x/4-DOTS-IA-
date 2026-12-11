@@ -1,6 +1,6 @@
 # Dependencias del agente de IA
 
-> **No se modifica `backend/requirements.txt` (P2).** Los archivos ya existen desde AI-002 con el contenido mínimo que ese bloque necesita (`fastapi`, `uvicorn`, `pydantic`, `pytest`, `httpx`); `pillow`, `python-multipart` y el SDK del proveedor se añaden en AI-003/AI-004. Lo que sigue de este bloque es la propuesta original. El Dockerfile de P2 ya instala `requirements-ai.txt` si existe; `requirements-ai-dev.txt` no se instala en producción. Los archivos se crean en **AI-002**; AI-001 solo los define.
+> **No se modifica `backend/requirements.txt` (P2).** Los archivos ya existen desde AI-002 con el contenido mínimo que ese bloque necesita (`fastapi`, `uvicorn`, `pydantic`, `python-multipart`, `pytest`, `httpx`); `pillow` y el SDK del proveedor se añaden en AI-004. Las correcciones de seguridad de AI-003 no cambiaron dependencias (`httpx` se usa solo en pruebas, para codificar peticiones; las pruebas del laboratorio ya no usan `starlette.testclient`). Lo que sigue de este bloque es la propuesta original. El Dockerfile de P2 ya instala `requirements-ai.txt` si existe; `requirements-ai-dev.txt` no se instala en producción. Los archivos se crean en **AI-002**; AI-001 solo los define.
 
 ## `backend/requirements-ai.txt` (producción de IA)
 
