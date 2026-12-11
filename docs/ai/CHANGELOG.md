@@ -4,6 +4,17 @@ Formato: más reciente primero. Cada feature agrega una entrada.
 
 ## [Sin publicar]
 
+### P1 — COR-007: validación integral del adaptador CT-006 (2026-12-11)
+- **Causa raíz:** el adaptador validaba a mano solo algunos campos (fecha, grupo, rango de costo, nº de metadatos) y `_escalar()` limpiaba (`NUL`) y recortaba (300 caracteres) en silencio, de modo que declaraba exportables eventos que P2 rechaza (`grupo_id` con `NUL`, `tokens_entrada` > INTEGER) o alteraba identificadores.
+- **Corrección:** `ct006.validar_evento()` es el único juez y usa el esquema de referencia de P2 (`schemas/consumo_p2.py`; el real si está integrado, réplica de `664b6a2` si no) en modo estricto. Se eliminó toda limpieza/recorte/conversión; los valores presentes inválidos (costo, tokens, fecha) ya no se convierten en «desconocido». Incompatibles con «campo:causa» sin el valor. `exportar()` valida todo antes de entregar y revalida antes de cada entrega.
+- **Pruebas:** `test_ct006_validacion.py` (límites válidos e inválidos de todos los campos, NUL, NaN/Infinity, metadatos, estados, fechas, barrido «todo exportable lo acepta P2», rechazo antes del destino, y contraste de la réplica con el contrato remoto exacto).
+
+### P1 — Ajustes de compatibilidad previos a la integración (2026-12-11)
+- **Contratos definitivos de P2** (`origin/feature/backend` @ 664b6a2, leídos con `git show`): `EventoConsumoIA` ya tiene `costo_reportado_usd`, `grupo_id` y `metadatos` (≤ 30 escalares) y reemplaza reserva → resultado. `ct006.py` se reescribió: reserva pendiente exportada como `resultado_desconocido` (con su naturaleza real en metadatos), dos costos separados, redondeo `ROUND_HALF_UP` a 8 decimales idéntico al de P2, metadatos con lista explícita, `proveedor`/`modelo` solicitados como identidad y efectivos en metadatos. Ver ARCHITECTURE §13.6.
+- **Pruebas independientes de `experiments/`:** `aislamiento_ai.py` e `imagenes_prueba.py` pasan a `backend/app/ai_agents/tests/`; `experiments/ai/pytest.ini` añade esa carpeta al `pythonpath`. Una copia solo de `backend/` recoge y pasa las pruebas del agente (importación por defecto de pytest).
+- `server._mb`: una variable de tamaño vacía usa el valor por defecto. Configuración contrastada con compose y `.env.example` de P2: ARCHITECTURE §13.7.
+- Preparación de AI-006: referencias a `feature/productodemo` y `feature/p4-seeds` (FEATURES.md).
+
 ### AI-005 — COR-006.1 (2026-12-11)
 - La lista manual de caracteres de COR-006 dejaba pasar fórmulas precedidas por U+2003, U+3000, U+202F o U+2060. `_seguro()` ahora decide con `str.isspace()` y `unicodedata.category` (`Zs`, `Zl`, `Zp`, `Cc`, `Cf`) y examina el primer carácter significativo sin alterar el texto. Prueba general que recorre todo Unicode de esas categorías.
 
@@ -21,7 +32,7 @@ Formato: más reciente primero. Cada feature agrega una entrada.
 
 ### AI-004 — COR-002 y COR-003 (2026-12-11)
 - **COR-002 (integridad semántica del libro):** `usage.jsonl` se reconstruye entero y se valida en cada reserva (reservas/resultados duplicados, huérfanos, anteriores a su reserva, tipos desconocidos, estados terminales y metadatos inmutables contradictorios, registros nuevos parcialmente formados). Un libro inconsistente bloquea las llamadas reales (503 `registro_no_confiable`, sin HTTP) sin modificar el archivo. Compatible con el histórico; las reservas pendientes siguen contando. Se evita reutilizar un `intento_id`. `EventoUso.intento_id` pasa a obligatorio.
-- **COR-003 (aislamiento de pruebas):** seis pruebas fallaban con variables `AI_*` heredadas de la terminal de las pruebas reales (los valores predeterminados dependían del entorno). Aislamiento común (`lab/tests/aislamiento_ai.py`, vía `conftest.py` en ambas carpetas de pruebas): borra `AI_*` y `OPENROUTER_*` al importar y antes de cada prueba, registro temporal, red real bloqueada, sin `.env`. Verificado con la suite en entorno limpio y con variables hostiles (mismo resultado).
+- **COR-003 (aislamiento de pruebas):** seis pruebas fallaban con variables `AI_*` heredadas de la terminal de las pruebas reales (los valores predeterminados dependían del entorno). Aislamiento común (`backend/app/ai_agents/tests/aislamiento_ai.py`, vía `conftest.py` en ambas carpetas de pruebas): borra `AI_*` y `OPENROUTER_*` al importar y antes de cada prueba, registro temporal, red real bloqueada, sin `.env`. Verificado con la suite en entorno limpio y con variables hostiles (mismo resultado).
 
 ### AI-004 — COR-001: reserva persistente y garantía de registro (2026-12-11)
 - **Hallazgo (Codex):** `RegistroUso.registrar()` devolvía `False` ante un fallo y el proveedor lo ignoraba; tras un reinicio el límite por cotización se reconstruía sin esa llamada. Una cancelación durante el envío tampoco dejaba rastro.

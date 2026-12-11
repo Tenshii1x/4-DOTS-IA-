@@ -327,7 +327,7 @@ def libro_de(reg):
 def test_ct006_usa_intento_id_como_request_id_y_no_duplica_reserva_y_resultado(reg):
     a = intento(reg.ruta, cot=COT_P2)
     ts = ct006.transformar_libro(libro_de(reg))
-    assert len(ts) == 1 and ts[0].estado == "exportable_con_perdidas" and ts[0].evento["request_id"] == a
+    assert len(ts) == 1 and ts[0].estado == "exportable" and ts[0].evento["request_id"] == a
     assert ct006.transformar_libro(libro_de(reg))[0].evento == ts[0].evento  # estable
     assert set(ts[0].evento) == ct006.CAMPOS_CT006 and ts[0].evento["simulado"] is False
 
@@ -337,44 +337,6 @@ def test_ct006_reintentos_tienen_ids_independientes(reg):
     b = intento(reg.ruta, cot=COT_P2, retry=True)
     ids = [t.evento["request_id"] for t in ct006.transformar_libro(libro_de(reg))]
     assert sorted(ids) == sorted([a, b]) and len(set(ids)) == 2
-
-
-def test_ct006_costo_origen_y_desconocido_no_es_cero(reg):
-    intento(reg.ruta, cot=COT_P2, costo="0.0002")
-    intento(reg.ruta, cot=COT_P2, costo=None, estimado="0.0004")
-    intento(reg.ruta, cot=COT_P2, costo=None)
-    por_costo = {t.evento["costo_estimado_usd"]: t.evento["version_tarifa"] for t in ct006.transformar_libro(libro_de(reg))}
-    assert por_costo[Decimal("0.0002")] == "reportado:openrouter"
-    assert por_costo[Decimal("0.0004")] == "estimado@sin_version"
-    assert None in por_costo and Decimal(0) not in por_costo
-    assert "costo_reportado_en_costo_estimado_usd_con_origen_en_version_tarifa" in next(
-        t for t in ct006.transformar_libro(libro_de(reg)) if t.evento and t.evento["costo_estimado_usd"] == Decimal("0.0002")).motivos
-
-
-def test_ct006_omite_reservas_pendientes_laboratorio_y_cotizaciones_no_vinculables(reg):
-    intento(reg.ruta, cot=COT_P2, resultado=False)
-    intento(reg.ruta, cot="COT-LAB-001")
-    intento(reg.ruta, cot="COT-001")
-    ts = ct006.transformar_libro(libro_de(reg))
-    assert {t.estado for t in ts} == {"omitido"}
-    assert sorted(m for t in ts for m in t.motivos) == ["cotizacion_no_vinculable_en_p2", "experimento_de_laboratorio", "reserva_pendiente_sin_resultado"]
-    assert all(t.evento is None for t in ts)
-
-
-def test_ct006_incompatibilidad_por_precision_decimal(reg):
-    intento(reg.ruta, cot=COT_P2, costo="0.000000012345")  # 12 decimales; Numeric(14,8) de P2 redondearía
-    intento(reg.ruta, cot=COT_P2, costo="0.00000001")
-    ts = ct006.transformar_libro(libro_de(reg))
-    assert sorted(t.estado for t in ts) == ["exportable_con_perdidas", "incompatible"]
-    assert next(t for t in ts if t.estado == "incompatible").motivos == ["precision_decimal_mayor_a_8_decimales"]
-
-
-def test_ct006_perdidas_explicitas_y_estado_terminal(reg):
-    intento(reg.ruta, cot=COT_P2, estado="desconocido", costo=None)
-    t = ct006.transformar_libro(libro_de(reg))[0]
-    assert t.estado == "exportable_con_perdidas"
-    assert "rol" in t.perdidas and "evidencia_id" in t.perdidas
-    assert t.evento["estado"] == "error_timeout" and "estado_terminal_solo_distinguible_por_el_texto_de_estado" in t.motivos
 
 
 def test_ct006_historicos_reciben_id_determinista(reg):
@@ -392,14 +354,12 @@ class Destino:
         self.eventos.append(evento)
 
 
-def test_exportar_solo_envia_lo_exportable_y_no_hace_nada_por_si_solo(reg):
+def test_exportar_envia_solo_lo_exportable_y_no_hace_nada_por_si_solo(reg):
     intento(reg.ruta, cot=COT_P2)
     intento(reg.ruta, cot="COT-LAB-1")
     d = Destino()
-    r = ct006.exportar(libro_de(reg), d)  # por defecto no se envían eventos con pérdidas
-    assert d.eventos == [] and r.omitidos == 1 and r.con_perdidas == 1 and r.enviados == 0
-    r = ct006.exportar(libro_de(reg), d, permitir_perdidas=True)
-    assert r.enviados == 1 and len(d.eventos) == 1 and d.eventos[0]["cotizacion_id"] == COT_P2
+    r = ct006.exportar(libro_de(reg), d)
+    assert (r.enviados, r.omitidos, r.incompatibles) == (1, 1, 0) and d.eventos[0]["cotizacion_id"] == COT_P2
 
 
 def test_el_adaptador_no_depende_de_sqlalchemy_ni_modifica_el_contrato_de_p2():
