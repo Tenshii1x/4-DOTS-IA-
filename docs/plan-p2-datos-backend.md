@@ -92,8 +92,8 @@ Código: `app/services/calculo.py` (sin BD, con `Decimal`). Corre solo al confir
 | 0 | `feature/p2-docker-backend` | Docker, esqueleto, contratos CT en Pydantic, requirements | PR #1 |
 | 1 | `feature/p2-catalogo` | Esquema y seed de catálogo y vehículos, `buscar_objeto()`, `GET /api/catalogo`, `/vehiculos` | PR #2 |
 | 2 | `feature/p2-cotizaciones` | `POST/GET /api/cotizaciones`, `guardar_estado()`/`recuperar_estado()`, grupos, intentos y acciones | PR #3 |
-| 3 | `feature/p2-calculo` | `calcular_cotizacion()` con reglas y `manual_review` | Hecho, PR pendiente |
-| 4 | `feature/p2-pdf-casos` | `generar_pdf()`, `registrar_caso()` idempotente, `GET /pdf`, seguimiento | |
+| 3 | `feature/p2-calculo` | `calcular_cotizacion()` con reglas y `manual_review` | PR #4 |
+| 4 | `feature/p2-pdf-casos` | `generar_pdf()`, `registrar_caso()` idempotente, `GET /pdf`, seguimiento | Hecho, PR pendiente |
 | 5 | `feature/p2-consumo-ia` | Tabla, `registrar_consumo_ia()` y resumen por cotización y acumulado | |
 
 Meta: bloques 1–4 antes de la **hora 20** (foto → PDF → caso). Si falta tiempo se recorta primero el seguimiento; el PDF no se recorta.
@@ -110,11 +110,27 @@ Todo en `app.services.cotizaciones`. Las funciones hacen flush; la ruta de P1 ha
 | Termina el análisis | `guardar_analisis(db, resultado)` | Guarda el CT-002 del grupo y lo devuelve con IDs `obj-NNN`/`act-NNN` del servidor |
 | El usuario responde | `registrar_respuesta(db, id, respuesta)` | Valida acción y método; `peso_manual` se aplica al objeto |
 | Tras interpretar una descripción | `guardar_estado(db, id, estado, inventario, acciones, grupo_id=...)` | Reemplaza el inventario y las preguntas del grupo |
-| El usuario confirma | `confirmar_inventario(db, id, inventario)` | Calcula (CT-005): `completed`, o `manual_review` con motivo si quedan preguntas o falta un dato |
-| Mostrar el resultado | `obtener_resultado(db, id)` | Volumen, peso, vehículo, ayudantes, precio e inventario (CT-005) |
+| El usuario confirma | `confirmar_inventario(db, id, inventario)` | Calcula (CT-005): `completed` con caso y PDF registrados, o `manual_review` con motivo si quedan preguntas o falta un dato |
+| Mostrar el resultado | `obtener_resultado(db, id)` | Volumen, peso, vehículo, ayudantes, precio, inventario, `caso_id`, `pdf_url` y `seguimiento_url` (CT-005) |
 | Reanudar | `recuperar_estado(db, id)` | Inventario, preguntas pendientes, grupos, versión y si está confirmada |
 
 Reglas que aplica P2: una segunda foto reemplaza el inventario del grupo (no suma repetidos); con 2 fotos usadas y aún falta evidencia, `manual_review`; cambiar inventario o traslado sube la `version` e invalida la confirmación; `calculating` y `completed` no aceptan cambios.
+
+### PDF, caso y seguimiento (bloque 4)
+
+Al quedar `completed`, `confirmar_inventario` registra el caso (`CASO-000123`, uno por cotización) y genera el PDF. `pdf_url` solo aparece cuando el PDF existe de verdad: si WeasyPrint falla, el caso queda registrado sin PDF y se reintenta con `POST /api/cotizaciones/{id}/caso`.
+
+| Ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /api/cotizaciones/{id}/pdf` | P3 (cliente) | Descarga el PDF; 404 `pdf_no_disponible` antes de completar |
+| `POST /api/cotizaciones/{id}/caso` | P3 o P1 | Idempotente: devuelve el mismo caso y genera el PDF si faltaba |
+| `GET /api/seguimiento/{token}` | Público (enlace) | Estado e historial del caso, vehículo y precio; sin `cotizacion_id`, direcciones ni notas |
+| `GET /api/casos`, `GET /api/casos/{caso_id}` | Panel (`X-Panel-Token`) | Casos con historial y notas internas |
+| `PATCH /api/casos/{caso_id}/estado` | Panel (`X-Panel-Token`) | `registrado → contactado → programado → en_curso → completado` o `cancelado` (finales) |
+
+Seguridad del PDF: el texto del inventario se escapa y WeasyPrint no descarga recursos externos (evita que un nombre con `<img src="http://...">` haga pedir URLs internas al servidor). PDF y seguimiento van con `Cache-Control: no-store`.
+
+**Aviso al equipo:** `ResultadoCotizacion` (en `schemas/contrato.py`) suma el campo opcional `seguimiento_url`.
 
 ## 7. Reglas para trabajar 4 personas a la vez
 
