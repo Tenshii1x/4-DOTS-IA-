@@ -192,6 +192,22 @@ Validadas por el responsable de P1: en el PC y en un teléfono, acceso por túne
 «Tomar foto», vista previa, envío al servidor, resultado Mock con el inventario simulado, segunda toma y error de
 cuota 429 simulado. Se usó **ngrok** porque Cloudflare Quick Tunnel devolvió un error 429 de aprovisionamiento.
 
+## Consumo IA (AI-005)
+
+Tras conectar, la sección **Consumo IA** lee `usage.jsonl` (solo lectura; no llama a ningún proveedor): acumulado, intentos y
+análisis, tokens, costo conocido y consumos desconocidos, latencia promedio y p95, comparación por modelo (Gemini vs Qwen) y
+por periodo (día/semana/mes UTC, con intervalo «desde/hasta»). **Exportar CSV** descarga solo agregados. La **proyección
+hipotética** (cotizaciones, fotos por cotización, modelo principal, % revisado con otro modelo) usa los costos medios observados,
+muestra el tamaño de la muestra y **no proyecta** con menos de 5 análisis (advierte con menos de 30). Fórmulas y reglas:
+`docs/ai/ARCHITECTURE.md` §13.6.
+
+```bash
+T="$AI_LAB_TOKEN"
+curl -s -H "X-Lab-Token: $T" "http://127.0.0.1:7860/consumo/estadisticas?periodo=semana&desde=2026-12-01"
+curl -s -H "X-Lab-Token: $T" "http://127.0.0.1:7860/consumo/proyeccion?cotizaciones=100&fotos_por_cotizacion=3&modelo=google/gemini-3.5-flash-lite&revision_pct=20&modelo_revision=qwen/qwen3.8-flash"
+curl -s -H "X-Lab-Token: $T" -o consumo.csv "http://127.0.0.1:7860/consumo/estadisticas.csv?periodo=mes"
+```
+
 ## Pruebas manuales con curl
 
 ```bash

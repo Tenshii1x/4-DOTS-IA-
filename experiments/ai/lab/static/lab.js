@@ -42,7 +42,7 @@
       var sel = $("escenario"); sel.textContent = "";
       cfg.escenarios.forEach(function (e) { var o = document.createElement("option"); o.value = e; o.textContent = e; sel.appendChild(o); });
       cargarModelos();
-      mostrar($("form"), true);
+      mostrar($("form"), true); mostrar($("consumo-ia"), true);
       $("entrar").textContent = "Conectado ✓";
     } finally { conectando = false; $("entrar").disabled = false; }
   }
@@ -201,6 +201,85 @@
     } catch (e) { errorBox($("error"), "No se pudo contactar con el servidor."); }
     finally { enviando = false; actualizarModo(); btn.disabled = !archivo; }
   }
+
+  // --- Consumo IA (AI-005): solo muestra lo que devuelve el servidor (solo textContent) ---
+  function qs(extra) {
+    var p = new URLSearchParams(extra || {});
+    if ($("ci-desde").value) p.set("desde", $("ci-desde").value);
+    if ($("ci-hasta").value) p.set("hasta", $("ci-hasta").value);
+    p.set("periodo", $("ci-periodo").value);
+    return p.toString();
+  }
+  function kv(dl, pares) { dl.textContent = ""; pares.forEach(function (p) { dl.appendChild(txt("dt", p[0])); dl.appendChild(txt("dd", p[1] === null || p[1] === undefined ? "desconocido" : String(p[1]))); }); }
+  function tabla(t, cab, filas) {
+    t.textContent = ""; var h = document.createElement("tr");
+    cab.forEach(function (c) { h.appendChild(txt("th", c)); }); var th = document.createElement("thead"); th.appendChild(h); t.appendChild(th);
+    var tb = document.createElement("tbody");
+    filas.forEach(function (f) { var tr = document.createElement("tr"); f.forEach(function (c) { tr.appendChild(txt("td", c === null || c === undefined ? "—" : String(c))); }); tb.appendChild(tr); });
+    t.appendChild(tb);
+  }
+  function pintarConsumo(d) {
+    var r = d.resumen, c = r.costo, t = r.tokens, l = r.latencia_ms;
+    kv($("ci-resumen"), [
+      ["Intentos registrados", r.intentos_reservados], ["Análisis exitosos", r.analisis_exitosos],
+      ["Fallidos / cancelados / desconocidos", r.intentos_fallidos + " / " + r.cancelaciones + " / " + r.resultados_desconocidos],
+      ["Reservas pendientes (sin resultado)", r.reservas_pendientes], ["Reintentos técnicos", r.reintentos_tecnicos],
+      ["Tokens (entrada / salida / total)", t.entrada + " / " + t.salida + " / " + t.total + " (razonamiento ya incluido en salida: " + t.razonamiento_incluido_en_salida + ")"],
+      ["Costo conocido (USD)", c.conocido_usd + " (reportado " + c.reportado_usd + " + estimado " + c.estimado_usd + ")"],
+      ["Intentos con costo desconocido", c.intentos_con_costo_desconocido + (c.costo_completo ? "" : " — el total solo suma los intentos con costo conocido")],
+      ["Latencia prom. / p95 (ms)", (l.promedio === null ? "—" : l.promedio) + " / " + (l.p95 === null ? "—" : l.p95) + " (muestra " + l.muestra + ")"],
+      ["Cotizaciones analizadas", r.cotizaciones_analizadas + " (de laboratorio: " + r.cotizaciones_de_laboratorio + ")"],
+      ["Fotografías identificables", r.fotografias_identificables + " (intentos sin evidencia: " + r.intentos_sin_evidencia_id + ")"],
+      ["Revisiones de la misma foto", r.revisiones_de_fotografia]]);
+    tabla($("ci-modelos"), ["Modelo", "Intentos", "Éxitos", "Tokens", "Costo conocido", "Sin costo", "Lat. prom.", "p95", "Costo medio/análisis", "Muestra"],
+      Object.keys(d.por_modelo).map(function (m) { var a = d.por_modelo[m]; return [m, a.intentos_reservados, a.analisis_exitosos, a.tokens.total, a.costo.conocido_usd, a.costo.intentos_con_costo_desconocido, a.latencia_ms.promedio, a.latencia_ms.p95, a.costo_medio_por_analisis_usd, a.muestra_costo]; }));
+    tabla($("ci-periodos"), ["Periodo", "Intentos", "Éxitos", "Tokens", "Costo conocido", "Sin costo"],
+      Object.keys(d.por_periodo).map(function (k) { var a = d.por_periodo[k]; return [k, a.intentos_reservados, a.analisis_exitosos, a.tokens.total, a.costo.conocido_usd, a.costo.intentos_con_costo_desconocido]; }));
+    ["cp-modelo", "cp-modelo-rev"].forEach(function (id) {
+      var sel = $(id), prev = sel.value; sel.textContent = "";
+      var ms = Object.keys(d.por_modelo); (cfg && cfg.modelos ? cfg.modelos.map(function (m) { return m.id; }) : []).forEach(function (m) { if (ms.indexOf(m) < 0) ms.push(m); });
+      ms.forEach(function (m) { var o = document.createElement("option"); o.value = m; o.textContent = m; sel.appendChild(o); });
+      if (prev) sel.value = prev;
+    });
+  }
+  async function verConsumo() {
+    errorBox($("ci-error"), "");
+    var r = await api("/consumo/estadisticas?" + qs());
+    if (!r.ok) return errorBox($("ci-error"), mensajeError(r));
+    pintarConsumo(r.json);
+  }
+  async function exportarCsv() {
+    errorBox($("ci-error"), "");
+    var r = await fetch("/consumo/estadisticas.csv?" + qs(), { headers: { "X-Lab-Token": $("token").value } });
+    if (!r.ok) { var j = null; try { j = await r.json(); } catch (e) {} return errorBox($("ci-error"), mensajeError({ ok: false, status: r.status, json: j })); }
+    var u = URL.createObjectURL(await r.blob()), a = document.createElement("a");
+    a.href = u; a.download = "consumo-ia.csv"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
+  }
+  async function calcularProyeccion() {
+    errorBox($("cp-error"), ""); $("cp-avisos").textContent = ""; $("cp-resultado").textContent = "";
+    var p = new URLSearchParams({ cotizaciones: $("cp-cot").value, fotos_por_cotizacion: $("cp-fotos").value, modelo: $("cp-modelo").value, revision_pct: $("cp-rev").value || "0" });
+    if (Number($("cp-rev").value) > 0) p.set("modelo_revision", $("cp-modelo-rev").value);
+    if ($("ci-desde").value) p.set("desde", $("ci-desde").value);
+    if ($("ci-hasta").value) p.set("hasta", $("ci-hasta").value);
+    var r = await api("/consumo/proyeccion?" + p.toString());
+    if (!r.ok) return errorBox($("cp-error"), mensajeError(r));
+    var d = r.json;
+    $("cp-avisos").appendChild(txt("div", d.supuesto, "banner"));
+    var ms = Object.keys(d.modelos || {});
+    if (ms.length) {
+      var tb = document.createElement("table"); $("cp-avisos").appendChild(tb);
+      tabla(tb, ["Modelo", "Exitosos", "Costo conocido", "Costo desconocido", "Cobertura %", "Reportados", "Estimados", "Costo medio/llamada"],
+        ms.map(function (m) { var x = d.modelos[m]; return [m, x.analisis_exitosos, x.exitosos_con_costo_conocido, x.exitosos_con_costo_desconocido, x.cobertura_costos_pct, x.costos_reportados, x.costos_estimados, x.costo_medio_por_llamada_exitosa_usd]; }));
+    }
+    d.avisos.forEach(function (a) { $("cp-avisos").appendChild(txt("div", a, "banner")); });
+    if (!d.disponible) return;
+    var q = d.proyeccion;
+    kv($("cp-resultado"), [["Tipo", "PROYECCIÓN HIPOTÉTICA (no es consumo real)"], ["Costo promedio observado por llamada exitosa (USD)", q.costo_promedio_por_llamada_exitosa_usd], ["Costo proyectado por fotografía (USD)", q.costo_por_fotografia_usd],
+      ["Costo por cotización (USD)", q.costo_por_cotizacion_usd], ["Costo total proyectado (USD)", q.costo_total_usd], ["Costo adicional de revisiones (USD)", q.costo_adicional_revisiones_usd]]);
+  }
+  $("ci-ver").addEventListener("click", verConsumo);
+  $("ci-csv").addEventListener("click", exportarCsv);
+  $("cp-calc").addEventListener("click", calcularProyeccion);
 
   $("entrar").addEventListener("click", conectar);
   $("token").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); conectar(); } });

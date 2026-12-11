@@ -208,7 +208,13 @@ class RegistroUso:
 
     # --- lectura y validación semántica del libro ------------------------------------------------------------------
 
-    def _bruto(self):
+    def _fallo_lectura(self, motivo: str, bloquear: bool) -> ErrorRegistro:
+        if bloquear:
+            return self._no_confiable(motivo)
+        log.error("Estadísticas: registro de consumo ilegible (%s).", motivo)
+        return ErrorRegistro("El registro de consumo es inconsistente: no se pueden calcular estadísticas.")
+
+    def _bruto(self, bloquear: bool = True):
         """Líneas del libro como objetos JSON. Ilegible, incompleta (sin salto final) o que no sea un objeto => bloquea."""
         ruta = self.ruta
         if not ruta.exists():
@@ -220,18 +226,25 @@ class RegistroUso:
                 try:
                     e = json.loads(crudo.decode("utf-8"))
                 except ValueError:
-                    raise self._no_confiable("línea ilegible") from None
+                    raise self._fallo_lectura("línea ilegible", bloquear) from None
                 if not crudo.endswith(b"\n") or not isinstance(e, dict):
-                    raise self._no_confiable("línea incompleta o con formato desconocido")
+                    raise self._fallo_lectura("línea incompleta o con formato desconocido", bloquear)
                 yield e
 
-    def leer_libro(self) -> "Libro":
+    def leer_libro(self, *, bloquear: bool = True) -> "Libro":
         """Reconstruye el estado de TODOS los intentos validando el libro completo (no solo una cotización).
         Cualquier inconsistencia deja el registro como no fiable y lanza ErrorRegistro (mensaje genérico; el motivo,
-        sin valores, va al log). No modifica ni repara nada."""
+        sin valores, va al log). No modifica ni repara nada.
+
+        `bloquear=False` (solo lectura, p. ej. las estadísticas de AI-005): una inconsistencia lanza igualmente ErrorRegistro,
+        pero NO marca el registro como no fiable (eso solo lo decide el camino de escritura). La lectura completa se hace
+        bajo el cerrojo de escritura, así que nunca ve una línea a medio escribir."""
         try:
-            return _reconstruir(self._bruto())
+            return _reconstruir(self._bruto(bloquear))
         except _Inconsistente as exc:
+            if not bloquear:
+                log.error("Estadísticas: libro de consumo inconsistente (%s).", exc)
+                raise ErrorRegistro("El registro de consumo es inconsistente: no se pueden calcular estadísticas.") from None
             raise self._no_confiable(f"libro inconsistente: {exc}") from None
 
     def contar_llamadas(self, cotizacion_id: str) -> int:
@@ -266,6 +279,7 @@ class Libro:
         self.reservas: dict[str, dict] = {}
         self.resultados: dict[str, dict] = {}
         self.heredadas: dict[str, int] = {}
+        self.legado: list[dict] = []  # líneas anteriores a COR-001, tal cual (solo lectura; para estadísticas)
         self.evidencias: set[tuple[str, str]] = set()
 
     @property
@@ -319,6 +333,7 @@ def _reconstruir(lineas) -> Libro:
             if any(m in e for m in _MARCAS_NUEVO_FORMATO):
                 raise _Inconsistente("registro del formato nuevo parcialmente formado")
             libro.heredadas[e["cotizacion_id"]] = libro.heredadas.get(e["cotizacion_id"], 0) + 1
+            libro.legado.append(e)
             if isinstance(e.get("evidencia_id"), str):
                 libro.evidencias.add((e["cotizacion_id"], e["evidencia_id"]))
             continue

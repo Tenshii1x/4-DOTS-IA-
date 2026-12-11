@@ -53,13 +53,14 @@ Total: **570 min + 30 min de contingencia** (10 h). Una rama (`feature/ai-agent`
 - **Pruebas**: todas con transporte simulado, sin red ni consumo. **La primera llamada real requiere autorización expresa de P1** (procedimiento en `experiments/ai/lab/README.md`).
 - **Commit sugerido**: `feat(ai): procesamiento de imágenes e integración con OpenRouter (AI-004)`
 
-## AI-005 — Registro de consumo y costos (30 min)
-- **Objetivo**: registro formal del consumo de IA para alimentar el panel del negocio.
-- **Alcance**: `usage.py`, tarifa versionada, `EventoConsumoIA` (CT-006), conexión a `registrar_consumo_ia()`, separación real/simulado. Registra por llamada: proveedor y modelo, tokens de entrada y salida, imágenes procesadas, costo estimado, tiempo de respuesta y estado de la operación; calcula el costo acumulado por cotización. Datos expuestos al panel del negocio, que además **señala cuando faltan registros de costo** y excluye Mock del consumo real.
-- **Dependencias**: AI-004; firma de P2.
-- **Aceptación**: cada llamada deja los siete datos anteriores; acumulado por cotización exacto; `costo=null` si faltan tokens; los registros Mock se distinguen de los reales y no se suman a su costo.
-- **Pruebas**: cálculo de costo y acumulado, llamadas fallidas, separación Mock/real, enmascarado de claves.
-- **Commit**: `feat(ai): registro de consumo y costos de IA (AI-005)`
+## AI-005 — Estadísticas de consumo y adaptador CT-006 (30 min) ✅ (implementada y verificada con pruebas simuladas; pendiente de auditoría)
+- **Objetivo**: explotar el libro de consumo ya validado (`usage.jsonl`, COR-001/002) con estadísticas de solo lectura, una proyección hipotética, exportación CSV y una transformación comprobable hacia el contrato CT-006 de P2.
+- **Implementado**: `estadisticas.py` (agregación; endpoints `GET /consumo/estadisticas`, `/consumo/proyeccion`, `/consumo/estadisticas.csv` con el token del laboratorio; sección «Consumo IA» en la interfaz) y `ct006.py` (transformación + interfaz `DestinoCT006`; **no** sincroniza con PostgreSQL, no importa SQLAlchemy y no se ejecuta sola). `RegistroUso.leer_libro(bloquear=False)`: lectura bajo el cerrojo de escritura que nunca marca el registro como no fiable.
+- **No implementado (deliberadamente)**: panel empresarial, facturación, sincronización real con P2, cambios al contrato de P2, el agente investigador del catálogo.
+- **Propuesta posterior al MVP (no implementada)**: *agente investigador del catálogo*: ante un objeto desconocido, consulta fuentes públicas, propone dimensiones/peso con fuente y confianza y lo deja **pendiente de validación humana** (nunca sobrescribe datos validados). Requiere en P2 una tabla de objetos pendientes y un seed que no pise datos validados.
+- **Aceptación**: reserva + resultado = un intento; costos en `Decimal`; desconocido ≠ 0; tokens de razonamiento no se suman dos veces; proyección solo con muestra suficiente; CSV sin datos sensibles; adaptador con ids estables e incompatibilidades explícitas.
+- **Pruebas**: `tests/test_estadisticas.py` y `lab/tests/test_lab_consumo.py` (46 nuevas; suite total 522).
+- **Commit sugerido**: `feat(ai): estadísticas de consumo y adaptador preliminar CT-006 (AI-005)`
 
 ## AI-006 — Reconocimiento y conteo (60 min)
 - **Objetivo**: detectar objetos visibles y cantidades por grupo.

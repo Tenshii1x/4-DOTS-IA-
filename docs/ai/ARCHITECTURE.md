@@ -324,3 +324,41 @@ AI-004 solo aporta la infraestructura: selección manual, registro individual y 
 Una línea con alguna marca del formato nuevo pero incompleta **no** se toma por histórica. Al crear una reserva se comprueba que su `intento_id` no exista ya. `EventoUso.intento_id` es obligatorio.
 
 **Para AI-005 (agregación sin duplicados):** AI-005 debe reutilizar `RegistroUso.leer_libro()` (o aplicar las mismas reglas) y **no** agregar si el libro es inconsistente. sumar tokens y costos solo de `tipo="resultado"` y de las líneas heredadas, deduplicando por `intento_id`; las reservas no llevan costo. Con el libro ya validado, un `intento_id` con reserva y sin resultado es consumo **desconocido** (no 0): debe mostrarse como «sin registro de costo». Mock no escribe en el libro.
+
+### 13.6 Estadísticas de consumo y adaptador CT-006 (AI-005)
+
+**Lectura.** `estadisticas.py` usa `RegistroUso.leer_libro(bloquear=False)`: la misma validación estricta de COR-001/002, ejecutada bajo el cerrojo que usan las escrituras (nunca ve una línea a medias). Si el libro es inconsistente devuelve `503 registro_inconsistente` pero **no** marca el registro como no fiable (esa decisión solo es del camino de escritura). No escribe, repara ni crea otro registro.
+
+**Unidad = intento.** Un `intento_id` (reserva + resultado) es un intento; cada línea heredada es un intento; una reserva sin resultado es «pendiente» y **no demuestra que la petición HTTP saliera**. Estados: `exitoso`, `fallido`, `cancelado`, `desconocido`, `pendiente`. Heredadas: `ok`→exitoso, `error_timeout`→desconocido, `error_cancelado`→cancelado, otro `error_*`→fallido. Fecha del intento = la de su reserva (UTC); `hasta` es inclusivo; semana = lunes UTC.
+
+**Fórmulas y denominadores.**
+| Magnitud | Regla |
+|---|---|
+| Costo de un intento | reportado si existe; si no, estimado; **nunca la suma**. Sin ninguno = «costo desconocido» (≠ 0) |
+| Costo conocido | Σ reportado + Σ estimado de los intentos sin reportado (`Decimal`, texto en JSON) |
+| `costo_completo` | verdadero solo si ningún intento tiene costo desconocido (si no, el total solo suma los intentos con costo conocido; puede estar subestimado) |
+| Tokens | solo los informados; total = `tokens_total` o entrada + salida; `tokens_razonamiento` ya está **incluido** en la salida y no se suma otra vez; `intentos_sin_tokens` aparte |
+| Latencia | promedio/mín./máx./p95 (rango más cercano: `ceil(0,95·n)`) solo de análisis **exitosos** con latencia |
+| Costo medio por análisis | Σ costo conocido de exitosos ÷ nº de exitosos con costo conocido (= «muestra») |
+| Intentos registrados | todos los intentos del libro, incluidos los históricos sin reserva persistente; las reservas pendientes se indican aparte |
+| Cotizaciones analizadas | `cotizacion_id` distintos en el libro; **no** son cotizaciones emitidas ni clientes únicos (viven en P2: se devuelven en `no_disponible`) |
+| Fotografías identificables | pares (cotización, `evidencia_id`) distintos; los intentos sin `evidencia_id` (históricos) se cuentan aparte y **no** se asumen fotos únicas |
+| Revisiones | intentos con `misma_imagen_ya_analizada` que no son reintento técnico |
+
+**Proyección (hipotética, COR-005).** Supuesto: **una llamada principal por fotografía** más el % de revisiones configurado; **no** incluye reintentos técnicos ni llamadas fallidas facturadas (se avisa si el historial los tiene). `llamada = costo medio observado por llamada exitosa del modelo principal` (solo las de costo conocido); `revisión = costo medio del modelo de revisión × pct/100` (puede ser el mismo modelo; con 0 % no se evalúa); `por fotografía = llamada + revisión`; `por cotización = fotos × por fotografía`; `total = cotizaciones × por cotización`; `adicional = cotizaciones × fotos × revisión`. Por cada modelo usado se informan: exitosos, con costo conocido, con costo desconocido, cobertura %, costos reportados y estimados. Avisos: cobertura incompleta, costos estimados, reintentos/llamadas no exitosas no contempladas y muestra < 30. Con < 5 exitosos de costo conocido en **cualquier** modelo usado no se proyecta. No se afirma que el costo real supere ninguna suma (puede mezclar estimados).
+
+**CSV.** Una fila por (periodo, modelo): intentos, exitosos, tokens, costos reportado/estimado, intentos con costo desconocido, latencia promedio y p95. Sin fotos, prompts, respuestas, credenciales ni identificadores; en los campos de texto (periodo, modelo) se saltan los prefijos ignorables —`str.isspace()` o categoría Unicode `Zs`, `Zl`, `Zp`, `Cc`, `Cf`: espacios de cualquier ancho, controles y caracteres de formato invisibles— y, si el primer carácter significativo es `= + - @`, se antepone `'` al texto original completo (sin recortarlo); un inicio por tabulación o retorno de carro también se prefija (COR-006/006.1). Los números no se tocan. Límite: no cubre homoglifos (p. ej. un `＝` de ancho completo, que las hojas de cálculo no interpretan como fórmula).
+
+**Adaptador CT-006 (`ct006.py`).** Contrato revisado de P2 (`origin/feature/p2-consumo-ia` @ 7c111e2; no se modifica): `EventoConsumoIA` (`extra="forbid"`), `request_id` único, cotización existente, `Numeric(14,8)`.
+
+| Aspecto | Tratamiento |
+|---|---|
+| Identificador | `intento_id` → `request_id`; los reintentos tienen el suyo; históricos (COR-004): `legado-<SHA-256 del contenido canónico[:32]>-<n>`, con *n* = ocurrencia de ese contenido en el libro completo (idénticos → ids distintos; estable ante lecturas, filtros y registros nuevos al final; nunca aleatorio) |
+| Reserva + resultado | un solo evento |
+| Costo | reportado → `costo_estimado_usd` con `version_tarifa="reportado:openrouter"`; estimado → `<fuente>@<versión>`; desconocido → `null` (nunca 0) |
+| Omitidos | reserva pendiente (no es llamada confirmada), `COT-LAB-*`, cotizaciones que no cumplen `COT-`+26 de P2 (no se crean cotizaciones artificiales) |
+| **Incompatible** | costo con más de 8 decimales (P2 lo redondearía y daría falso 409); fecha inválida |
+| **Exportable con pérdidas** | todo lo demás: se pierden `rol`, `evidencia_id`, `grupo_id`, `reintento_tecnico`, `intento_llamada`, `estado_terminal`, `generation_id`, `modelo_devuelto`, `proveedor_inferencia`, `tokens_total`, `http_status`, `prompt_version`, `razonamiento_solicitado`; el costo reportado viaja en el campo de estimado |
+| Envío | `exportar(libro, destino)` con la interfaz `DestinoCT006`; por defecto **no envía** eventos con pérdidas (`permitir_perdidas=True` lo autoriza). Nada lo ejecuta aún |
+
+**Pendiente con P2:** campo propio de costo reportado y su origen; precisión decimal (≥ 12 decimales) y serialización como texto; estados terminales; evidencia/grupo; roles y reintentos; proveedor efectivo de inferencia; aceptar `cotizacion_id=null`; sesión síncrona (`asyncio.to_thread`) y ruta del registro en Docker (`AI_USAGE_LOG` + volumen).

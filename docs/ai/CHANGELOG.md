@@ -4,6 +4,21 @@ Formato: más reciente primero. Cada feature agrega una entrada.
 
 ## [Sin publicar]
 
+### AI-005 — COR-006.1 (2026-12-11)
+- La lista manual de caracteres de COR-006 dejaba pasar fórmulas precedidas por U+2003, U+3000, U+202F o U+2060. `_seguro()` ahora decide con `str.isspace()` y `unicodedata.category` (`Zs`, `Zl`, `Zp`, `Cc`, `Cf`) y examina el primer carácter significativo sin alterar el texto. Prueba general que recorre todo Unicode de esas categorías.
+
+### AI-005 — COR-004, COR-005 y COR-006 (2026-12-11)
+- **COR-004:** `id_estable()` solo usaba el hash del contenido: dos líneas históricas idénticas daban el mismo `request_id` (P2 lo exige único). Ahora `legado-<hash>-<ocurrencia>`, calculado siempre sobre el libro completo.
+- **COR-005:** la proyección presentaba el costo medio por llamada exitosa como costo por fotografía sin explicitar el supuesto. Ahora muestra por separado costo por llamada, por fotografía, revisiones, cotización y total; el supuesto (1 llamada principal por foto + revisiones; sin reintentos ni fallos facturados); cobertura de costos, reportados/estimados por modelo y avisos. Se elimina la afirmación de que el costo real «es mayor o igual».
+- **COR-006:** la neutralización CSV solo miraba el primer carácter. Ahora ignora espacios, tabulaciones y caracteres de control/invisibles iniciales, y solo actúa sobre texto.
+- Interfaz: «Intentos reservados» → «Intentos registrados».
+
+### AI-005 — Estadísticas de consumo y adaptador CT-006 (2026-12-11)
+- **Estadísticas de solo lectura** sobre `usage.jsonl` (sin otro registro ni cambios al histórico): intentos, exitosos, fallidos, cancelados, desconocidos, reservas pendientes, reintentos, tokens, costos reportado/estimado (`Decimal`), costo desconocido, latencia (promedio/mín./máx./p95), cotizaciones, fotografías identificables y revisiones; por modelo, rol, razonamiento y periodo UTC (día/semana/mes/todo) con intervalo. Endpoints `GET /consumo/estadisticas`, `/consumo/proyeccion`, `/consumo/estadisticas.csv` (token del laboratorio) y sección «Consumo IA» en la interfaz (sin librerías).
+- **Proyección hipotética** con costos medios observados, muestra visible, advertencia de muestra pequeña y rechazo con muestra insuficiente; sin llamadas a proveedores.
+- **Adaptador preliminar CT-006** (`ct006.py`): `intento_id` → `request_id`, sin duplicar reserva/resultado, origen del costo explícito, omite reservas pendientes y `COT-LAB-*`, marca incompatibilidades y pérdidas. Sin SQLAlchemy ni sincronización real; el contrato de P2 no se toca.
+- `RegistroUso.leer_libro(bloquear=False)`: la lectura de estadísticas no bloquea las llamadas reales si encuentra un libro inconsistente. COR-001/002/003 intactos. Suite: 522 pruebas.
+
 ### AI-004 — COR-002 y COR-003 (2026-12-11)
 - **COR-002 (integridad semántica del libro):** `usage.jsonl` se reconstruye entero y se valida en cada reserva (reservas/resultados duplicados, huérfanos, anteriores a su reserva, tipos desconocidos, estados terminales y metadatos inmutables contradictorios, registros nuevos parcialmente formados). Un libro inconsistente bloquea las llamadas reales (503 `registro_no_confiable`, sin HTTP) sin modificar el archivo. Compatible con el histórico; las reservas pendientes siguen contando. Se evita reutilizar un `intento_id`. `EventoUso.intento_id` pasa a obligatorio.
 - **COR-003 (aislamiento de pruebas):** seis pruebas fallaban con variables `AI_*` heredadas de la terminal de las pruebas reales (los valores predeterminados dependían del entorno). Aislamiento común (`lab/tests/aislamiento_ai.py`, vía `conftest.py` en ambas carpetas de pruebas): borra `AI_*` y `OPENROUTER_*` al importar y antes de cada prueba, registro temporal, red real bloqueada, sin `.env`. Verificado con la suite en entorno limpio y con variables hostiles (mismo resultado).

@@ -30,6 +30,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
+from decimal import Decimal, InvalidOperation
+
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import APIKeyHeader
@@ -41,6 +43,8 @@ from starlette.requests import ClientDisconnect
 
 from app.ai_agents.agents import AgenteAnalisis
 from app.ai_agents.config import ConfigIA, ErrorConfiguracion
+from app.ai_agents.consumo import ErrorRegistro
+from app.ai_agents import estadisticas as est
 from app.ai_agents.controles import ControlesIA, VentanaDeslizante
 from app.ai_agents.imagenes import ErrorImagen, procesar_imagen_async
 from app.ai_agents.providers import ErrorProveedor, MockProvider
@@ -425,6 +429,55 @@ async def lab_js() -> Response:
 @api.get("/static/lab.css", include_in_schema=False)
 async def lab_css() -> Response:
     return Response((_STATIC / "lab.css").read_text(encoding="utf-8"), media_type="text/css")
+
+
+# --- consumo IA (AI-005): solo lectura del registro validado; sin llamadas a proveedores -------------------------------
+
+
+def _filtros(desde: str | None, hasta: str | None) -> dict:
+    try:
+        return {"desde": est.parsear_fecha(desde, "desde"), "hasta": est.parsear_fecha(hasta, "hasta")}
+    except est.ParametroInvalido as exc:
+        raise ErrorLab(422, "parametro_invalido", str(exc)) from None
+
+
+async def _leer(fn, *args, **kw):
+    """Ejecuta la lectura en un hilo (usa el mismo cerrojo que las escrituras). Traduce errores a respuestas claras."""
+    try:
+        return await asyncio.to_thread(fn, *args, **kw)
+    except est.ParametroInvalido as exc:
+        raise ErrorLab(422, "parametro_invalido", str(exc)) from None
+    except ErrorRegistro as exc:
+        raise ErrorLab(503, "registro_inconsistente", str(exc)) from None
+
+
+@api.get("/consumo/estadisticas", summary="Estadísticas históricas de consumo (solo lectura)", dependencies=[Depends(exigir_autenticado)])
+async def consumo_estadisticas(desde: str | None = None, hasta: str | None = None, periodo: str = "dia", modelo: str | None = None,
+                               rol: str | None = None, razonamiento: str | None = None) -> dict:
+    return await _leer(est.estadisticas, CONTROLES.registro, periodo=periodo, modelo=modelo, rol=rol,
+                       razonamiento=razonamiento, **_filtros(desde, hasta))
+
+
+@api.get("/consumo/proyeccion", summary="Proyección HIPOTÉTICA con costos medios observados (sin llamadas)", dependencies=[Depends(exigir_autenticado)])
+async def consumo_proyeccion(cotizaciones: int, fotos_por_cotizacion: str, modelo: str, revision_pct: str = "0",
+                             modelo_revision: str | None = None, desde: str | None = None, hasta: str | None = None) -> dict:
+    try:
+        fotos, pct = Decimal(fotos_por_cotizacion), Decimal(revision_pct)
+        if not (fotos.is_finite() and pct.is_finite()):
+            raise InvalidOperation
+    except InvalidOperation:
+        raise ErrorLab(422, "parametro_invalido", "«fotos_por_cotizacion» y «revision_pct» deben ser números.") from None
+    return await _leer(est.proyectar, CONTROLES.registro, cotizaciones=cotizaciones, fotos_por_cotizacion=fotos, modelo=modelo,
+                       revision_pct=pct, modelo_revision=modelo_revision or None, **_filtros(desde, hasta))
+
+
+@api.get("/consumo/estadisticas.csv", summary="Exporta estadísticas agregadas (CSV)", dependencies=[Depends(exigir_autenticado)])
+async def consumo_csv(desde: str | None = None, hasta: str | None = None, periodo: str = "dia", modelo: str | None = None,
+                      rol: str | None = None, razonamiento: str | None = None) -> Response:
+    texto = await _leer(est.csv_agregado, CONTROLES.registro, periodo=periodo, modelo=modelo, rol=rol,
+                        razonamiento=razonamiento, **_filtros(desde, hasta))
+    return Response(texto, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="consumo-ia.csv"', "Cache-Control": "no-store"})
 
 
 @api.get("/config", summary="Datos para la interfaz (escenarios, modelos y límites)", dependencies=[Depends(exigir_autenticado)])
