@@ -40,8 +40,8 @@ export const VIAJES = [
 export const camionZ = (t: number): number => {
   for (let k = 0; k < VIAJES.length; k++) {
     const v = VIAJES[k];
-    if (t < v.a[0]) return k === 0 ? 30 : -45;
-    if (t < v.a[1]) return mezcla(30, CAMION_Z, salida(seg(t, v.a[0], v.a[1])));
+    if (t < v.a[0]) return k === 0 ? 48 : -45;
+    if (t < v.a[1]) return mezcla(k === 0 ? 48 : 30, CAMION_Z, salida(seg(t, v.a[0], v.a[1])));
     if (v.s === null || t < v.s[0]) return CAMION_Z;
     if (t < v.s[1]) return mezcla(CAMION_Z, -45, entradaFuerte(seg(t, v.s[0], v.s[1])));
   }

@@ -155,7 +155,7 @@ const Sala: React.FC = () => (
     <Bloque size={[1.6, 0.06, 0.08]} pos={[-0.3, 1.04, -2.5]} color={COL.paredSombra} />
     <Bloque size={[0.04, 1.1, 0.08]} pos={[-0.3, 1.6, -2.5]} color={COL.paredSombra} />
     <Bloque size={[0.8, 0.55, 0.04]} pos={[1.7, 1.9, -2.52]} color="#FF9B5C" />
-    <group position={[-3.3, PISO_Y, -2.2]}>
+    <group position={[-3.3, PISO_Y, -1.9]}>
       <Planta />
     </group>
     <group position={[3.2, PISO_Y, -2.2]}>

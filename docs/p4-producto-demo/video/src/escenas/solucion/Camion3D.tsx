@@ -9,7 +9,7 @@ import { ip } from "./util";
 type V3 = [number, number, number];
 
 // Interior del furgón (m): largo en x, ancho en z, alto en y. Origen = centro del piso.
-export const INT = { largo: 4.3, ancho: 2.2, alto: 2.1 };
+export const INT = { largo: 4.3, ancho: 2.2, alto: 2.2 };
 const X0 = -INT.largo / 2;
 const X1 = INT.largo / 2;
 const Z0 = -INT.ancho / 2;
@@ -86,21 +86,24 @@ const Bloque: React.FC<{ readonly s: V3; readonly p: V3; readonly c: string }> =
   </mesh>
 );
 
+// Altura dibujada de las paredes: un poco mayor que el interior para que nada sobresalga.
+const ALTO_V = 2.8;
+
 // Camión en corte: sin pared del lado de la cámara ni techo, para ver cómo se acomoda la carga.
 const CamionCorte: React.FC = () => (
   <group>
     <Bloque s={[INT.largo + 0.16, 0.14, INT.ancho + 0.16]} p={[0, -0.07, 0]} c="#E6E0D2" />
     <Bloque s={[INT.largo + 0.16, 0.05, 0.05]} p={[0, -0.02, Z1 + 0.08]} c={COLOR.naranja} />
     {/* pared del fondo (lado -z) y pared del frente (+x) */}
-    <Bloque s={[INT.largo + 0.16, INT.alto, 0.08]} p={[0, INT.alto / 2, Z0 - 0.04]} c="#F4F1EA" />
-    <Bloque s={[0.08, INT.alto, INT.ancho]} p={[X1 + 0.04, INT.alto / 2, 0]} c="#D9D1BF" />
+    <Bloque s={[INT.largo + 0.16, ALTO_V, 0.08]} p={[0, ALTO_V / 2, Z0 - 0.04]} c="#F4F1EA" />
+    <Bloque s={[0.08, ALTO_V, INT.ancho]} p={[X1 + 0.04, ALTO_V / 2, 0]} c="#D9D1BF" />
     {/* líneas de piso en la pared del fondo (marco naranja) */}
-    <Bloque s={[INT.largo + 0.16, 0.06, 0.1]} p={[0, INT.alto, Z0 - 0.04]} c={COLOR.naranja} />
-    <Bloque s={[0.06, 0.06, INT.ancho]} p={[X1 + 0.04, INT.alto, 0]} c={COLOR.naranja} />
-    <Bloque s={[0.07, INT.alto, 0.07]} p={[X0 - 0.03, INT.alto / 2, Z1 + 0.02]} c={COLOR.naranja} />
-    <Bloque s={[0.07, INT.alto, 0.07]} p={[X0 - 0.03, INT.alto / 2, Z0 - 0.02]} c={COLOR.naranja} />
-    <Bloque s={[INT.largo + 0.16, 0.06, 0.06]} p={[0, INT.alto, Z1 + 0.02]} c={COLOR.naranja} />
-    <Bloque s={[0.06, 0.06, INT.ancho]} p={[X0 - 0.03, INT.alto, 0]} c={COLOR.naranja} />
+    <Bloque s={[INT.largo + 0.16, 0.06, 0.1]} p={[0, ALTO_V, Z0 - 0.04]} c={COLOR.naranja} />
+    <Bloque s={[0.06, 0.06, INT.ancho]} p={[X1 + 0.04, ALTO_V, 0]} c={COLOR.naranja} />
+    <Bloque s={[0.07, ALTO_V, 0.07]} p={[X0 - 0.03, ALTO_V / 2, Z1 + 0.02]} c={COLOR.naranja} />
+    <Bloque s={[0.07, ALTO_V, 0.07]} p={[X0 - 0.03, ALTO_V / 2, Z0 - 0.02]} c={COLOR.naranja} />
+    <Bloque s={[INT.largo + 0.16, 0.06, 0.06]} p={[0, ALTO_V, Z1 + 0.02]} c={COLOR.naranja} />
+    <Bloque s={[0.06, 0.06, INT.ancho]} p={[X0 - 0.03, ALTO_V, 0]} c={COLOR.naranja} />
     {/* chasis y cabina */}
     <Bloque s={[INT.largo + 1.5, 0.22, 1.5]} p={[0.55, -0.25, 0]} c="#26324D" />
     <Bloque s={[1.25, 1.5, 2.0]} p={[X1 + 0.8, 0.75 - 0.14, 0]} c={COLOR.naranja} />
