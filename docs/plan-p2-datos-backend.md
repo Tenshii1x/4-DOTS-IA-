@@ -93,8 +93,8 @@ Código: `app/services/calculo.py` (sin BD, con `Decimal`). Corre solo al confir
 | 1 | `feature/p2-catalogo` | Esquema y seed de catálogo y vehículos, `buscar_objeto()`, `GET /api/catalogo`, `/vehiculos` | PR #2 |
 | 2 | `feature/p2-cotizaciones` | `POST/GET /api/cotizaciones`, `guardar_estado()`/`recuperar_estado()`, grupos, intentos y acciones | PR #3 |
 | 3 | `feature/p2-calculo` | `calcular_cotizacion()` con reglas y `manual_review` | PR #4 |
-| 4 | `feature/p2-pdf-casos` | `generar_pdf()`, `registrar_caso()` idempotente, `GET /pdf`, seguimiento | Hecho, PR pendiente |
-| 5 | `feature/p2-consumo-ia` | Tabla, `registrar_consumo_ia()` y resumen por cotización y acumulado | |
+| 4 | `feature/p2-pdf-casos` | `generar_pdf()`, `registrar_caso()` idempotente, `GET /pdf`, seguimiento | PR #5 |
+| 5 | `feature/p2-consumo-ia` | Tabla, `registrar_consumo_ia()` y resumen por cotización y acumulado | Hecho, PR pendiente |
 
 Meta: bloques 1–4 antes de la **hora 20** (foto → PDF → caso). Si falta tiempo se recorta primero el seguimiento; el PDF no se recorta.
 El alcance creció respecto a la tarjeta original (persistencia de estados y consumo de IA), por lo que el bloque 5 puede quedar mínimo.
@@ -131,6 +131,19 @@ Al quedar `completed`, `confirmar_inventario` registra el caso (`CASO-000123`, u
 Seguridad del PDF: el texto del inventario se escapa y WeasyPrint no descarga recursos externos (evita que un nombre con `<img src="http://...">` haga pedir URLs internas al servidor). PDF y seguimiento van con `Cache-Control: no-store`.
 
 **Aviso al equipo:** `ResultadoCotizacion` (en `schemas/contrato.py`) suma el campo opcional `seguimiento_url`.
+
+### Consumo de IA (bloque 5, CT-006)
+
+P1 registra cada intento real al proveedor (también los fallidos o reintentos que consumieron) llamando en Python a `app.services.consumo_ia.registrar_consumo_ia(db, evento)` y luego `db.commit()`. No hay ruta HTTP para registrar.
+
+- `request_id` único: reenviar el mismo evento no lo duplica; reenviarlo con otros datos da 409 `consumo_duplicado`.
+- Empresa fija `demo` (otra da 422); `cotizacion_id` puede ser `null` y, si viene, debe existir (404).
+- Tokens o costo desconocidos quedan `null`, distinto de 0. Una fecha sin zona se toma como UTC.
+
+| Ruta (panel, `X-Panel-Token`) | Qué devuelve |
+|---|---|
+| `GET /api/consumo-ia` | `real` (gasto), `simulado` (mocks, aparte) y `por_cotizacion` de mayor a menor costo. `llamadas_sin_costo` > 0 avisa que faltan registros de costo. Filtro opcional `cotizacion_id` |
+| `GET /api/consumo-ia/eventos` | Llamadas recientes primero; filtros `cotizacion_id` y `simulado` |
 
 ## 7. Reglas para trabajar 4 personas a la vez
 
