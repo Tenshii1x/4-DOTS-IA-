@@ -79,7 +79,7 @@
       "grupo_id": "sala-01",
       "catalogo_id": "escritorio",
       "nombre": "Escritorio",
-      "categoria": "dormitorio",
+      "categoria": "recamara",
       "cantidad": 1,
       "medidas_cm": [
         105,
@@ -101,7 +101,7 @@
       "grupo_id": "sala-01",
       "catalogo_id": "silla-oficina",
       "nombre": "Silla de oficina",
-      "categoria": "dormitorio",
+      "categoria": "recamara",
       "cantidad": 1,
       "medidas_cm": [
         65,

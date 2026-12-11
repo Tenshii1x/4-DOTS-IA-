@@ -13,7 +13,7 @@
       "grupo_id": "dormitorio-01",
       "catalogo_id": "cama-matrimonial",
       "nombre": "Cama",
-      "categoria": "dormitorio",
+      "categoria": "recamara",
       "cantidad": 1,
       "medidas_cm": [
         209,

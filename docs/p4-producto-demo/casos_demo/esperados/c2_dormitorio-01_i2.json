@@ -13,7 +13,7 @@
       "grupo_id": "dormitorio-01",
       "catalogo_id": "cama-matrimonial",
       "nombre": "Cama",
-      "categoria": "dormitorio",
+      "categoria": "recamara",
       "cantidad": 1,
       "medidas_cm": [
         209,
@@ -35,7 +35,7 @@
       "grupo_id": "dormitorio-01",
       "catalogo_id": "mesa-lateral",
       "nombre": "Mesa lateral",
-      "categoria": "dormitorio",
+      "categoria": "recamara",
       "cantidad": 1,
       "medidas_cm": [
         50,

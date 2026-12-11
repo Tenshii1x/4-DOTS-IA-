@@ -2,18 +2,18 @@
 c1,sala-01,1,c1-sala-01-i1-f01.jpg,C1-SOFA,sofa-3-plazas,Sofá 3 plazas,sala,1,228,95,83,estimado,,45,70,110,estimado,no,referencia de catálogo
 c1,sala-01,1,c1-sala-01-i1-f01.jpg,C1-TV,television,Televisor,sala,1,123,25,77,estimado,,11.5,16,22,estimado,no,referencia de catálogo
 c1,sala-01,1,c1-sala-01-i1-f01.jpg,C1-MUEBLETV,mueble-tv,Mueble de TV,sala,1,160,45,55,estimado,,24.5,35,45.5,estimado,no,referencia de catálogo
-c1,sala-01,1,c1-sala-01-i1-f01.jpg,C1-ESCRITORIO,escritorio,Escritorio,dormitorio,1,105,50,75,estimado,,20,28,38,estimado,no,referencia de catálogo
-c1,sala-01,1,c1-sala-01-i1-f01.jpg,C1-SILLA,silla-oficina,Silla de oficina,dormitorio,1,65,65,110,estimado,,8.4,12,15.6,estimado,no,referencia de catálogo
+c1,sala-01,1,c1-sala-01-i1-f01.jpg,C1-ESCRITORIO,escritorio,Escritorio,recamara,1,105,50,75,estimado,,20,28,38,estimado,no,referencia de catálogo
+c1,sala-01,1,c1-sala-01-i1-f01.jpg,C1-SILLA,silla-oficina,Silla de oficina,recamara,1,65,65,110,estimado,,8.4,12,15.6,estimado,no,referencia de catálogo
 c1,sala-01,2,c1-sala-01-i2-f01.jpg,C1-SOFA,sofa-3-plazas,Sofá 3 plazas,sala,1,228,95,83,estimado,,45,70,110,estimado,no,referencia de catálogo; recorte simulado del mismo original
 c1,sala-01,2,c1-sala-01-i2-f01.jpg,C1-TV,television,Televisor,sala,1,123,25,77,estimado,,11.5,16,22,estimado,no,referencia de catálogo; recorte simulado del mismo original
 c1,sala-01,2,c1-sala-01-i2-f01.jpg,C1-MUEBLETV,mueble-tv,Mueble de TV,sala,1,160,45,55,estimado,,24.5,35,45.5,estimado,no,referencia de catálogo; recorte simulado del mismo original
-c1,sala-01,2,c1-sala-01-i2-f01.jpg,C1-ESCRITORIO,escritorio,Escritorio,dormitorio,1,105,50,75,estimado,,20,28,38,estimado,no,referencia de catálogo; recorte simulado del mismo original
-c1,sala-01,2,c1-sala-01-i2-f01.jpg,C1-SILLA,silla-oficina,Silla de oficina,dormitorio,1,65,65,110,estimado,,8.4,12,15.6,estimado,no,referencia de catálogo; recorte simulado del mismo original
+c1,sala-01,2,c1-sala-01-i2-f01.jpg,C1-ESCRITORIO,escritorio,Escritorio,recamara,1,105,50,75,estimado,,20,28,38,estimado,no,referencia de catálogo; recorte simulado del mismo original
+c1,sala-01,2,c1-sala-01-i2-f01.jpg,C1-SILLA,silla-oficina,Silla de oficina,recamara,1,65,65,110,estimado,,8.4,12,15.6,estimado,no,referencia de catálogo; recorte simulado del mismo original
 c1,cocina-01,1,c1-cocina-01-i1-f01.jpg,C1-REFRI,refrigerador-1-puerta,Refrigeradora,cocina,2,64,55,130,estimado,,30,36,45,estimado,no,referencia de catálogo; se ven dos refrigeradoras
 c1,cocina-01,1,c1-cocina-01-i1-f01.jpg,C1-COCINA,estufa,Cocina,cocina,1,60,56,93,estimado,,25,30,40,estimado,no,referencia de catálogo
-c2,dormitorio-01,1,c2-dormitorio-01-i1-f01.jpg,C2-CAMA,cama-matrimonial,Cama,dormitorio,1,209,156,100,estimado,,30,41,60,estimado,no,referencia de catálogo; parcialmente visible en toma simulada mala
-c2,dormitorio-01,2,c2-dormitorio-01-i2-f01.jpg,C2-CAMA,cama-matrimonial,Cama,dormitorio,1,209,156,100,estimado,,30,41,60,estimado,no,referencia de catálogo
-c2,dormitorio-01,2,c2-dormitorio-01-i2-f01.jpg,C2-MESA,mesa-lateral,Mesa lateral,dormitorio,1,50,50,55,estimado,,4.2,6,7.8,estimado,no,referencia de catálogo
+c2,dormitorio-01,1,c2-dormitorio-01-i1-f01.jpg,C2-CAMA,cama-matrimonial,Cama,recamara,1,209,156,100,estimado,,30,41,60,estimado,no,referencia de catálogo; parcialmente visible en toma simulada mala
+c2,dormitorio-01,2,c2-dormitorio-01-i2-f01.jpg,C2-CAMA,cama-matrimonial,Cama,recamara,1,209,156,100,estimado,,30,41,60,estimado,no,referencia de catálogo
+c2,dormitorio-01,2,c2-dormitorio-01-i2-f01.jpg,C2-MESA,mesa-lateral,Mesa lateral,recamara,1,50,50,55,estimado,,4.2,6,7.8,estimado,no,referencia de catálogo
 c3,sala-cajas-01,1,c3-sala-cajas-01-i1-f01.jpg,C3-SOFA,sofa-3-plazas,Sofá,sala,1,228,95,83,estimado,,45,70,110,estimado,no,referencia de catálogo
 c3,sala-cajas-01,1,c3-sala-cajas-01-i1-f01.jpg,C3-LAMPARA,lampara-pie,Lámpara de pie,sala,1,40,40,160,estimado,,3.5,5,6.5,estimado,no,referencia de catálogo
 c3,sala-cajas-01,1,c3-sala-cajas-01-i1-f01.jpg,C3-CAJAS,caja-mediana,Caja mediana cerrada,cajas,6,50,40,40,estimado,,,,,desconocido,si,Seis cajas visibles; el objeto blanco a la izquierda podría ser una refrigeradora, pero no se contabiliza por ambigüedad hasta confirmación

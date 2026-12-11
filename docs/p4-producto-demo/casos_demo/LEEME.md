@@ -14,36 +14,29 @@ Responde a la **Solicitud a Producto y demo** del gestor del proyecto, puntos 04
 | `preparar_fotos.mjs` | Pasa las fotos de `fotos_originales/` a `fotos/` (achica, quita GPS y pone el nombre estándar). |
 | `generar_esperados.mjs` | Revisa el CSV y regenera `esperados/`. Con `--check` solo revisa. |
 
-## Los 3 casos
+## Los 3 casos (fotos de Pexels, licencia libre; fuentes en `FUENTES_FOTOS.md`)
 
-| Caso | Grupo y toma | Qué se fotografía | Qué debe hacer el agente |
+| Caso | Grupo y toma | Qué se ve en la foto | Qué debe hacer el agente |
 |---|---|---|---|
-| **1 · Foto clara** | `sala-01` · toma 1 | Sala con buena luz, de frente: sofá, mesa de centro, televisor y mueble de TV. | Lista los 4 objetos. `ok`, listo para confirmar. |
-| | `sala-01` · toma 2 | **La misma sala desde otro ángulo** (de costado). | **No duplica nada**: siguen siendo 4 objetos. |
-| | `cocina-01` · toma 1 | Cocina: refrigeradora, cocina de 4 hornillas, microondas y lavadora (si la tienes ahí). | Lista los electrodomésticos. |
-| **2 · Foto mala + segunda foto** | `dormitorio-01` · toma 1 | **Mala a propósito:** luz apagada o contraluz de la ventana, un poco movida, y la puerta tapando la mitad del ropero. | `repetir`: dice **por qué** («la puerta tapa el ropero») y pide otra foto. |
-| | `dormitorio-01` · toma 2 | Desde la entrada, luz encendida: se ve todo el ropero y la cómoda que antes no se veía. | Completa el inventario sin pedir una tercera foto. |
-| **3 · Cajas cerradas** | `sala-cajas-01` · toma 1 | Sofá, mesa, televisor y **5 cajas medianas cerradas, sin escribir nada**. | `ok` (la foto está bien), pero **pregunta qué tienen las cajas**: no adivina. |
-| | `sala-cajas-01` · toma 2 | Las mismas 5 cajas **abiertas o rotuladas con plumón**: 2 de ropa, 2 de libros, 1 de utensilios de cocina. | Consolida: **8 objetos, no 13** (es la misma prueba `sala_cajas_dos_tomas` que ya tiene P1). |
+| **1 · Foto clara** | `sala-01` · toma 1 | Sala: sofá, televisor, mueble de TV, escritorio y silla. | Lista los **5 objetos**. `ok`, listo para confirmar. |
+| | `sala-01` · toma 2 | **La misma sala desde otro ángulo** (recorte simulado de la toma 1). | **No duplica nada**: siguen siendo 5 objetos. |
+| | `cocina-01` · toma 1 | Cocina: 2 refrigeradoras y una cocina. | Lista los **3 electrodomésticos**. |
+| **2 · Foto mala + segunda foto** | `dormitorio-01` · toma 1 | **Mala a propósito** (simulada con ffmpeg: oscura, borrosa, con ruido y recortada): se ve la cama, la mesa lateral queda fuera. | `calidad="repetir"`, `awaiting_information`, acción `otra_fotografia`: dice **por qué** («no distingo la mesa lateral») y pide otra foto. |
+| | `dormitorio-01` · toma 2 | La foto buena: cama y mesa lateral. | Completa el inventario (2 objetos). Si aún faltara información, pasa a `manual_review`; **nunca** pide una tercera foto. |
+| **3 · Cajas cerradas** | `sala-cajas-01` · toma 1 | Sofá, lámpara de pie y **6 cajas medianas cerradas**. | `ok` (la foto está bien), `awaiting_information` y acción `confirmar_contenido`: **pregunta qué tienen las cajas**; no adivina. Peso de las cajas = `null`. |
+| | `sala-cajas-01` · toma 2 | Las mismas **6 cajas** con su contenido declarado: 2 de ropa, 2 de libros, 1 de utensilios y 1 de varios. | Consolida sin sumar tomas: sofá 1, lámpara 1 y las 6 cajas agrupadas por contenido (**8 unidades en 6 filas**). |
 
-## Paso a paso para Andy (unas 2 horas)
+> La cantidad correcta de cajas es **6** (así está en el CSV, en `escenarios.json` y en `esperados/`).
 
-**Antes de empezar:** cinta métrica, balanza de baño, 5 cajas medianas iguales (de un mercado o una tienda) con ropa, libros y utensilios, y el celular cargado.
+## Cómo se actualizan
 
-1. **Ordena la escena** de cada caso como dice la tabla. Saca de cuadro caras, documentos, fotos familiares y el número de la casa.
-2. **Toma las fotos en horizontal**, desde la puerta o una esquina, que se vea el piso alrededor de los muebles. Saca 2 o 3 por toma y luego eliges la mejor.
-3. **Pasa las fotos a la PC** y ponlas en su carpeta. Ya están creadas:
-   `fotos_originales/c1/sala-01/i1/`, `.../c1/sala-01/i2/`, `.../c1/cocina-01/i1/`, `.../c2/dormitorio-01/i1/` (la mala), `.../c2/dormitorio-01/i2/`, `.../c3/sala-cajas-01/i1/` (cajas cerradas) y `.../c3/sala-cajas-01/i2/` (cajas abiertas).
-   Deja **solo la mejor** en cada carpeta, o varias si son del mismo momento y ángulo.
-4. **Mide cada mueble** con la cinta: largo (el lado más largo), ancho (de adelante hacia atrás) y alto, en cm. **Pesa cada caja**: súbete a la balanza con la caja y réstale tu peso.
-5. **Abre `inventario_referencia.csv` en Excel** y cambia los números por los tuyos. En cada dato que mediste, pon `medido` en `tipo_dato_medidas` o `tipo_dato_peso`. Si un objeto no lo tienes, borra su fila o cámbialo por el tuyo (usa un `catalogo_id` que exista en el catálogo de P2). Guarda como CSV.
-6. **Corre los dos scripts** (o pídeselo a Claude):
+1. Las fotos originales van en `fotos_originales/<caso>/<grupo>/i1|i2/` (no se suben a git).
+2. Si cambias algo, edita `inventario_referencia.csv` o `escenarios.json` y corre:
    ```
    node preparar_fotos.mjs
    node generar_esperados.mjs
    ```
-   El primero deja las fotos en `fotos/` sin GPS. El segundo revisa el CSV y te dice exactamente qué fila está mal, si alguna lo está.
-7. **Avisa al equipo**: P1 usa las fotos para probar la visión. Su laboratorio las lee de `.local-ai/images/`: copia ahí la carpeta `fotos/`. Esa carpeta no se sube a git.
+3. P1 usa las fotos para probar la visión: su laboratorio las lee de `.local-ai/images/` (copia ahí la carpeta `fotos/`; esa carpeta no se sube a git).
 
 ## Medido, estimado o simulado
 
@@ -59,7 +52,7 @@ Responde a la **Solicitud a Producto y demo** del gestor del proyecto, puntos 04
 - **Peso:** la referencia medida debe caer dentro del rango `[min, max]` del catálogo.
 - **Nunca** se pide una tercera foto. Un peso desconocido es `null`.
 
-## Por confirmar con P1
+## Acordado con el equipo
 
-- El estado exacto de una foto mala en la toma 1. Aquí se usa `awaiting_information` con la acción `otra_fotografia`.
-- Si el agente devuelve `categoria` con el nombre del catálogo de P2 (`recamara`) o con el nuestro (`dormitorio`). Por eso `categoria` no se compara.
+- Foto mala en la toma 1: `calidad="repetir"`, estado `awaiting_information` y acción `otra_fotografia`. Si después de la segunda toma sigue sin información suficiente, pasa a `manual_review`.
+- Categorías con los nombres del catálogo de P2 (`recamara`, no `dormitorio`).
