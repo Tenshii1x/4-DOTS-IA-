@@ -5,8 +5,9 @@ import pytest
 
 from app.config import get_settings
 from app.schemas.contrato import ObjetoInventario, OrigenDato
-from app.seed import cargar
+from app.seed import SeedItem, cargar
 from app.services.catalogo import buscar_objeto, enriquecer_objeto
+from app.services.texto import clave_busqueda
 
 
 SEEDS = Path(get_settings().seeds_dir)
@@ -94,12 +95,48 @@ def test_cada_objeto_se_encuentra_por_su_nombre(db_session):
             assert item is not None and item.id == seed["codigo"], (seed["nombre"], item and item.id)
 
 
+def test_cada_sinonimo_lleva_a_un_objeto_que_lo_tiene(db_session):
+    """Un sinónimo puede ser de varios objetos ("sofa"), pero nunca debe dar uno que no lo tenga."""
+    for tipo, archivo in (("mudanza", "catalogo_mudanza.json"), ("materiales", "catalogo_materiales.json")):
+        items = [SeedItem.model_validate(i) for i in _seed(archivo)["items"]]
+        duenos: dict[str, set[str]] = {}
+        for item in items:
+            for clave in item.sinonimos_normalizados():
+                duenos.setdefault(clave, set()).add(item.codigo)
+        for item in items:
+            for sinonimo in item.sinonimos:
+                encontrado = buscar_objeto(db_session, sinonimo, contenido=item.contenido, tipo_servicio=tipo)
+                assert encontrado is not None, (item.codigo, sinonimo)
+                assert encontrado.id in duenos[clave_busqueda(sinonimo)], (item.codigo, sinonimo, encontrado.id)
+
+
+@pytest.mark.parametrize("nombre", ["sofa en u", "sillon en u", "sofa grande en u", "rinconera en u"])
+def test_la_forma_en_u_distingue_el_sofa(db_session, nombre):
+    assert buscar_objeto(db_session, nombre).id == "sofa-seccional-u"
+
+
+@pytest.mark.parametrize(
+    ("texto", "clave"),
+    [
+        ("Caja de libros", "caja libros"),
+        ("Sofá en U", "sofa u"),
+        ("Varilla 3/8", "varilla 3/8"),
+        ("de la", "de la"),  # solo palabras vacías: no se vacía
+        ("¿?", ""),
+        ("", ""),
+    ],
+)
+def test_clave_busqueda(texto, clave):
+    assert clave_busqueda(texto) == clave
+
+
 # --- enriquecer_objeto --------------------------------------------------------
 
 
 def test_enriquecer_completa_desde_el_catalogo(db_session):
     objeto = enriquecer_objeto(db_session, ObjetoInventario(nombre="refri", cantidad=1))
 
+    assert objeto.catalogo_id == buscar_objeto(db_session, "refri").id
     assert objeto.catalogo_id.startswith("refrigerador")
     assert objeto.origen_medidas is OrigenDato.CATALOGO
     assert objeto.origen_peso is OrigenDato.CATALOGO

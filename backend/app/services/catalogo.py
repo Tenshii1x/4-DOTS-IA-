@@ -107,7 +107,7 @@ def listar_catalogo(
         filas = db.execute(
             text(
                 f"SELECT * FROM ({_SQL_PUNTAJE} WHERE true {filtro_categoria}) r"
-                " WHERE r.puntaje >= :umbral ORDER BY r.puntaje DESC, r.similitud DESC LIMIT :limite"
+                " WHERE r.puntaje >= :umbral ORDER BY r.puntaje DESC, r.similitud DESC, r.id LIMIT :limite"
             ),
             {**parametros, "umbral": UMBRAL_LISTADO, "limite": limite},
         ).all()

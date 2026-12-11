@@ -15,9 +15,10 @@ def normalizar(texto: str) -> str:
 
 
 # Palabras que no distinguen un objeto de otro. Si cuentan para la similitud, "piano de
-# cola" se parece a "consola de comedor" solo por compartir "de co".
+# cola" se parece a "consola de comedor" solo por compartir "de co". No incluye letras que
+# describen una forma ("sofa en l", "sofa en u").
 PALABRAS_VACIAS = frozenset(
-    "a al con de del el en la las lo los o para por u un una unas unos y".split()
+    "a al con de del el en la las lo los o para por un una unas unos y".split()
 )
 
 
