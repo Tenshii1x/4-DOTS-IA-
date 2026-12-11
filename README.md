@@ -34,7 +34,8 @@ docker compose --profile tools up -d      # opcional: adminer para ver la BD
 - Las migraciones de la BD corren solas al arrancar el backend.
 - Pruebas del backend: `docker compose exec backend pytest`
 - Dependencias de Python: `backend/requirements.txt` (backend), `backend/requirements-ai.txt` (agente, P1) y `backend/requirements-dev.txt` (pruebas). Tras cambiarlas: `docker compose up -d --build backend`.
-- Borrar la BD local y empezar de cero: `docker compose down -v`
+- Agente de IA (P1): arranca en simulación; para usar el modelo real, la llave `OPENROUTER_API_KEY` va solo en tu `.env`. El registro de consumo vive en el volumen `ai_usage`. Guía: [docs/ia-en-docker.md](docs/ia-en-docker.md).
+- Borrar la BD local y empezar de cero: `docker compose down -v` (ojo: también borra el registro de consumo de IA; respáldalo antes)
 
 ## Cómo trabajamos en git
 
