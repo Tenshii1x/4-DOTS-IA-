@@ -22,8 +22,11 @@ Reglas:
   cuántos eventos no tienen ningún costo. Los simulados se reportan aparte, fuera del gasto.
 - Una reserva sin resultado (`estado="resultado_desconocido"`, costos null) cuenta como
   llamada fallida y sin costo. Es la única que se puede completar después: el mismo
-  `request_id` con un estado final la reemplaza una vez (reserva → resultado). Después
-  rige la idempotencia normal.
+  `request_id` con un estado final la reemplaza una vez (reserva → resultado), siempre
+  que conserve su identidad (cotización, empresa, grupo, simulado, proveedor y modelo;
+  si no, 409). Cambian fecha, tokens, costos, estado y metadatos: el resultado trae sus
+  metadatos completos, no se fusionan con los de la reserva. Después rige la
+  idempotencia normal.
 - `grupo_id` y `metadatos` son opcionales y no se validan contra otras tablas. Como un
   `grupo_id` solo es único dentro de su cotización, filtrar por grupo exige la cotización.
 """
@@ -43,6 +46,9 @@ from app.services import cotizaciones
 
 ESTADO_OK = "ok"
 ESTADO_DESCONOCIDO = "resultado_desconocido"  # reserva de P1 sin resultado (aún)
+# Lo que un resultado no puede cambiar de su reserva: moverlo es casi seguro un error de P1
+# (gasto en otra cotización, o un mock que pasa a gasto real).
+CAMPOS_IDENTIDAD = ("cotizacion_id", "empresa_id", "grupo_id", "simulado", "proveedor", "modelo")
 DECIMALES_COSTO = Decimal("0.00000001")  # los costos de consumo_ia son NUMERIC(14,8)
 CAMPOS_COSTO = ("costo_estimado_usd", "costo_reportado_usd")
 
@@ -73,7 +79,7 @@ def registrar_consumo_ia(db: Session, evento: EventoConsumoIA) -> EventoConsumoI
     guardado = _a_evento(existente)
     if _mismo_evento(guardado, evento):
         return guardado
-    if _es_reserva(guardado) and evento.estado != ESTADO_DESCONOCIDO:
+    if _es_reserva(guardado) and evento.estado != ESTADO_DESCONOCIDO and _misma_identidad(guardado, evento):
         # Reserva → resultado. Con FOR UPDATE: si dos resultados llegan a la vez, el
         # segundo ve la reserva ya completada y sigue la idempotencia normal.
         fila = db.scalar(
@@ -184,6 +190,10 @@ def _normalizar(evento: EventoConsumoIA) -> EventoConsumoIA:
         if valor is not None:
             cambios[campo] = valor.quantize(DECIMALES_COSTO, ROUND_HALF_UP)
     return evento.model_copy(update=cambios) if cambios else evento
+
+
+def _misma_identidad(reserva: EventoConsumoIA, resultado: EventoConsumoIA) -> bool:
+    return all(getattr(reserva, campo) == getattr(resultado, campo) for campo in CAMPOS_IDENTIDAD)
 
 
 def _es_reserva(evento: EventoConsumoIA) -> bool:

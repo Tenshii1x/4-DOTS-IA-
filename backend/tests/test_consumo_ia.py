@@ -470,3 +470,32 @@ def test_filtrar_por_grupo_exige_la_cotizacion(db_session, client, panel_token):
 def test_caracter_nulo_se_rechaza_antes_de_la_bd(cambio):
     with pytest.raises(ValidationError):
         _evento("nul-1", **cambio)
+
+
+@pytest.mark.parametrize(
+    "cambio",
+    [{"cotizacion_id": None}, {"simulado": True}, {"grupo_id": "cocina-01"}, {"proveedor": "otro"}, {"modelo": "otro"}],
+)
+def test_el_resultado_no_cambia_la_identidad_de_su_reserva(db_session, cambio):
+    identidad = {"cotizacion_id": _cotizacion(db_session), "grupo_id": "sala-01"}
+    servicio.registrar_consumo_ia(db_session, _reserva("id-1", **identidad))
+    db_session.expire_all()
+
+    with pytest.raises(AppError) as error:
+        servicio.registrar_consumo_ia(db_session, _evento("id-1", **{**identidad, **cambio}))
+
+    assert _codigo(error) == (409, "consumo_duplicado")
+    fila = db_session.scalar(select(ConsumoIA).where(ConsumoIA.request_id == "id-1"))
+    assert (fila.estado, fila.costo_estimado_usd) == ("resultado_desconocido", None)  # la reserva sigue intacta
+
+
+def test_el_resultado_reemplaza_los_metadatos_de_la_reserva(db_session):
+    servicio.registrar_consumo_ia(db_session, _reserva("id-2", metadatos={"evidencia_id": "e1"}))
+    db_session.expire_all()
+    resultado = _evento("id-2", metadatos={"evidencia_id": "e1", "http_status": 200})
+
+    completado = servicio.registrar_consumo_ia(db_session, resultado)
+    db_session.expire_all()
+
+    assert completado.metadatos == {"evidencia_id": "e1", "http_status": 200}
+    assert servicio.registrar_consumo_ia(db_session, resultado) == completado
