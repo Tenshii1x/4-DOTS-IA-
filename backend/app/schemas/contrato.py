@@ -258,6 +258,8 @@ class ResultadoCotizacion(BaseModel):
     precio: PrecioRango | None = None
     pdf_url: str | None = None
     caso_id: str | None = None
+    # Extensión de P2: enlace público para seguir el caso (sin el cotizacion_id).
+    seguimiento_url: str | None = None
     inventario: list[ObjetoInventario] = Field(default_factory=list)
 
 

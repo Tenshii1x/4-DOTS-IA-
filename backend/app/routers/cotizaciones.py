@@ -7,7 +7,7 @@ Acceso en el MVP sin login: quien tiene el cotizacion_id (aleatorio, no adivinab
 quien creó la cotización; el listado del panel pide además X-Panel-Token.
 """
 
-from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -18,8 +18,10 @@ from app.schemas.contrato import (
     SolicitudCotizacion,
     Traslado,
 )
+from app.schemas.caso import CasoRegistrado
 from app.schemas.cotizacion import EstadoCotizacion, ResumenCotizacion
 from app.seguridad import exigir_token_panel
+from app.services import casos
 from app.services import cotizaciones as servicio
 
 router = APIRouter(prefix="/cotizaciones", tags=["cotizaciones"])
@@ -84,3 +86,37 @@ def actualizar_traslado(
     actualizado = servicio.actualizar_traslado(db, cotizacion_id, traslado)
     db.commit()
     return actualizado
+
+
+@router.get(
+    "/{cotizacion_id}/pdf",
+    summary="Descargar el PDF de la cotización (CT-005)",
+    description="404 `pdf_no_disponible` hasta que la cotización quede completada y el PDF exista.",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def descargar_pdf(cotizacion_id: str = CotizacionId, db: Session = Depends(get_db)) -> Response:
+    contenido, nombre = casos.obtener_pdf(db, cotizacion_id)
+    return Response(
+        content=contenido,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{nombre}"',
+            "Cache-Control": "no-store",  # trae datos del cliente
+        },
+    )
+
+
+@router.post(
+    "/{cotizacion_id}/caso",
+    response_model=CasoRegistrado,
+    summary="Registrar el caso de una cotización completada (idempotente)",
+    description=(
+        "Confirmar el inventario ya lo registra solo. Esta ruta sirve para reintentar: "
+        "devuelve el mismo caso y genera el PDF si antes falló."
+    ),
+)
+def registrar_caso(cotizacion_id: str = CotizacionId, db: Session = Depends(get_db)) -> CasoRegistrado:
+    caso = casos.registrar_caso(db, cotizacion_id)
+    db.commit()
+    return caso

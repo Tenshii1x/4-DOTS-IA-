@@ -19,8 +19,9 @@ P1 llama a estas funciones directo en Python desde sus rutas /api/ai/...:
     cot.confirmar_inventario(db, "COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E", inventario_editado)      # calcula: completed o manual_review
     db.commit()
 
-    # CT-005: el resultado (volumen, vehículo, ayudantes, precio) queda guardado
-    cot.obtener_resultado(db, "COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E")
+    # CT-005: el resultado (volumen, vehículo, ayudantes, precio) queda guardado y, si quedó
+    # completed, también el caso con su PDF y su enlace de seguimiento (app.services.casos)
+    cot.obtener_resultado(db, "COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E")   # caso_id, pdf_url, seguimiento_url
 
 Las funciones hacen flush, no commit: quien llama hace db.commit() al final de su ruta,
 así varias operaciones quedan en una sola transacción. Los errores son AppError con el
@@ -97,22 +98,41 @@ def recuperar_estado(db: Session, cotizacion_id: str) -> EstadoCotizacion:
 
 
 def obtener_resultado(db: Session, cotizacion_id: str) -> ResultadoCotizacion:
-    """CT-005 (GET /api/cotizaciones/{id}): estado, resultado del cálculo si existe e inventario.
+    """CT-005 (GET /api/cotizaciones/{id}): estado, resultado del cálculo si existe e inventario."""
+    return armar_resultado(_obtener(db, cotizacion_id))
+
+
+def armar_resultado(cotizacion: Cotizacion) -> ResultadoCotizacion:
+    """Resultado de una cotización ya cargada (también lo usa el PDF).
 
     Un resultado calculado para otra versión del inventario o del traslado no se muestra.
+    caso_id, pdf_url y seguimiento_url solo aparecen cuando existen de verdad.
     """
-    cotizacion = _obtener(db, cotizacion_id)
     resultado = cotizacion.resultado or {}
     vigente = resultado if resultado.get("version") == cotizacion.version else {}
+    caso = cotizacion.caso
+    entrega = {}
+    if caso is not None:
+        entrega = {
+            "caso_id": caso.codigo,
+            "seguimiento_url": f"/api/seguimiento/{caso.token_seguimiento}",
+            "pdf_url": f"/api/cotizaciones/{cotizacion.codigo}/pdf" if caso.pdf_generado_en else None,
+        }
     return ResultadoCotizacion.model_validate(
         {
             **vigente,
+            **entrega,
             "cotizacion_id": cotizacion.codigo,
             "estado": cotizacion.estado,
             "motivo": cotizacion.motivo,
             "inventario": [_a_objeto(item) for item in cotizacion.items],
         }
     )
+
+
+def cargar(db: Session, cotizacion_id: str, bloquear: bool = False) -> Cotizacion:
+    """La cotización de la empresa actual, para otros servicios de P2 (404 si no existe)."""
+    return _obtener(db, cotizacion_id, bloquear)
 
 
 def listar_cotizaciones(
@@ -439,6 +459,10 @@ def _calcular(db: Session, cotizacion: Cotizacion) -> None:
     else:
         cotizacion.estado = Estado.COMPLETED.value
         cotizacion.motivo = None
+        # Importación tardía: app.services.casos usa este módulo.
+        from app.services import casos
+
+        casos.registrar_para(db, cotizacion)
 
 
 def _vehiculo_datos(vehiculo: Vehiculo) -> calculo.VehiculoDatos:

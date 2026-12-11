@@ -221,7 +221,8 @@ def test_confirmar_calcula_y_completa(con_catalogo):
     assert resultado.ayudantes == 2
     assert resultado.precio.min <= resultado.precio.max
     assert resultado.precio.moneda == "MXN"
-    assert resultado.pdf_url is None and resultado.caso_id is None  # bloque 4
+    assert resultado.pdf_url == f"/api/cotizaciones/{cotizacion_id}/pdf"
+    assert resultado.caso_id.startswith("CASO-")
     assert len(resultado.inventario) == 2
 
 
