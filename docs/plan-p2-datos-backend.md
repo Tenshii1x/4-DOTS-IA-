@@ -195,7 +195,7 @@ Pendiente de decidir con el equipo: el cálculo usa la cota del catálogo aunque
 - Cambios en `docker-compose.yml`, `.env.example`, `Dockerfile`, `main.py` (registro de routers) o `schemas/contrato.py` se avisan antes del PR.
 - Una rama por persona y por área: `feature/backend` (P2), `feature/frontend` (P3), `feature/agente` (P1), `feature/productoDemo` (P4). Cada uno abre un solo PR contra `develop` y sigue empujando a esa misma rama.
 - Un commit por petición (Conventional Commits). Antes de empujar: `git fetch` y `git rebase origin/develop` (o merge de `develop`) si `develop` avanzó.
-- Después de que el PR entre a `develop`, se sigue en la misma rama: se actualiza desde `develop` y se abre un PR nuevo con lo que siga.
+- Git-flow: cuando un feature está completo se hace su **finish**, el merge a `develop` por su PR, sin squash. Así se unen todos en `develop`. Lo que venga después va en un feature nuevo acordado con el equipo.
 
 ## 8. Pendientes por confirmar
 
