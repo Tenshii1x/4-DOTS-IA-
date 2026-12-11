@@ -127,6 +127,13 @@ def test_repetir_sin_motivo_responde_422_con_formato_de_error(client):
         ({**SOFA, "peso_unitario_kg": {"min": 90, "estimado": 65}}, "min"),
         ({**SOFA, "peso_unitario_kg": {"estimado": 65, "max": 10}}, "max"),
         ({**SOFA, "origen_medidas": "adivinado"}, "origen_medidas"),
+        # Fuera de lo que cabe en la BD: 422 en vez de un error 500 al guardar o al releer.
+        ({**SOFA, "categoria": "c" * 61}, "categoria"),
+        ({**SOFA, "catalogo_id": "c" * 81}, "catalogo_id"),
+        ({**SOFA, "grupo_id": "g" * 61}, "grupo_id"),
+        ({**SOFA, "medidas_cm": [200, 0.04, 85]}, "medidas_cm"),
+        ({**SOFA, "peso_unitario_kg": {"estimado": 0.001}}, "estimado"),
+        ({**SOFA, "peso_unitario_kg": {"estimado": 2_000_000}}, "estimado"),
     ],
 )
 def test_objetos_invalidos_fallan(objeto, campo):
@@ -172,3 +179,14 @@ def test_evento_consumo_ia_distingue_costo_desconocido_de_cero():
     assert desconocido.costo_estimado_usd is None
     assert cero.costo_estimado_usd == 0
     assert desconocido.empresa_id == "demo"
+
+
+@pytest.mark.parametrize(
+    "cambio",
+    [{"proveedor": "p" * 61}, {"modelo": ""}, {"tokens_entrada": 2**31}, {"costo_estimado_usd": 10**6}],
+)
+def test_evento_consumo_ia_fuera_de_rango_falla(cambio):
+    datos = {"request_id": "r", "proveedor": "gemini", "modelo": "m", "fecha": datetime.now(UTC)}
+
+    with pytest.raises(ValidationError):
+        EventoConsumoIA(**{**datos, **cambio})

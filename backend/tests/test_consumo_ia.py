@@ -228,3 +228,16 @@ def test_consumo_por_http_cotizacion_inexistente(client, panel_token):
     respuesta = client.get("/api/consumo-ia", params={"cotizacion_id": "COT-NOEXISTE"}, headers=cabecera)
 
     assert respuesta.status_code == 404
+
+
+def test_costo_con_mas_de_8_decimales_se_redondea_y_el_reintento_no_choca(db_session):
+    costo = Decimal("0.075") / 1_000_000 * 1537  # 0.000115275: 9 decimales
+    evento = _evento("dec-1", costo_estimado_usd=costo)
+
+    guardado = servicio.registrar_consumo_ia(db_session, evento)
+    db_session.expire_all()  # el reintento llega en otra petición: lee de la BD
+    otra_vez = servicio.registrar_consumo_ia(db_session, evento)
+
+    assert guardado.costo_estimado_usd == Decimal("0.00011528")
+    assert otra_vez == guardado
+    assert _filas(db_session, "dec-1") == 1

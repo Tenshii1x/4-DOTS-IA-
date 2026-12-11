@@ -1,11 +1,15 @@
 """Formato único de errores de la API: {"error": {"codigo", "mensaje", "detalles"}}."""
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+logger = logging.getLogger(__name__)
 
 CODIGOS_HTTP = {
     400: "solicitud_invalida",
@@ -58,7 +62,14 @@ async def _validation_error_handler(_: Request, exc: RequestValidationError) -> 
     return error_response(422, "validacion", "Los datos enviados no son válidos", detalles)
 
 
+async def _data_error_handler(_: Request, exc: DataError) -> JSONResponse:
+    # Red de seguridad: los esquemas ya limitan largos y rangos. Sin detalles de la BD en la respuesta.
+    logger.warning("Dato rechazado por la BD: %s", exc.orig.__class__.__name__)
+    return error_response(422, "dato_fuera_de_rango", "Algún dato es demasiado largo o está fuera de rango")
+
+
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _app_error_handler)
     app.add_exception_handler(StarletteHTTPException, _http_error_handler)
     app.add_exception_handler(RequestValidationError, _validation_error_handler)
+    app.add_exception_handler(DataError, _data_error_handler)

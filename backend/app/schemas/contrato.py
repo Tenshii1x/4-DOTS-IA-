@@ -17,10 +17,14 @@ from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, model_valida
 
 # Dinero exacto en Python; en JSON sale como número (no como texto).
 Dinero = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used="json")]
-Longitud = Annotated[float, Field(gt=0, le=2000)]
+# Los límites siguen a las columnas de la BD (NUMERIC(7,1) cm y NUMERIC(8,2) kg): un valor
+# fuera de rango da 422 aquí en vez de un error 500 al guardar o al releer redondeado a 0.
+Longitud = Annotated[float, Field(ge=0.1, le=2000)]
+Kilos = Annotated[float, Field(ge=0.01, le=5000)]
 # [largo, ancho, alto] por unidad, en cm
 MedidasCm = tuple[Longitud, Longitud, Longitud]
 Codigo = Annotated[str, Field(pattern=r"^[a-z_]+$")]
+ENTERO_MAX = 2_147_483_647  # INTEGER de PostgreSQL
 
 
 class ContratoModel(BaseModel):
@@ -104,9 +108,9 @@ class CotizacionCreada(BaseModel):
 class PesoRango(ContratoModel):
     """Peso unitario en kg: min <= estimado <= max."""
 
-    min: float | None = Field(default=None, gt=0)
-    estimado: float = Field(gt=0)
-    max: float | None = Field(default=None, gt=0)
+    min: Kilos | None = None
+    estimado: Kilos
+    max: Kilos | None = None
 
     @model_validator(mode="after")
     def _orden(self) -> "PesoRango":
@@ -119,10 +123,10 @@ class PesoRango(ContratoModel):
 
 class ObjetoInventario(ContratoModel):
     id: str | None = Field(default=None, description="Lo asigna el servidor a las líneas nuevas.")
-    grupo_id: str | None = None
-    catalogo_id: str | None = None
+    grupo_id: str | None = Field(default=None, max_length=60)
+    catalogo_id: str | None = Field(default=None, max_length=80)
     nombre: str = Field(min_length=1, max_length=120)
-    categoria: str | None = None
+    categoria: str | None = Field(default=None, max_length=60)
     cantidad: int = Field(default=1, ge=1, le=500)
     medidas_cm: MedidasCm | None = None
     origen_medidas: OrigenDato = OrigenDato.DESCONOCIDO
@@ -143,7 +147,7 @@ class ObjetoInventario(ContratoModel):
 class AccionRequerida(ContratoModel):
     id: str
     objeto_id: str | None = None
-    grupo_id: str
+    grupo_id: str = Field(min_length=1, max_length=60)
     tipo: TipoAccion
     pregunta: str = Field(min_length=1, max_length=500)
     metodos_permitidos: list[MetodoRespuesta] = Field(min_length=1)
@@ -154,7 +158,7 @@ class ResultadoAnalisis(ContratoModel):
     """Respuesta al analizar una foto o responder una acción."""
 
     cotizacion_id: str
-    grupo_id: str
+    grupo_id: str = Field(min_length=1, max_length=60)
     intento: int = Field(ge=1, le=2, description="Máximo dos tomas por grupo en el MVP.")
     estado: Estado
     calidad: Calidad
@@ -210,7 +214,7 @@ class RespuestaAccion(ContratoModel):
     accion_id: str = Field(min_length=1, max_length=20)
     metodo: MetodoRespuesta
     descripcion: str | None = Field(default=None, max_length=1000)
-    peso_unitario_kg: float | None = Field(default=None, gt=0, le=5000)
+    peso_unitario_kg: Kilos | None = None
 
     @model_validator(mode="after")
     def _datos_del_metodo(self) -> "RespuestaAccion":
@@ -271,17 +275,18 @@ class ResultadoCotizacion(BaseModel):
 
 class EventoConsumoIA(ContratoModel):
     request_id: str = Field(min_length=1, max_length=100)
-    cotizacion_id: str | None = None
-    empresa_id: str = "demo"
-    proveedor: str
-    modelo: str
-    tokens_entrada: int | None = Field(default=None, ge=0)
-    tokens_salida: int | None = Field(default=None, ge=0)
-    tokens_razonamiento: int | None = Field(default=None, ge=0)
-    imagenes: int = Field(default=0, ge=0)
-    costo_estimado_usd: Dinero | None = Field(default=None, ge=0)
-    version_tarifa: str | None = None
-    latencia_ms: int | None = Field(default=None, ge=0)
-    estado: Codigo = "ok"
+    cotizacion_id: str | None = Field(default=None, max_length=40)
+    empresa_id: str = Field(default="demo", max_length=40)
+    proveedor: str = Field(min_length=1, max_length=60)
+    modelo: str = Field(min_length=1, max_length=120)
+    tokens_entrada: int | None = Field(default=None, ge=0, le=ENTERO_MAX)
+    tokens_salida: int | None = Field(default=None, ge=0, le=ENTERO_MAX)
+    tokens_razonamiento: int | None = Field(default=None, ge=0, le=ENTERO_MAX)
+    imagenes: int = Field(default=0, ge=0, le=10_000)
+    # La BD guarda 8 decimales (NUMERIC(14,8)); el registro redondea a eso.
+    costo_estimado_usd: Dinero | None = Field(default=None, ge=0, le=999_999)
+    version_tarifa: str | None = Field(default=None, max_length=60)
+    latencia_ms: int | None = Field(default=None, ge=0, le=ENTERO_MAX)
+    estado: Codigo = Field(default="ok", max_length=40)
     simulado: bool = False
     fecha: datetime

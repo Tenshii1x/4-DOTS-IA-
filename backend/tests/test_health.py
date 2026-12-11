@@ -1,6 +1,7 @@
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import DataError
 
 from app.errors import register_error_handlers
 
@@ -48,3 +49,18 @@ def test_codigos_http_del_contrato_usan_el_formato_de_error(status, codigo):
 
     assert respuesta.status_code == status
     assert respuesta.json()["error"]["codigo"] == codigo
+
+
+def test_dato_rechazado_por_la_bd_da_422_sin_detalles_internos():
+    app = FastAPI()
+    register_error_handlers(app)
+
+    @app.get("/falla")
+    def falla():
+        raise DataError("INSERT INTO secreta ...", {}, Exception("value too long for type character varying(60)"))
+
+    respuesta = TestClient(app).get("/falla")
+
+    assert respuesta.status_code == 422
+    assert respuesta.json()["error"]["codigo"] == "dato_fuera_de_rango"
+    assert "secreta" not in respuesta.text and "varying" not in respuesta.text

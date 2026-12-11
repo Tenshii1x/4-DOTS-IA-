@@ -12,12 +12,13 @@ Reglas:
 - `request_id` único: reenviar el mismo evento no lo duplica (devuelve el guardado);
   reenviarlo con otros datos da 409 `consumo_duplicado`.
 - Empresa fija `demo`; otra empresa da 422.
+- El costo se guarda con 8 decimales (se redondea antes de comparar un reintento).
 - Tokens o costo desconocidos quedan en null (no es lo mismo que 0) y el resumen avisa
   cuántos eventos no tienen costo. Los simulados se reportan aparte, fuera del gasto.
 """
 
 from datetime import UTC
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import Select, distinct, func, select
 from sqlalchemy.exc import IntegrityError
@@ -30,6 +31,7 @@ from app.schemas.contrato import EventoConsumoIA
 from app.services import cotizaciones
 
 ESTADO_OK = "ok"
+DECIMALES_COSTO = Decimal("0.00000001")  # consumo_ia.costo_estimado_usd es NUMERIC(14,8)
 
 
 def registrar_consumo_ia(db: Session, evento: EventoConsumoIA) -> EventoConsumoIA:
@@ -37,8 +39,7 @@ def registrar_consumo_ia(db: Session, evento: EventoConsumoIA) -> EventoConsumoI
         raise AppError(
             422, "empresa_invalida", f"El MVP solo registra consumo de la empresa '{cotizaciones.EMPRESA_DEMO}'"
         )
-    if evento.fecha.tzinfo is None:  # el contrato pide UTC; una fecha sin zona se toma como UTC
-        evento = evento.model_copy(update={"fecha": evento.fecha.replace(tzinfo=UTC)})
+    evento = _normalizar(evento)
     cotizacion = cotizaciones.cargar(db, evento.cotizacion_id) if evento.cotizacion_id else None
 
     existente = _por_request_id(db, evento.request_id)
@@ -120,6 +121,20 @@ def listar_eventos(
 
 
 # --- Internos ---------------------------------------------------------------------
+
+
+def _normalizar(evento: EventoConsumoIA) -> EventoConsumoIA:
+    """Deja el evento como quedará guardado, para que un reintento idéntico coincida.
+
+    - Fecha sin zona: se toma como UTC (el contrato pide UTC).
+    - Costo: se redondea a los 8 decimales de la columna.
+    """
+    cambios = {}
+    if evento.fecha.tzinfo is None:
+        cambios["fecha"] = evento.fecha.replace(tzinfo=UTC)
+    if evento.costo_estimado_usd is not None:
+        cambios["costo_estimado_usd"] = evento.costo_estimado_usd.quantize(DECIMALES_COSTO, ROUND_HALF_UP)
+    return evento.model_copy(update=cambios) if cambios else evento
 
 
 def _por_request_id(db: Session, request_id: str) -> ConsumoIA | None:
