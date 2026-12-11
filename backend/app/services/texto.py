@@ -12,3 +12,20 @@ def normalizar(texto: str) -> str:
         if not unicodedata.combining(caracter)
     )
     return _NO_ALFANUMERICO.sub(" ", sin_acentos.lower()).strip()
+
+
+# Palabras que no distinguen un objeto de otro. Si cuentan para la similitud, "piano de
+# cola" se parece a "consola de comedor" solo por compartir "de co".
+PALABRAS_VACIAS = frozenset(
+    "a al con de del el en la las lo los o para por u un una unas unos y".split()
+)
+
+
+def clave_busqueda(texto: str) -> str:
+    """normalizar() sin palabras vacías, para comparar nombres: 'Caja de libros' -> 'caja libros'.
+
+    Si el texto solo tiene palabras vacías, se queda como normalizar() (no se vacía).
+    """
+    normalizado = normalizar(texto)
+    palabras = [p for p in normalizado.split() if p not in PALABRAS_VACIAS]
+    return " ".join(palabras) or normalizado

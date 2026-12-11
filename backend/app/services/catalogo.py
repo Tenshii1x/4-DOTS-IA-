@@ -15,14 +15,16 @@ from app.errors import AppError
 from app.models import CatalogoItem, TipoServicio, Vehiculo
 from app.schemas.catalogo import ItemCatalogo, TipoServicioOut, VehiculoCatalogo
 from app.schemas.contrato import ObjetoInventario, OrigenDato
-from app.services.texto import normalizar
+from app.services.texto import clave_busqueda, normalizar
 
 # Por debajo de este puntaje no hay coincidencia: el objeto queda como desconocido.
 UMBRAL_COINCIDENCIA = 0.45
 UMBRAL_LISTADO = 0.25
 
 # Puntaje = mejor similitud entre la consulta y el nombre o sinónimos del objeto.
-# - word_similarity en ambos sentidos: "refri" ~ "refri duplex" y "sofa" ~ "sofa 3 plazas gris".
+# - strict_word_similarity en ambos sentidos (palabras completas): "refri" ~ "refri duplex" y
+#   "sofa" ~ "sofa 3 plazas gris", pero un sinónimo corto como "cesto" no coincide con un pedazo
+#   de otra palabra ("cemento"). Consulta y sinónimos van sin palabras vacías (clave_busqueda).
 # - Cajas: +0.3 si su contenido coincide (pedido o mencionado en el nombre), −0.3 si es otro.
 # - +0.05 si la categoría coincide.
 _SQL_PUNTAJE = """
@@ -39,8 +41,8 @@ FROM catalogo_items ci
 JOIN tipos_servicio ts ON ts.id = ci.tipo_servicio_id AND ci.activo AND ts.activo AND ts.codigo = CAST(:tipo AS text)
 CROSS JOIN LATERAL (
     SELECT max(greatest(similarity(s, CAST(:q AS text)),
-                        word_similarity(s, CAST(:q AS text)),
-                        word_similarity(CAST(:q AS text), s))) AS puntaje,
+                        strict_word_similarity(s, CAST(:q AS text)),
+                        strict_word_similarity(CAST(:q AS text), s))) AS puntaje,
            max(similarity(s, CAST(:q AS text))) AS similitud
     FROM unnest(ci.sinonimos) AS s
 ) m
@@ -49,7 +51,7 @@ CROSS JOIN LATERAL (
 
 def _parametros(nombre: str, categoria: str | None, contenido: str | None, tipo_servicio: str) -> dict:
     return {
-        "q": normalizar(nombre),
+        "q": clave_busqueda(nombre),
         "categoria": normalizar(categoria) if categoria else None,
         "contenido": normalizar(contenido) if contenido else None,
         "tipo": tipo_servicio,
