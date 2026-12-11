@@ -13,7 +13,7 @@ c1,cocina-01,1,c1-cocina-01-i1-f01.jpg,C1-REFRI,refrigerador-1-puerta,Refrigerad
 c1,cocina-01,1,c1-cocina-01-i1-f01.jpg,C1-COCINA,estufa,Cocina,cocina,1,60,56,93,estimado,,25,30,40,estimado,no,referencia de catálogo
 c2,dormitorio-01,1,c2-dormitorio-01-i1-f01.jpg,C2-CAMA,cama-matrimonial,Cama,recamara,1,209,156,100,estimado,,30,41,60,estimado,no,referencia de catálogo; parcialmente visible en toma simulada mala
 c2,dormitorio-01,2,c2-dormitorio-01-i2-f01.jpg,C2-CAMA,cama-matrimonial,Cama,recamara,1,209,156,100,estimado,,30,41,60,estimado,no,referencia de catálogo
-c2,dormitorio-01,2,c2-dormitorio-01-i2-f01.jpg,C2-MESA,mesa-lateral,Mesa lateral,recamara,1,50,50,55,estimado,,4.2,6,7.8,estimado,no,referencia de catálogo
+c2,dormitorio-01,2,c2-dormitorio-01-i2-f01.jpg,C2-MESA,mesa-lateral,Mesa lateral,sala,1,50,50,55,estimado,,4.2,6,7.8,estimado,no,referencia de catálogo
 c3,sala-cajas-01,1,c3-sala-cajas-01-i1-f01.jpg,C3-SOFA,sofa-3-plazas,Sofá,sala,1,228,95,83,estimado,,45,70,110,estimado,no,referencia de catálogo
 c3,sala-cajas-01,1,c3-sala-cajas-01-i1-f01.jpg,C3-LAMPARA,lampara-pie,Lámpara de pie,sala,1,40,40,160,estimado,,3.5,5,6.5,estimado,no,referencia de catálogo
 c3,sala-cajas-01,1,c3-sala-cajas-01-i1-f01.jpg,C3-CAJAS,caja-mediana,Caja mediana cerrada,cajas,6,50,40,40,estimado,,,,,desconocido,si,Seis cajas visibles; el objeto blanco a la izquierda podría ser una refrigeradora, pero no se contabiliza por ambigüedad hasta confirmación
