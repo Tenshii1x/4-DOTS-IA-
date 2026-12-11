@@ -5,6 +5,9 @@
 *.pem
 *.key
 
+# Private local AI data (photos, logs, prompts, results)
+.local-ai/
+
 # Dependencies
 node_modules/
 .venv/

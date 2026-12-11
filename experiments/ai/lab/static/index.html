@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Laboratorio del agente de IA</title>
+<link rel="stylesheet" href="/static/lab.css">
+<script src="/static/lab.js" defer></script>
+</head>
+<body>
+<main>
+  <h1>Laboratorio del agente de IA <span id="b-cabecera" class="badge mock">SIMULADO</span></h1>
+  <div id="aviso-modo" class="banner">Modo Mock: los objetos que ves <b>no</b> salen de tu foto y no hay consumo real de IA. La foto se valida, se procesa en memoria y no se guarda.</div>
+
+  <section class="card" id="acceso">
+    <h2>1. Acceso</h2>
+    <label for="token">Token del laboratorio</label>
+    <input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AI_LAB_TOKEN">
+    <small>Se guarda solo en esta pestaña (sessionStorage). Nunca va en la URL.</small>
+    <div class="row row2 gap-top">
+      <button id="entrar" type="button">Conectar</button>
+    </div>
+    <div id="estado-acceso" class="err hidden" role="alert"></div>
+  </section>
+
+  <form id="form" class="card hidden" autocomplete="off">
+    <h2>2. Fotografía y datos</h2>
+    <div class="row row2">
+      <div><label for="cot">Cotización</label><input id="cot" required maxlength="40" value="COT-LAB-001"></div>
+      <div><label for="grupo">Grupo de objetos</label><input id="grupo" required maxlength="60" value="sala-01"></div>
+      <div><label for="intento">Toma (máx. 2 por grupo)</label>
+        <select id="intento"><option value="1">1.ª toma</option><option value="2">2.ª toma</option></select></div>
+      <div><label for="modelo">Proveedor / modelo</label><select id="modelo"></select></div>
+      <div id="c-escenario"><label for="escenario">Escenario Mock</label><select id="escenario"></select></div>
+      <div id="c-rol" class="hidden"><label for="rol">Rol de la llamada (trazabilidad)</label>
+        <select id="rol"><option value="comparacion">comparación experimental</option><option value="primario">análisis primario</option><option value="revision">análisis de revisión</option></select></div>
+      <div id="c-evidencia"><label for="evidencia">Evidencia (opcional: si se omite, se deriva de la foto)</label><input id="evidencia" maxlength="60" placeholder="auto"></div>
+    </div>
+    <div id="estado-real" class="banner hidden"></div>
+    <label>Imagen</label>
+    <div class="row row2">
+      <button class="sec" type="button" id="b-camara">📷 Tomar foto</button>
+      <button class="sec" type="button" id="b-galeria">🖼️ Elegir de la galería</button>
+    </div>
+    <!-- capture="environment" abre la cámara trasera en el móvil; accept restringe a formatos soportados (iOS convierte HEIC a JPEG) -->
+    <input id="f-camara" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" class="hidden">
+    <input id="f-galeria" type="file" accept="image/jpeg,image/png,image/webp" class="hidden">
+    <img id="previa" class="hidden" alt="Vista previa de la fotografía seleccionada">
+    <div id="info-archivo"><small>Ninguna imagen seleccionada.</small></div>
+    <div class="gap-top-lg"><button id="enviar" type="submit" disabled>Analizar (simulado)</button>
+      <small>Cambiar de modelo o elegir una foto <b>no</b> hace ninguna llamada: solo este botón.</small></div>
+  </form>
+
+  <section id="consumo-ia" class="card hidden">
+    <h2>Consumo IA <span class="badge mock">HISTÓRICO</span></h2>
+    <small>Lectura del registro local; no hace llamadas a ningún proveedor.</small>
+    <div class="row row2">
+      <div><label for="ci-desde">Desde (UTC)</label><input id="ci-desde" type="date"></div>
+      <div><label for="ci-hasta">Hasta (UTC, inclusive)</label><input id="ci-hasta" type="date"></div>
+      <div><label for="ci-periodo">Periodo</label><select id="ci-periodo"><option value="dia">Diario</option><option value="semana">Semanal</option><option value="mes">Mensual</option><option value="todo">Todo junto</option></select></div>
+    </div>
+    <div class="row row2 gap-top"><button id="ci-ver" type="button">Ver consumo</button><button id="ci-csv" type="button" class="sec">Exportar CSV</button></div>
+    <div id="ci-error" class="err hidden" role="alert"></div>
+    <dl class="kv" id="ci-resumen"></dl>
+    <h2 class="sep">Por modelo (Gemini vs Qwen)</h2>
+    <div class="tablewrap"><table id="ci-modelos"></table></div>
+    <h2 class="sep">Por periodo</h2>
+    <div class="tablewrap"><table id="ci-periodos"></table></div>
+    <h2 class="sep">Proyección hipotética <span class="badge mock">NO ES CONSUMO REAL</span></h2>
+    <small>Usa los costos medios observados arriba. No llama a ningún proveedor.</small>
+    <div class="row row2">
+      <div><label for="cp-cot">Cotizaciones</label><input id="cp-cot" type="number" min="1" value="100"></div>
+      <div><label for="cp-fotos">Fotografías por cotización</label><input id="cp-fotos" type="number" min="0.1" step="0.1" value="3"></div>
+      <div><label for="cp-modelo">Modelo principal</label><select id="cp-modelo"></select></div>
+      <div><label for="cp-rev">% revisadas con otro modelo</label><input id="cp-rev" type="number" min="0" max="100" value="0"></div>
+      <div><label for="cp-modelo-rev">Modelo de revisión</label><select id="cp-modelo-rev"></select></div>
+    </div>
+    <div class="gap-top"><button id="cp-calc" type="button">Calcular proyección</button></div>
+    <div id="cp-error" class="err hidden" role="alert"></div>
+    <div id="cp-avisos"></div>
+    <dl class="kv" id="cp-resultado"></dl>
+  </section>
+
+  <div id="error" class="err hidden" role="alert"></div>
+
+  <section id="resultado" class="card hidden">
+    <h2>3. Resultado <span id="b-modo" class="badge mock">SIMULADO</span></h2>
+    <dl class="kv" id="resumen"></dl>
+    <h2 class="sep">Procesamiento de la imagen</h2>
+    <dl class="kv" id="proc"></dl>
+    <h2 class="sep">Objetos</h2>
+    <div class="tablewrap"><table id="tabla"><thead><tr><th>Objeto</th><th>Cant.</th><th>Medidas (cm)</th><th>Peso unit. (kg)</th><th>Origen</th><th>Revisar</th></tr></thead><tbody></tbody></table></div>
+    <h2 class="sep">Información pendiente</h2>
+    <div id="acciones"></div>
+    <div id="incertidumbres"></div>
+    <h2 class="sep">Consumo del proveedor</h2>
+    <dl class="kv" id="consumo"></dl>
+    <details><summary>JSON completo</summary><pre id="json"></pre></details>
+  </section>
+
+  <section id="comparacion" class="card hidden">
+    <h2>Comparación (misma foto, en memoria)</h2>
+    <small>Se conserva el último resultado de cada modelo mientras no cambies de foto. No se guarda nada en disco ni en el navegador.</small>
+    <div class="tablewrap"><table id="tabla-comp"></table></div>
+  </section>
+</main>
+</body>
+</html>

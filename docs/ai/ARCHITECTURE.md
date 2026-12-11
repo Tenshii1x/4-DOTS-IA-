@@ -1,0 +1,364 @@
+# Arquitectura del agente de IA (MVP)
+
+> Propuesta de P1 — pendiente de validación con P2 (ubicación, funciones) y P3 (flujo de pantallas).
+
+## 1. Ubicación
+
+`backend/app/ai_agents/` — módulo independiente dentro del backend compartido de P2.
+
+Se adapta la ruta `backend/ai_agents/` del encargo a `backend/app/ai_agents/` porque P2 ya estableció `backend/app/` (rama `feature/p2-docker-backend`) y propone esa misma carpeta; el router del agente se registra en `main.py` bajo `/api/ai` (aviso previo a P2). Hasta que esa rama se integre, P1 desarrolla el módulo sin depender de `main.py`.
+
+```
+backend/app/ai_agents/
+├── __init__.py
+├── config.py            # ajustes del agente (AI_PROVIDER, límites técnicos) vía variables de entorno
+├── contracts.py         # modelos internos Pydantic 2; reutiliza app.schemas.contrato (CT-002/006)
+├── providers/
+│   ├── base.py          # protocolo VisionProvider
+│   ├── mock.py          # proveedor Mock determinista (simulado=True)
+│   └── gemini.py        # proveedor real principal (AI-004)
+├── images.py            # Pillow: validar, orientar (EXIF), redimensionar, recomprimir, quitar metadatos
+├── recognition.py       # reconocimiento y conteo (AI-006)
+├── evidence.py          # evaluación de evidencia y segunda toma (AI-007)
+├── sizing.py            # dimensiones y peso vía catálogo (AI-008)
+├── inventory.py         # consolidación básica (AI-008)
+├── orchestrator.py      # máquina de estados de la cotización (AI-009)
+├── tools.py             # puente a funciones de P2 (catálogo, estado, consumo)
+├── usage.py             # registro de consumo y costos (AI-004 básico, AI-005 completo)
+├── router.py            # rutas /api/ai/... (CT-002, CT-004)
+├── lab/                 # laboratorio web independiente (AI-003)
+│   ├── router.py
+│   └── static/index.html
+└── prompts/             # prompts versionados (texto; sin datos privados)
+backend/tests/ai_agents/ # pruebas P1
+```
+
+**Estructura implementada en AI-002** (el árbol anterior es el objetivo final; solo existe lo siguiente):
+
+```
+backend/app/ai_agents/
+├── schemas/    _provisional.py (réplica CT-002 de P2), contrato.py (usa P2 si existe), catalogo.py, analisis.py (internos)
+├── providers/  base.py (VisionProvider, ErrorProveedor), mock.py (MockProvider)
+├── tools/      base.py (BackendTools), fake.py (FakeBackendTools)
+├── agents/     analisis.py (AgenteAnalisis mínimo)
+└── tests/      pruebas sin red, BD ni credenciales
+experiments/ai/lab/   server.py (FastAPI independiente, :7860), tests/, README.md
+experiments/ai/pytest.ini
+```
+
+Las pruebas viven en el módulo (no en `backend/tests/`) porque el `conftest.py` de P2 exige PostgreSQL; se ejecutan con `experiments/ai/pytest.ini`. El módulo no necesita `backend/app/__init__.py` (paquete de espacio de nombres); cuando P2 lo integre, nada cambia.
+
+Datos locales privados (fuera de Git): `.local-ai/{images,logs,results,prompts,drafts,context}/`.
+
+## 2. Vista general
+
+```
+Móvil (P3 / Laboratorio) ──fotos──▶ router /api/ai ──▶ Orquestador (Python)
+                                                         │
+        ┌────────────────────────┬──────────────────────┼────────────────────────┐
+        ▼                        ▼                      ▼                        ▼
+   images.py (Pillow)    VisionProvider         tools.py (funciones P2)      usage.py
+   validar/redimensionar  Mock | Gemini         buscar_objeto, estado,      tokens, costo,
+                          (JSON estructurado)   consumo, calcular            latencia, simulado
+                                                         │
+                                                         ▼
+                               Inventario confirmado ─▶ calcular_cotizacion() (P2) ─▶ PDF
+```
+
+Principio: **la IA solo percibe** (objetos, cantidades, calidad de evidencia). Medidas, pesos, vehículo, ayudantes y precio salen del catálogo y las reglas de P2; el modelo nunca decide la logística.
+
+## 3. Proveedor de IA intercambiable (AI-004)
+
+Dos formas, una por naturaleza del proveedor:
+
+```python
+class VisionProvider(Protocol):            # Mock: síncrono, determinista, sin red
+    def analizar(self, solicitud) -> RespuestaProvider: ...
+class VisionProviderAsync(Protocol):       # real: corrutina, recibe la foto ya procesada
+    async def analizar_async(self, solicitud, imagen: ImagenProcesada) -> RespuestaProvider: ...
+```
+
+`AgenteAnalisis.analizar()` (Mock) y `analizar_async()` (real) comparten `_construir()`: detecciones → catálogo → inventario → acciones pendientes.
+
+- **Una sola integración: OpenRouter** (`providers/openrouter.py`, `POST https://openrouter.ai/api/v1/chat/completions`, `Authorization: Bearer`), con **`httpx.AsyncClient`**. Sin SDK de Gemini ni Alibaba. Un identificador de modelo distinto es la única diferencia entre Gemini y Qwen; se comparan con la misma foto, prompt y esquema.
+- **Modelos autorizados por el servidor** (`AI_ALLOWED_MODELS`); todo identificador fuera de la lista se rechaza (422) antes de cualquier llamada. No hay selección automática de modelos ni fallbacks entre modelos (`models` nunca se envía; `provider.allow_fallbacks=false`) y `provider.require_parameters=true` obliga a que el endpoint admita imagen, JSON Schema y `reasoning`.
+- **Roles provisionales, configurables y sujetos a las pruebas experimentales:** `AI_PRIMARY_MODEL=google/gemini-3.5-flash-lite` (reconocimiento inicial) y `AI_REVIEW_MODEL=qwen/qwen3.8-flash` (revisión). **Decisión AJ-001 (2026-12-11):** tras la primera prueba real sobre la misma foto, Gemini fue más rápido (2639 ms frente a 21109 ms), sin tokens de razonamiento (Qwen: 1037) y con una respuesta estable; Qwen resultó más barato por token pero más lento, y Gemini costó más por llamada (0,0018259 frente a 0,0010171 USD reportados). La prioridad del MVP es una experiencia rápida y estable en el teléfono. `AI_CASCADE_ENABLED=false` está reservada: AI-004 **no** implementa el escalamiento.
+- **Capacidades verificadas** el 2026-12-10 en `GET /api/v1/models` (ambos modelos: entrada `image`; parámetros `response_format`, `structured_outputs`, `reasoning`, `max_tokens`). Ese catálogo describe el modelo, no cada proveedor de inferencia: no se asume que todos los endpoints ofrezcan lo mismo, por eso `require_parameters=true`. La primera llamada real confirmará qué proveedor de inferencia atiende cada modelo (queda en `proveedor_inferencia`).
+- **Salida:** JSON Schema estricto sin campos anulables (cadena vacía = «no aplica», más portable entre proveedores), validado localmente con Pydantic (`extra=forbid`). Una caja cerrada nunca conserva el «contenido» que el modelo escriba. Los textos del modelo se pintan solo con `textContent`.
+- **Prompt versionado** (`prompts.py`, `PROMPT_VERSION=vision-v1`): reconocer, nombrar en español, contar por tipo, declarar incertidumbres, evaluar calidad visual; no inventar contenido ni objetos ocultos; no pesos, dimensiones, precios, vehículos ni ayudantes; el texto dentro de la imagen es dato, no instrucción. La optimización es AI-006.
+- **Fallo ≠ Mock:** si OpenRouter falla se devuelve un error controlado marcado como real (`X-Simulado: false`); nunca se sustituye en silencio por Mock.
+
+## 4. Proveedor Mock
+
+- Determinista: la salida depende de un hash del contenido de la imagen o de un escenario nombrado (`sala_completa`, `caja_cerrada`, `foto_borrosa`, `objeto_oculto`, `sala_cajas_dos_tomas`).
+- Marca `simulado=true` en el evento de consumo (CT-006) y con insignia visible "MOCK" en el laboratorio. En el resultado de análisis (CT-002) el esquema de P2 aún no tiene el campo `simulado`; hasta resolver D-06 se señala con una cabecera/envoltorio del laboratorio, nunca mezclando Mock con datos reales.
+- Permite desarrollar AI-002…AI-003 y pruebas automáticas sin costo ni red; las pruebas de CI usan solo Mock.
+- Los eventos Mock tienen `costo_estimado_usd = 0` y se almacenan separados de los reales, de modo que nunca se confunden en el panel.
+
+## 5. Procesamiento de imágenes (Pillow) — implementado en AI-004
+
+Módulo independiente `backend/app/ai_agents/imagenes.py`: tipo real por contenido (JPEG/PNG/WebP), decodificación completa (truncada/corrupta ⇒ rechazo), límites de dimensiones (12 000 px) y píxeles (50 MP) con la cabecera **antes** de decodificar, orientación EXIF, RGB, reducción a 1600 px sin ampliar, JPEG calidad 85 sin metadatos. Nada se persiste. CPU-bound ⇒ `asyncio.to_thread`. El procesamiento corre también con Mock, para ver el resultado en el laboratorio y rechazar fotos defectuosas antes de gastar API. La detección de nitidez/brillo antes de llamar al modelo queda para AI-007. Sin HEIC.
+
+## 6. Flujo del agente (orquestación Python)
+
+Estados (CT-002): `awaiting_images → analyzing → awaiting_information → awaiting_confirmation → calculating → completed`, con `manual_review` y `failed` como salidas. Contratos en `docs/contracts/API_CONTRACTS.md`.
+
+### 6.1 Pasos
+
+1. **Recibir** una foto de un *grupo* de una solicitud existente (`cotizacion_id` + `grupo_id`); el servidor asigna el `intento` → procesar → `analyzing`.
+2. **Reconocer y contar** objetos (JSON validado con Pydantic; un único reintento técnico si no cumple el esquema; los reintentos técnicos **no** son tomas).
+3. **Consolidar** con el inventario previo del grupo (§6.3).
+4. **Evaluar suficiencia** de información (§6.2) y generar acciones.
+5. **Dimensiones y peso** vía `buscar_objeto()` de P2 (`origen=catalogo`); sin coincidencia → `desconocido` (`null`) + revisión. `estimacion_ia` solo con `estimado` obligatorio (`min`/`max` opcionales) y `requiere_revision`.
+6. **Revisión humana**: el cliente responde acciones (CT-004a) y confirma/edita (CT-004b); cualquier cambio invalida una confirmación previa.
+7. **Entregar** el inventario confirmado a `calcular_cotizacion()` (P2) → vehículo, ayudantes, precio, PDF, caso. Solo `/confirmar` dispara el cálculo (idempotente).
+
+Límites: máx. 2 tomas por grupo, 1 reintento técnico por llamada, máx. de imágenes por grupo y llamadas por cotización (§9). Una segunda toma **nunca** crea otra cotización.
+
+### 6.2 Calidad de imagen vs. suficiencia de información (COR-005)
+
+| Concepto | Dónde se expresa | Pregunta que responde |
+|---|---|---|
+| Calidad de la fotografía | `calidad` = `ok` \| `repetir` (+ `motivo`) | ¿La imagen es técnicamente utilizable? (nitidez, luz, encuadre) |
+| Suficiencia de información | `estado` + `acciones_requeridas` | ¿Se conoce lo indispensable para cotizar? (contenido, peso, medidas, objetos ocultos) |
+
+Ejemplo: foto nítida de cinco cajas cerradas → `calidad="ok"`, `estado="awaiting_information"`, acción `confirmar_contenido`. Nunca se deduce suficiencia de una buena calidad, ni insuficiencia de una mala.
+
+Decisión por toma de un grupo:
+
+| Situación | Resultado |
+|---|---|
+| **1.ª toma** suficiente | `awaiting_confirmation` (o preguntas de peso/contenido si faltan datos) |
+| **1.ª toma** insuficiente | Acción `otra_fotografia` (con `motivo`) **o** información complementaria (`confirmar_contenido` / `confirmar_peso` / `confirmar_medidas`), la que resuelva mejor la duda |
+| **2.ª toma** suficiente | Actualiza el inventario del grupo (§6.3) y continúa |
+| **2.ª toma** insuficiente, la duda se resuelve con datos manuales | `awaiting_information` con acciones manuales (`descripcion`, `peso_manual`, `desconocido`); **sin** `otra_fotografia` ni método `fotografia` |
+| **Sigue faltando algo indispensable** (el cliente responde `desconocido`, o no existe forma manual de resolverlo) | `manual_review` con `motivo` |
+
+- **Nunca** se pide una tercera fotografía ni se insiste indefinidamente en un grupo.
+- Mientras falten datos indispensables **no** se emiten recomendaciones logísticas definitivas (vehículo, ayudantes, capacidad). Peso crítico desconocido que afecte la capacidad → `manual_review`, no cotización definitiva.
+- No se infiere el contenido de cajas cerradas ni objetos ocultos.
+- Imagen inutilizable en la 2.ª toma: ver pendiente D-09 de los contratos (la UI decide por las acciones, no por `calidad`).
+
+### 6.3 Consolidación entre fotografías del mismo grupo (COR-002)
+
+1. Cada foto pertenece a una solicitud (`cotizacion_id`) y a un grupo (`grupo_id`).
+2. La 2.ª toma **complementa o actualiza** el inventario consolidado del mismo grupo.
+3. **No se suman** automáticamente las cantidades de fotos distintas del mismo grupo.
+4. Los objetos previos que **no aparecen** en la nueva foto **se mantienen**.
+5. Si la nueva foto aporta evidencia sobre un objeto ya identificado, se **actualizan** sus características (contenido, medidas, peso, origen) conservando su `id`.
+6. Si no se puede decidir si un objeto es nuevo o repetido (o la cantidad entra en conflicto), se marca `requiere_revision=true` y se pide **confirmación humana** (no se adivina; ver D-03).
+7. La 2.ª toma **no** genera una cotización duplicada (mismo `cotizacion_id`; el cálculo solo ocurre en `/confirmar`).
+8. El contenido de una caja es un **atributo** de su línea (`contenido`); no se cuenta como carga independiente.
+
+Algoritmo propuesto (`inventory.py`, función pura y determinista, sin llamadas al modelo):
+
+1. Normalizar nombre/categoría de cada detección (vocabulario del catálogo) y de cada línea existente.
+2. **Emparejar** por `(catalogo_id | nombre normalizado)` dentro del grupo:
+   - línea existente sin contenido + detección con contenido (cajas) → **refinamiento**: la detección *especializa* la línea; la cantidad de la línea se reparte entre las nuevas líneas por contenido.
+   - mismo objeto, misma cantidad → **actualización** de atributos.
+   - mismo objeto, cantidad distinta → **conflicto**: se conserva la cantidad previa, `requiere_revision=true`, acción de confirmación.
+   - sin pareja posible → **objeto nuevo** (si el emparejamiento es ambiguo → regla 6).
+3. **Refinamiento de cajas**: si la suma de cajas con contenido de la foto nueva ≤ cajas de contenido desconocido existentes, se asignan y el resto sigue desconocido; si la suma las **excede**, el excedente no se asume nuevo ni repetido → confirmación humana.
+4. Líneas existentes sin pareja → **se mantienen** sin cambios.
+5. Total de objetos = Σ `cantidad` de las líneas finales.
+
+Escenario de referencia (mismo grupo `sala-01`): foto 1 = sofá 1, mesa 1, televisor 1, cajas cerradas 5; foto 2 = cajas con ropa 2, con libros 2, con utensilios 1. Consolidado: sofá 1, mesa 1, televisor 1, cajas con ropa 2, con libros 2, con utensilios 1 → **8 objetos, no 13**. Detalle y tabla en `API_CONTRACTS.md` §4.3. Escenario Mock: `sala_cajas_dos_tomas`.
+
+### 6.4 Estados del dato de medidas y peso (COR-006)
+
+`desconocido` = `null` + origen `desconocido` (nunca `0`); `estimado` = origen `catalogo`/`estimacion_ia`; `confirmado` = origen `usuario`. El peso es un rango unitario: `estimado` obligatorio si hay peso, `min`/`max` opcionales y coherentes (`min ≤ estimado ≤ max`), todos `> 0`, en kg. Se valida con los modelos de P2 (`PesoRango`). Un peso manual del cliente se guarda como `{min: null, estimado: v, max: null}`, origen `usuario` (pendiente D-02/D-08).
+
+### 6.5 Cliente y negocio
+
+| Cliente | Negocio |
+|---|---|
+| Captura fotos, responde solicitudes de información, revisa y confirma su inventario, recibe cotización, precio estimado y PDF | Consulta inventario completo, volumen y peso, recomendaciones de vehículo y ayudantes, alertas logísticas y consumo/costos de IA |
+
+El agente **nunca** entrega al cliente decisiones logísticas ni métricas de IA. Las rutas `/api/ai/...` son del flujo del cliente; el consumo y las alertas se sirven por las rutas del panel del negocio (a acordar con P2/P3, D-07 y D-11).
+
+## 7. Pausar y reanudar
+
+El estado completo de la sesión (grupos, intento, objetos, acciones abiertas, versión) se persiste con `guardar_estado()` de P2 tras **cada** transición y se recupera con `recuperar_estado()`. El orquestador es sin estado en memoria: cada petición carga → transiciona → guarda. Así una cotización pausada se reanuda aunque el servidor se reinicie. En el laboratorio, mientras P2 no esté listo, se usa un almacén en memoria/archivo en `.local-ai/results/`.
+
+## 8. Integración con herramientas del backend (`tools.py`)
+
+Una capa delgada (protocolo `BackendTools`) con implementación real (importa funciones de P2) y fake para pruebas/laboratorio:
+
+`buscar_objeto`, `listar_vehiculos`, `guardar_estado`, `recuperar_estado`, `calcular_cotizacion`, `registrar_consumo_ia`. Aislar esta capa evita acoplar al agente con la estructura interna de P2 mientras sus firmas no estén validadas.
+
+## 9. Consumo, costos y límites técnicos
+
+- Cada llamada produce un `EventoConsumoIA` (CT-006): proveedor, modelo, tokens (entrada/salida/razonamiento), imágenes, costo estimado, versión de tarifa, latencia, estado, `simulado`.
+- **Desde la primera llamada real (AI-004)** se escribe un registro mínimo en `.local-ai/logs/usage.jsonl` (sin claves, sin imágenes, sin prompts completos); AI-005 lo formaliza, agrega acumulados y lo conecta con `registrar_consumo_ia()`.
+- Costo = tokens × tarifa versionada en un archivo local; si el proveedor no informa tokens → `costo_estimado_usd = null` (no 0).
+- AI-005 registra por llamada: proveedor y modelo, tokens de entrada y salida, imágenes procesadas, costo estimado, tiempo de respuesta y estado; y calcula el costo acumulado por cotización. Mock y real se guardan por separado.
+- **Límites técnicos (AI-004, implementados)**: ver tabla en §13.1. Cada llamada **y cada reintento** cuenta individualmente; la limitación es global (no por IP: detrás de un túnel todos comparten origen y `X-Forwarded-*` es falsificable, por lo que se ignora).
+- **Errores del proveedor**: conexión (reintento único con espera), autenticación (sin reintento; error controlado sin exponer la clave) y cuota/límite de tasa (sin reintento inmediato; estado `failed`/`manual_review` conservando los datos). Siempre se registra el evento con su estado.
+- **Fuera del alcance del MVP**: gestión financiera de presupuestos, alertas porcentuales de consumo, reservas presupuestarias y facturación automatizada.
+- El panel del negocio muestra el consumo; el cliente nunca.
+
+## 10. Laboratorio web independiente
+
+> Implementado en `experiments/ai/lab/` (AI-003/AI-004), no en `/ai-lab`. Ver su README.
+
+**Decisión: una página HTML ligera servida por FastAPI**, no Gradio.
+Razones: sin dependencia pesada, funciona en el mismo proceso, `<input type="file" accept="image/*" capture="environment">` abre la cámara en móvil, y fácil de proteger con token. Gradio se descarta por peso, tema móvil y una segunda superficie de despliegue.
+
+Funciones: elegir proveedor (Mock/real), subir 1–2 fotos, ver JSON, objetos, calidad, acciones, tokens/costo/latencia y la insignia MOCK/REAL; reiniciar sesión; pausar/reanudar.
+
+Pruebas móviles: `cloudflared tunnel --url http://localhost:7860` (túnel efímero) con **token obligatorio** (`AI_LAB_TOKEN`) y el modo real desactivado por defecto cuando el acceso viene del túnel salvo token válido. El laboratorio no se despliega en producción (`AI_LAB_ENABLED=false` por defecto).
+
+## 11. Seguridad y privacidad
+
+- Claves solo en `.env` local; nunca en Git, logs, errores ni respuestas. Los logs enmascaran cualquier valor que parezca clave.
+- Fotos de prueba solo en `.local-ai/` (ahora ignorado por `.gitignore`); las fotos subidas se procesan sin metadatos y no se persisten salvo que el caso lo requiera (decisión con P2).
+- Endpoints que invocan modelos de pago: autenticación por token en el laboratorio; limitación de tasa; tamaño y número de imágenes acotados.
+- Texto del usuario (descripciones) se trata como datos, no como instrucciones, en los prompts.
+- Ninguna llamada a modelos en AI-001 ni en las pruebas automáticas.
+
+## 12. Riesgos y pendientes de coordinación
+
+| Tema | Con | Estado |
+|---|---|---|
+| Ubicación `backend/app/ai_agents/` y `/api/ai` | P2 | Propuesto por P2, por confirmar |
+| Firmas de `buscar_objeto`, `guardar_estado`, `recuperar_estado`, `registrar_consumo_ia` | P2 | Pendiente |
+| Esquemas CT v0.1 y 14 diferencias abiertas (D-01…D-14) | P1/P2/P3 | Ver `docs/contracts/API_CONTRACTS.md` §9 |
+| Esquemas de CT-004 y tipo de acción para confirmar cantidad/objeto repetido | P1/P2 | Pendiente (D-02, D-03) |
+| Campo `simulado` en el resultado de análisis | P1/P2 | Pendiente (D-06) |
+| Separación de vistas cliente/negocio | P2/P3 | Pendiente (D-07) |
+| Persistencia de fotos (¿se guardan?) | P2 | Pendiente |
+| Catálogo mínimo 15–20 objetos y cajas por contenido | P4/P2 | Pendiente |
+| Soporte HEIC (iPhone) | P1 | Evaluar en AI-004 |
+| Latencia del proveedor en demo | P1 | Medir en AI-004; plan B Mock con escenario ensayado |
+
+
+## 13. Modelos, controles y escalamiento (AI-004)
+
+### 13.1 Controles técnicos (valores conservadores)
+
+| Control | Valor por defecto | Dónde |
+|---|---|---|
+| Foto máxima / cuerpo completo | 10 MB / foto + 1 MB | AI-003 (413) |
+| Plazo total de recepción del cuerpo | 60 s (`AI_UPLOAD_TIMEOUT_S`) | middleware (408) |
+| Solicitudes autenticadas por minuto (global) | 60 | middleware (429, antes de leer el cuerpo) |
+| Fallos de autenticación por minuto (global) | 10 | middleware (429) |
+| Análisis reales por minuto | 6 | `AI_MAX_REQUESTS_PER_MINUTE` (429) |
+| Análisis reales simultáneos | 2, sin cola | `AI_MAX_CONCURRENT_REQUESTS` (429 `ocupado`) |
+| Llamadas reales por cotización (con reintentos) | 6 | `AI_MAX_CALLS_PER_QUOTE` |
+| Reintentos técnicos por llamada | 1 | `AI_MAX_RETRIES` |
+| Tokens de salida | 4000 | `AI_MAX_OUTPUT_TOKENS` |
+| Timeout de una llamada | 60 s | `AI_REQUEST_TIMEOUT_S` |
+
+Reintento: solo fallo de conexión previo al envío y HTTP 502/503. Nunca ante autenticación (401/403), cuota (402/429), solicitud inválida, respuesta fuera de esquema, ni **timeout o corte tras enviar** (puede haber consumo sin respuesta). Los contadores están en memoria (un proceso); el de llamadas por cotización se reconstruye leyendo `usage.jsonl`.
+
+### 13.2 Trazabilidad del consumo
+
+> **COR-001 (2026-12-11) — ciclo de vida del intento.** Ver §13.5. Cada intento escribe una **reserva** durable antes de llamar y un **resultado** después; ambos comparten `intento_id`. Lo que sigue describe el resultado.
+
+Un resultado por intento (`rol`: `primario`, `revision`, `comparacion`; `reintento_tecnico` y `intento_llamada` distinguen el reintento). Las ejecuciones se relacionan por `cotizacion_id`, `grupo_id`, `evidencia_id` y `request_id`. `tokens_salida` ya incluye el razonamiento; `tokens_razonamiento` es solo informativo. Prioridad del costo: `usage.cost` de OpenRouter (**reportado**); si falta y hay tokens, **estimado** con tarifas públicas versionadas (`openrouter.ai/api/v1/models`, 2026-12-10); si no hay datos, `null`. Un modelo gratuito real puede tener costo 0 con tokens > 0 (`simulado=false`); Mock tiene consumo real 0 y no escribe eventos.
+
+### 13.3 Reglas de la futura estrategia de escalamiento (documentadas, NO implementadas)
+
+La decisión de escalar es de nuestra aplicación, no de OpenRouter. Se desarrollará en AI-006…AI-009.
+
+1. Ejecutar primero el modelo principal.
+2. Escalar al modelo de revisión solo si hay evidencia visual aprovechable **y** una incertidumbre relevante.
+3. No usar el segundo modelo para recuperar información completamente ausente.
+4. Ante fotografías inutilizables, pedir evidencia adicional.
+5. Máximo una revisión adicional por fotografía.
+6. Distinguir la **revisión de la misma foto** de una **segunda fotografía** del grupo.
+7. Conservar el máximo de dos fotografías por grupo.
+8. No sumar automáticamente los inventarios de modelos distintos.
+9. No sobrescribir información confirmada por el usuario.
+10. Resolver contradicciones relevantes con confirmación humana.
+11. Respetar los límites globales de llamadas, concurrencia y timeout.
+12. Mantener deshabilitados los fallbacks automáticos entre modelos.
+
+AI-004 solo aporta la infraestructura: selección manual, registro individual y comparación básica en el laboratorio.
+
+### 13.4 Ajustes tras la primera prueba real (AJ-001 … AJ-006, 2026-12-11)
+
+- **Primera prueba real (misma foto, dos llamadas):** Qwen 3.8 Flash — 13 objetos, 2348/1968 tokens (1037 de razonamiento), 21109 ms, 0,0010171 USD; Gemini 3.5 Flash Lite — 12 objetos, 1478/553 tokens (0 de razonamiento), 2639 ms, 0,0018259 USD. Los registros locales coincidieron con OpenRouter Activity.
+- **Razonamiento por modelo (AJ-002):** `AI_REASONING_EFFORTS` (Gemini `minimal`, el resto `low`). Qwen puede probarse con `none` u `omitir` de forma experimental; no se optimiza más en esta feature. `max_tokens` y el esquema estricto no se tocan.
+- **Corrección semántica (AJ-003):** Qwen marcó como «caja cerrada» una torre de computadora y un archivador, y el agente generó `confirmar_contenido`. Origen: la regla 3 del prompt `vision-v1` decía «caja, mueble o contenedor cerrado», y el agente preguntaba por **todo** lo marcado como cerrado. Corrección doble: prompt `vision-v2` (solo cajas de mudanza o almacenamiento; muebles con gavetas, equipos electrónicos y maletas son `false`) y una regla determinista local, `clasificacion.py`, que solo permite la pregunta para cajas de mudanza, decida lo que decida el modelo. Clases: caja de mudanza, mueble con gavetas, equipo electrónico, otro contenedor (maleta, baúl, caja de herramientas) y no contenedor. Ante la duda no se pregunta.
+- **Trazabilidad (AJ-004):** `evidencia_id` se deriva del contenido de la foto (`ev-` + 12 hex del SHA-256; la imagen no se guarda) si el cliente no envía uno. Así, la misma foto analizada con distintos modelos comparte evidencia. El evento lleva `misma_imagen_ya_analizada` (`true` = revisión de la misma imagen en esa cotización; `false` = fotografía nueva) y `razonamiento_solicitado`. Atribución ante OpenRouter con `X-Title` («Cotiza Carga AI Lab») y `HTTP-Referer` solo si se configura `AI_APP_URL`; sin datos de usuario.
+- **Experiencia web móvil (AJ-005):** el producto final será una aplicación web responsive con acceso a cámara y galería del teléfono. El frontend podrá seguir capturando fotos mientras se procesan solicitudes anteriores, dentro de los límites de concurrencia (`AI_MAX_CONCURRENT_REQUESTS`; el exceso recibe 429 `ocupado` y debe reintentarse desde la interfaz). **No** se implementa PWA, aplicaciones nativas, WhatsApp, colas avanzadas ni ejecución en segundo plano en AI-004. El agente es independiente del canal: recibe una solicitud con imágenes y devuelve el resultado, sin conocer si viene de la web, de un laboratorio o de un canal futuro.
+- **Oportunidades posteriores al MVP (no implementadas):** integración de WhatsApp mediante API; uso del mismo backend desde varios canales; suscripciones empresariales con consumo de IA incluido; estadísticas comerciales y operativas; escalamiento automático entre modelos (reglas en §13.3).
+
+### 13.5 Reserva persistente y garantía de registro (COR-001)
+
+**Problema (causa raíz):** el evento de consumo se escribía *después* de la llamada y `registrar()` devolvía `False` si fallaba, resultado que el proveedor ignoraba. El contador por cotización vive en memoria y, tras un reinicio, se reconstruye leyendo `usage.jsonl`: una llamada real sin línea quedaba fuera del límite. Una cancelación durante el envío tampoco dejaba rastro.
+
+**Libro append-only** (`usage.jsonl`, 0600, nunca se modifica ni se borra):
+
+| Línea | Cuándo | Contenido |
+|---|---|---|
+| `tipo="reserva"`, `estado="pendiente"` | **Antes** de enviar la petición; escrita con `write` + `fsync` (y `fsync` del directorio si el archivo es nuevo) | `intento_id`, `request_id`, `cotizacion_id`, `grupo_id`, `evidencia_id`, `modelo_solicitado`, `rol`, `fecha_utc`, `intento_llamada`, `reintento_tecnico`, `prompt_version`. Sin consumo ni costo |
+| `tipo="resultado"` | Al terminar (o al cancelarse) | Los campos de consumo de siempre + `intento_id` y `estado_terminal` ∈ `exitoso` · `fallido` · `cancelado` · `desconocido` |
+| *(sin `tipo`)* | Líneas anteriores a COR-001 (`vision-v1`/`vision-v2`) | Se leen como resultados heredados; cada una cuenta como una llamada. No se migran |
+
+`desconocido` = se envió la petición y no sabemos si hubo consumo (timeout o corte tras enviar). `cancelado` = la tarea fue cancelada tras empezar el envío. En ambos, tokens y costo son `null`, **nunca 0**. `fallido` incluye fallos antes de enviar (conexión) y errores HTTP.
+
+**Reglas:**
+1. Sin reserva confirmada **no hay llamada**: error local `registro_no_confiable` (503, `X-Simulado: false`), sin fallback a Mock y con mensaje genérico (sin rutas ni excepciones).
+2. Comprobación del límite + escritura de la reserva ocurren juntas bajo un `asyncio.Lock`: solicitudes simultáneas no pueden pasar del máximo. El disco se toca en hilos (`asyncio.to_thread`); si la tarea se cancela durante la escritura, se espera a que el hilo termine y se relanza la cancelación (nunca queda una línea a medias ni se envía sin reserva).
+3. Cada reintento técnico tiene su propia reserva (`intento_llamada=2`, `reintento_tecnico=true`).
+4. Si falla el resultado tras la llamada: la reserva se conserva, la operación **no** se devuelve como éxito (`registro_no_confiable`, con el consumo conocido en el error), no se reintenta y el libro queda **no fiable**: se bloquean nuevas llamadas reales hasta reiniciar el laboratorio.
+5. Cancelación tras iniciar el envío: se intenta escribir el resultado `cancelado` (protegido con `shield`) y la `CancelledError` se relanza. Si ese registro falla, la reserva basta para el límite.
+6. **Reconstrucción del contador tras reiniciar:** se cuentan `intento_id` únicos de la cotización (reserva + resultado = 1) más las líneas heredadas. Las reservas sin resultado cuentan (conservador) y **no se reenvían** ni se «completan» solas.
+7. **Archivo corrupto** (línea ilegible, incompleta —sin salto final—, que no sea un objeto o sin `cotizacion_id`): no se ignora ni se reconstruye un contador menor. El libro pasa a no fiable y se bloquean las llamadas reales hasta que una persona lo revise y reinicie. Una línea final incompleta tampoco se «pega» con la siguiente.
+8. Permisos: se fuerza `0600` con `fchmod` en cada escritura (también en archivos preexistentes); si no se puede, no se llama.
+9. Alcance: un único proceso; sin Redis, PostgreSQL ni dependencias nuevas. Rechazos locales previos (modelo no autorizado, sin clave, límite, tasa, concurrencia) no escriben reserva y no cuentan como consumo.
+
+**Validación semántica del libro (COR-002).** Antes de contar o reservar se reconstruye el estado de **todos** los intentos del libro (no solo los de la cotización consultada) y se revalida en **cada** reserva. Cualquier inconsistencia deja el registro no fiable, bloquea las llamadas reales (`registro_no_confiable`, 503, sin petición HTTP), no repara ni modifica el archivo y no expone valores (el log solo dice la categoría del problema). Reglas:
+
+| Se acepta | Se rechaza |
+|---|---|
+| Reserva válida sin resultado (pendiente: cuenta) | Reserva con `intento_id` repetido; resultado repetido (idéntico o contradictorio) |
+| Reserva + un único resultado válido | Resultado sin reserva previa (huérfano) o anterior a ella (por posición o por fecha) |
+| Intentos independientes y reintentos técnicos (cada uno con su `intento_id` de 32 hex) | `tipo` desconocido; `intento_id` ausente/ inválido; campos obligatorios ausentes (reserva parcial) |
+| Eventos de distintas solicitudes intercalados | `estado_terminal` fuera de `exitoso`/`fallido`/`cancelado`/`desconocido` |
+| Líneas históricas (sin ninguna marca del formato nuevo: `tipo`, `intento_id`, `estado_terminal`), mezcladas con las nuevas | Contradicción estado/terminal (`exitoso`⇔`ok`, `cancelado`⇔`error_cancelado`, `fallido`/`desconocido`⇒`error_*`) |
+| Diferencias legítimas de ejecución (modelo devuelto, tokens, costo, latencia, HTTP, proveedor de inferencia) | Metadatos inmutables distintos entre reserva y resultado: `cotizacion_id`, `request_id`, `grupo_id`, `evidencia_id`, `modelo_solicitado`, `rol`, `intento_llamada`, `reintento_tecnico`, `prompt_version` |
+
+Una línea con alguna marca del formato nuevo pero incompleta **no** se toma por histórica. Al crear una reserva se comprueba que su `intento_id` no exista ya. `EventoUso.intento_id` es obligatorio.
+
+**Para AI-005 (agregación sin duplicados):** AI-005 debe reutilizar `RegistroUso.leer_libro()` (o aplicar las mismas reglas) y **no** agregar si el libro es inconsistente. sumar tokens y costos solo de `tipo="resultado"` y de las líneas heredadas, deduplicando por `intento_id`; las reservas no llevan costo. Con el libro ya validado, un `intento_id` con reserva y sin resultado es consumo **desconocido** (no 0): debe mostrarse como «sin registro de costo». Mock no escribe en el libro.
+
+### 13.6 Estadísticas de consumo y adaptador CT-006 (AI-005)
+
+**Lectura.** `estadisticas.py` usa `RegistroUso.leer_libro(bloquear=False)`: la misma validación estricta de COR-001/002, ejecutada bajo el cerrojo que usan las escrituras (nunca ve una línea a medias). Si el libro es inconsistente devuelve `503 registro_inconsistente` pero **no** marca el registro como no fiable (esa decisión solo es del camino de escritura). No escribe, repara ni crea otro registro.
+
+**Unidad = intento.** Un `intento_id` (reserva + resultado) es un intento; cada línea heredada es un intento; una reserva sin resultado es «pendiente» y **no demuestra que la petición HTTP saliera**. Estados: `exitoso`, `fallido`, `cancelado`, `desconocido`, `pendiente`. Heredadas: `ok`→exitoso, `error_timeout`→desconocido, `error_cancelado`→cancelado, otro `error_*`→fallido. Fecha del intento = la de su reserva (UTC); `hasta` es inclusivo; semana = lunes UTC.
+
+**Fórmulas y denominadores.**
+| Magnitud | Regla |
+|---|---|
+| Costo de un intento | reportado si existe; si no, estimado; **nunca la suma**. Sin ninguno = «costo desconocido» (≠ 0) |
+| Costo conocido | Σ reportado + Σ estimado de los intentos sin reportado (`Decimal`, texto en JSON) |
+| `costo_completo` | verdadero solo si ningún intento tiene costo desconocido (si no, el total solo suma los intentos con costo conocido; puede estar subestimado) |
+| Tokens | solo los informados; total = `tokens_total` o entrada + salida; `tokens_razonamiento` ya está **incluido** en la salida y no se suma otra vez; `intentos_sin_tokens` aparte |
+| Latencia | promedio/mín./máx./p95 (rango más cercano: `ceil(0,95·n)`) solo de análisis **exitosos** con latencia |
+| Costo medio por análisis | Σ costo conocido de exitosos ÷ nº de exitosos con costo conocido (= «muestra») |
+| Intentos registrados | todos los intentos del libro, incluidos los históricos sin reserva persistente; las reservas pendientes se indican aparte |
+| Cotizaciones analizadas | `cotizacion_id` distintos en el libro; **no** son cotizaciones emitidas ni clientes únicos (viven en P2: se devuelven en `no_disponible`) |
+| Fotografías identificables | pares (cotización, `evidencia_id`) distintos; los intentos sin `evidencia_id` (históricos) se cuentan aparte y **no** se asumen fotos únicas |
+| Revisiones | intentos con `misma_imagen_ya_analizada` que no son reintento técnico |
+
+**Proyección (hipotética, COR-005).** Supuesto: **una llamada principal por fotografía** más el % de revisiones configurado; **no** incluye reintentos técnicos ni llamadas fallidas facturadas (se avisa si el historial los tiene). `llamada = costo medio observado por llamada exitosa del modelo principal` (solo las de costo conocido); `revisión = costo medio del modelo de revisión × pct/100` (puede ser el mismo modelo; con 0 % no se evalúa); `por fotografía = llamada + revisión`; `por cotización = fotos × por fotografía`; `total = cotizaciones × por cotización`; `adicional = cotizaciones × fotos × revisión`. Por cada modelo usado se informan: exitosos, con costo conocido, con costo desconocido, cobertura %, costos reportados y estimados. Avisos: cobertura incompleta, costos estimados, reintentos/llamadas no exitosas no contempladas y muestra < 30. Con < 5 exitosos de costo conocido en **cualquier** modelo usado no se proyecta. No se afirma que el costo real supere ninguna suma (puede mezclar estimados).
+
+**CSV.** Una fila por (periodo, modelo): intentos, exitosos, tokens, costos reportado/estimado, intentos con costo desconocido, latencia promedio y p95. Sin fotos, prompts, respuestas, credenciales ni identificadores; en los campos de texto (periodo, modelo) se saltan los prefijos ignorables —`str.isspace()` o categoría Unicode `Zs`, `Zl`, `Zp`, `Cc`, `Cf`: espacios de cualquier ancho, controles y caracteres de formato invisibles— y, si el primer carácter significativo es `= + - @`, se antepone `'` al texto original completo (sin recortarlo); un inicio por tabulación o retorno de carro también se prefija (COR-006/006.1). Los números no se tocan. Límite: no cubre homoglifos (p. ej. un `＝` de ancho completo, que las hojas de cálculo no interpretan como fórmula).
+
+**Adaptador CT-006 (`ct006.py`).** Contrato revisado de P2 (`origin/feature/p2-consumo-ia` @ 7c111e2; no se modifica): `EventoConsumoIA` (`extra="forbid"`), `request_id` único, cotización existente, `Numeric(14,8)`.
+
+| Aspecto | Tratamiento |
+|---|---|
+| Identificador | `intento_id` → `request_id`; los reintentos tienen el suyo; históricos (COR-004): `legado-<SHA-256 del contenido canónico[:32]>-<n>`, con *n* = ocurrencia de ese contenido en el libro completo (idénticos → ids distintos; estable ante lecturas, filtros y registros nuevos al final; nunca aleatorio) |
+| Reserva + resultado | un solo evento |
+| Costo | reportado → `costo_estimado_usd` con `version_tarifa="reportado:openrouter"`; estimado → `<fuente>@<versión>`; desconocido → `null` (nunca 0) |
+| Omitidos | reserva pendiente (no es llamada confirmada), `COT-LAB-*`, cotizaciones que no cumplen `COT-`+26 de P2 (no se crean cotizaciones artificiales) |
+| **Incompatible** | costo con más de 8 decimales (P2 lo redondearía y daría falso 409); fecha inválida |
+| **Exportable con pérdidas** | todo lo demás: se pierden `rol`, `evidencia_id`, `grupo_id`, `reintento_tecnico`, `intento_llamada`, `estado_terminal`, `generation_id`, `modelo_devuelto`, `proveedor_inferencia`, `tokens_total`, `http_status`, `prompt_version`, `razonamiento_solicitado`; el costo reportado viaja en el campo de estimado |
+| Envío | `exportar(libro, destino)` con la interfaz `DestinoCT006`; por defecto **no envía** eventos con pérdidas (`permitir_perdidas=True` lo autoriza). Nada lo ejecuta aún |
+
+**Pendiente con P2:** campo propio de costo reportado y su origen; precisión decimal (≥ 12 decimales) y serialización como texto; estados terminales; evidencia/grupo; roles y reintentos; proveedor efectivo de inferencia; aceptar `cotizacion_id=null`; sesión síncrona (`asyncio.to_thread`) y ruta del registro en Docker (`AI_USAGE_LOG` + volumen).
