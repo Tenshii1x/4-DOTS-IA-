@@ -145,11 +145,12 @@ Una cotización en `manual_review` ya no depende de P1 para salir: el negocio la
 | `decision` | Cuándo | Resultado |
 |---|---|---|
 | `recalcular` | Faltaba un dato que el negocio puede corregir (distancia, medidas, peso, una pregunta sin responder) | Aplica `inventario` y/o `traslado` corregidos (opcionales) y corre las reglas: `completed` con caso y PDF, o sigue en `manual_review` con el motivo nuevo |
-| `precio_manual` | Las reglas no pueden dar precio (nada cabe, ningún vehículo alcanza, acceso sin tarifa) | El negocio fija `vehiculo_id` (activo), `ayudantes`, `precio_min`/`precio_max` y, si quiere, `moneda` (por defecto la de la tarifa): `completed` con caso y PDF. El PDF dice que el precio lo definió el negocio |
+| `precio_manual` | Las reglas no pueden dar precio (nada cabe, ningún vehículo alcanza, acceso sin tarifa) | El negocio fija `vehiculo_id` (activo), `ayudantes`, `precio_min`/`precio_max` (de 1 a 10 000 000, máximo 2 decimales) y, si quiere, `moneda` (por defecto la de la tarifa): `completed` con caso y PDF. Exige al menos un objeto en el inventario. El PDF dice que el precio lo definió el negocio |
 
-- Siempre lleva `nota` (interna: no aparece en el PDF ni en las rutas públicas). La decisión, la nota, la fecha y el motivo anterior quedan en el resultado guardado; la respuesta los devuelve con el `ResultadoCotizacion`.
+- Siempre lleva `nota` (interna: no aparece en el PDF ni en las rutas públicas). Cada resolución queda en el historial `revisiones_manuales` (decisión, nota, fecha, motivo anterior, estado resultante y versión), que nunca se reescribe: `GET /api/cotizaciones/{id}/revisiones` (`X-Panel-Token`).
 - Las preguntas pendientes quedan resueltas (`revision_manual`) y los grupos en `manual_review`, `failed` o `awaiting_information` pasan a `awaiting_confirmation`.
-- 409 si la cotización no está en `manual_review` o tiene una foto en análisis; 422 `vehiculo_invalido` o `moneda_requerida` sin tocar la cotización.
+- 409 si la cotización no está en `manual_review` o tiene una foto en análisis; 422 `vehiculo_invalido`, `moneda_requerida` o `inventario_vacio` sin tocar la cotización.
+- Migración `a9d05c6a97fa`: tabla `revisiones_manuales`.
 
 ### Consumo de IA (bloque 5, CT-006)
 

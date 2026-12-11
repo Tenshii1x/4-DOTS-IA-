@@ -89,7 +89,15 @@ def test_recalcular_con_la_distancia_corregida_completa_con_caso_y_pdf(db):
     assert guardado.traslado["distancia_km"] == 15
     assert guardado.confirmado_version == guardado.version
     assert guardado.resultado["revision"]["decision"] == "recalcular"
-    assert guardado.resultado["revision"]["motivo_previo"] == "Falta la distancia del traslado"
+    assert "nota" not in guardado.resultado["revision"]  # la nota vive solo en el historial
+    [registro] = servicio.listar_revisiones(db, cotizacion_id)
+    assert (registro.decision, registro.nota, registro.estado_resultante, registro.version) == (
+        "recalcular",
+        "Revisado por operaciones",
+        "completed",
+        guardado.version,
+    )
+    assert registro.motivo_previo == "Falta la distancia del traslado"
 
 
 def test_recalcular_sin_corregir_lo_que_falta_sigue_en_revision(db):
@@ -158,6 +166,42 @@ def test_precio_manual_cuando_nada_cabe(db):
     guardado = _fila(db, cotizacion_id).resultado
     assert guardado["desglose"] == {} and guardado["motivos"] == []
     assert guardado["revision"]["decision"] == "precio_manual"
+    assert (guardado["precio"]["min"], guardado["precio"]["max"]) == ("9500.00", "11000.00")
+
+
+def test_precio_manual_sin_inventario_da_422(db):
+    cotizacion_id = _en_revision(db, inventario=())
+
+    with pytest.raises(AppError) as error:
+        servicio.resolver_revision(
+            db, cotizacion_id, _resolucion(decision="precio_manual", precio_manual=PRECIO_MANUAL)
+        )
+    resuelta = servicio.resolver_revision(  # con el inventario corregido sí
+        db,
+        cotizacion_id,
+        _resolucion(
+            decision="precio_manual", inventario=[PIANO.model_dump(mode="json")], precio_manual=PRECIO_MANUAL
+        ),
+    )
+
+    assert _codigo(error) == (422, "inventario_vacio")
+    assert resuelta.resultado.estado == "completed"
+
+
+def test_el_historial_no_se_pierde_si_p1_vuelve_a_calcular(db):
+    cotizacion_id = _en_revision(db, distancia_km=None)
+    servicio.resolver_revision(db, cotizacion_id, _resolucion(decision="recalcular", nota="Primera"))
+    servicio.confirmar_inventario(db, cotizacion_id, [SOFA])  # P1 reescribe el resultado
+    servicio.resolver_revision(
+        db, cotizacion_id, _resolucion(decision="recalcular", nota="Segunda", traslado=TRASLADO)
+    )
+
+    historial = servicio.listar_revisiones(db, cotizacion_id)
+
+    assert [(r.nota, r.estado_resultante) for r in historial] == [
+        ("Primera", "manual_review"),
+        ("Segunda", "completed"),
+    ]
 
 
 def test_el_pdf_dice_que_el_precio_lo_fijo_el_negocio(db):
@@ -249,6 +293,9 @@ def test_solo_se_resuelve_una_cotizacion_en_revision(db):
         {"decision": "recalcular", "precio_manual": PRECIO_MANUAL},  # sobra
         {"decision": "precio_manual", "precio_manual": {**PRECIO_MANUAL, "precio_min": 12000}},  # min > max
         {"decision": "precio_manual", "precio_manual": {**PRECIO_MANUAL, "precio_min": 0}},
+        {"decision": "precio_manual", "precio_manual": {**PRECIO_MANUAL, "precio_min": 0.5}},  # menos de 1
+        {"decision": "precio_manual", "precio_manual": {**PRECIO_MANUAL, "precio_min": 100.001}},  # 3 decimales
+        {"decision": "precio_manual", "precio_manual": {**PRECIO_MANUAL, "precio_max": 10_000_000.01}},
         {"decision": "recalcular", "nota": ""},
         {"decision": "recalcular", "inventario": []},
         {"decision": "otra"},
@@ -257,6 +304,17 @@ def test_solo_se_resuelve_una_cotizacion_en_revision(db):
 def test_resoluciones_invalidas(datos):
     with pytest.raises(ValueError):
         _resolucion(**datos)
+
+
+def test_el_precio_manual_se_guarda_con_dos_decimales():
+    resolucion = _resolucion(
+        decision="precio_manual", precio_manual={**PRECIO_MANUAL, "precio_min": "1E+3", "precio_max": 1000.5}
+    )
+
+    assert (str(resolucion.precio_manual.precio_min), str(resolucion.precio_manual.precio_max)) == (
+        "1000.00",
+        "1000.50",
+    )
 
 
 # --- HTTP -------------------------------------------------------------------------
@@ -294,6 +352,22 @@ def test_por_http_precio_manual(client, db, panel_token):
         select(func.count()).select_from(Caso).join(Cotizacion).where(Cotizacion.codigo == cotizacion_id)
     )
     assert db.scalar(casos_de_la_cotizacion) == 1
+
+
+def test_por_http_historial_de_revisiones(client, db, panel_token):
+    cotizacion_id = _en_revision(db, distancia_km=None)
+    servicio.resolver_revision(db, cotizacion_id, _resolucion(decision="recalcular", traslado=TRASLADO))
+    ruta = f"/api/cotizaciones/{cotizacion_id}/revisiones"
+
+    respuesta = client.get(ruta, headers={"X-Panel-Token": panel_token})
+    sin_token = client.get(ruta)
+    inexistente = client.get("/api/cotizaciones/COT-NOEXISTE/revisiones", headers={"X-Panel-Token": panel_token})
+
+    assert respuesta.status_code == 200
+    assert [(r["decision"], r["nota"], r["estado_resultante"]) for r in respuesta.json()] == [
+        ("recalcular", "Revisado por operaciones", "completed")
+    ]
+    assert (sin_token.status_code, inexistente.status_code) == (401, 404)
 
 
 def test_por_http_cuerpo_invalido_da_422(client, db, panel_token):

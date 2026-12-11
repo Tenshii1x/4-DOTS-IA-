@@ -40,7 +40,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
-from app.models import Accion, CatalogoItem, Cotizacion, Grupo, InventarioItem, Tarifa, Vehiculo
+from app.models import Accion, CatalogoItem, Cotizacion, Grupo, InventarioItem, RevisionManual, Tarifa, Vehiculo
 from app.models.cotizacion import MAX_INTENTOS_USUARIO
 from app.schemas.contrato import (
     AccionRequerida,
@@ -65,6 +65,7 @@ from app.schemas.cotizacion import (
     PrecioManual,
     ResolucionRevision,
     ResumenCotizacion,
+    RevisionRegistrada,
     RevisionResuelta,
 )
 from app.services import calculo
@@ -492,7 +493,7 @@ def resolver_revision(db: Session, cotizacion_id: str, resolucion: ResolucionRev
     - recalcular: corre las reglas → completed (caso y PDF) o sigue en manual_review.
     - precio_manual: guarda el resultado con el vehículo, ayudantes y precio del negocio
       (volumen y peso, los de las reglas si se pueden calcular) → completed (caso y PDF).
-    La decisión, la nota y el motivo anterior quedan en el resultado guardado.
+    Cada resolución queda en el historial (revisiones_manuales), que no se reescribe.
     """
     cotizacion = _obtener(db, cotizacion_id, bloquear=True)
     if cotizacion.estado != Estado.MANUAL_REVIEW.value:
@@ -505,6 +506,8 @@ def resolver_revision(db: Session, cotizacion_id: str, resolucion: ResolucionRev
     if _grupos_en(cotizacion, Estado.ANALYZING):
         raise AppError(409, "estado_incompatible", "Espera a que termine el análisis de la foto")
     # Se valida antes de tocar nada: un error no deja la cotización a medio cambiar.
+    if resolucion.inventario is None and not cotizacion.items:
+        raise AppError(422, "inventario_vacio", "La cotización no tiene objetos: envía el inventario corregido")
     manual = _datos_precio_manual(db, cotizacion, resolucion) if resolucion.precio_manual else None
 
     motivo_previo = cotizacion.motivo
@@ -532,24 +535,40 @@ def resolver_revision(db: Session, cotizacion_id: str, resolucion: ResolucionRev
     cotizacion.confirmado_version = cotizacion.version
     cotizacion.confirmado_en = revisado_en
 
-    revision = {
-        "decision": resolucion.decision.value,
-        "nota": resolucion.nota,
-        "en": revisado_en.isoformat(),
-        "motivo_previo": motivo_previo,
-    }
+    # En el resultado solo va la decisión (el PDF dice si el precio lo fijó el negocio);
+    # la nota y el motivo viven en el historial.
+    revision = {"decision": resolucion.decision.value, "en": revisado_en.isoformat()}
     if resolucion.decision == DecisionRevision.RECALCULAR:
         cotizacion.estado = Estado.CALCULATING.value
         _calcular(db, cotizacion, revision)
     else:
         _fijar_precio_manual(db, cotizacion, *manual, revision)
-    db.flush()
-    return RevisionResuelta(
-        decision=resolucion.decision,
+    registro = RevisionManual(
+        decision=resolucion.decision.value,
         nota=resolucion.nota,
-        revisado_en=revisado_en,
         motivo_previo=motivo_previo,
-        resultado=armar_resultado(cotizacion),
+        estado_resultante=cotizacion.estado,
+        version=cotizacion.version,
+        revisado_en=revisado_en,
+    )
+    cotizacion.revisiones.append(registro)
+    db.flush()
+    return RevisionResuelta(**_revision(registro).model_dump(), resultado=armar_resultado(cotizacion))
+
+
+def listar_revisiones(db: Session, cotizacion_id: str) -> list[RevisionRegistrada]:
+    """Historial de revisiones manuales de la cotización, de la más antigua a la más reciente."""
+    return [_revision(r) for r in _obtener(db, cotizacion_id).revisiones]
+
+
+def _revision(registro: RevisionManual) -> RevisionRegistrada:
+    return RevisionRegistrada(
+        decision=registro.decision,
+        nota=registro.nota,
+        revisado_en=registro.revisado_en,
+        motivo_previo=registro.motivo_previo,
+        estado_resultante=registro.estado_resultante,
+        version=registro.version,
     )
 
 

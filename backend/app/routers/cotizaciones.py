@@ -19,7 +19,13 @@ from app.schemas.contrato import (
     Traslado,
 )
 from app.schemas.caso import CasoRegistrado
-from app.schemas.cotizacion import EstadoCotizacion, ResolucionRevision, ResumenCotizacion, RevisionResuelta
+from app.schemas.cotizacion import (
+    EstadoCotizacion,
+    ResolucionRevision,
+    ResumenCotizacion,
+    RevisionRegistrada,
+    RevisionResuelta,
+)
 from app.seguridad import exigir_token_panel
 from app.services import casos
 from app.services import cotizaciones as servicio
@@ -141,3 +147,14 @@ def resolver_revision(
     resuelta = servicio.resolver_revision(db, cotizacion_id, resolucion)
     db.commit()
     return resuelta
+
+
+@router.get(
+    "/{cotizacion_id}/revisiones",
+    response_model=list[RevisionRegistrada],
+    summary="Historial de revisiones manuales (panel del negocio)",
+    description="Requiere `X-Panel-Token`. Incluye la nota interna de cada resolución.",
+    dependencies=[Depends(exigir_token_panel)],
+)
+def revisiones(cotizacion_id: str = CotizacionId, db: Session = Depends(get_db)) -> list[RevisionRegistrada]:
+    return servicio.listar_revisiones(db, cotizacion_id)

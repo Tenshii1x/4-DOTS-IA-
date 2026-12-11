@@ -106,6 +106,9 @@ class Cotizacion(Base):
     )
     # Se registra al completar (app.services.casos); None mientras tanto.
     caso: Mapped[Optional["Caso"]] = relationship(back_populates="cotizacion")
+    revisiones: Mapped[list["RevisionManual"]] = relationship(
+        back_populates="cotizacion", cascade="all, delete-orphan", order_by="RevisionManual.id"
+    )
 
     @property
     def folio(self) -> str:
@@ -221,3 +224,28 @@ class Accion(Base):
     resuelta_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     cotizacion: Mapped[Cotizacion] = relationship(back_populates="acciones")
+
+
+DECISIONES_REVISION = ("recalcular", "precio_manual")
+
+
+class RevisionManual(Base):
+    """Cada vez que el negocio resuelve una revisión manual (historial: no se reescribe)."""
+
+    __tablename__ = "revisiones_manuales"
+    __table_args__ = (
+        CheckConstraint(f"decision IN ({_en(DECISIONES_REVISION)})", name="decision_valida"),
+        CheckConstraint(f"estado_resultante IN ({_en(ESTADOS)})", name="estado_resultante_valido"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    cotizacion_id: Mapped[int] = mapped_column(ForeignKey("cotizaciones.id", ondelete="CASCADE"), index=True)
+    decision: Mapped[str] = mapped_column(String(30))
+    # Interna: nunca va al cliente (ni al PDF ni a las rutas públicas).
+    nota: Mapped[str] = mapped_column(Text)
+    motivo_previo: Mapped[str | None] = mapped_column(Text)
+    estado_resultante: Mapped[str] = mapped_column(String(30))
+    version: Mapped[int] = mapped_column(Integer)
+    revisado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    cotizacion: Mapped[Cotizacion] = relationship(back_populates="revisiones")

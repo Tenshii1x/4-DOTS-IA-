@@ -1,6 +1,7 @@
 """Respuestas propias de P2 para pausar, reanudar y listar cotizaciones."""
 
 from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
 
 from pydantic import BaseModel, Field, model_validator
@@ -16,6 +17,7 @@ from app.schemas.contrato import (
 )
 
 PRECIO_MANUAL_MAX = 10_000_000
+CENTAVO = Decimal("0.01")
 
 
 class GrupoEstado(BaseModel):
@@ -70,8 +72,8 @@ class PrecioManual(ContratoModel):
 
     vehiculo_id: str = Field(min_length=1, max_length=60, description="Código de un vehículo activo del catálogo")
     ayudantes: int = Field(ge=0, le=20)
-    precio_min: Dinero = Field(gt=0, le=PRECIO_MANUAL_MAX)
-    precio_max: Dinero = Field(gt=0, le=PRECIO_MANUAL_MAX)
+    precio_min: Dinero = Field(ge=1, le=PRECIO_MANUAL_MAX, decimal_places=2)
+    precio_max: Dinero = Field(ge=1, le=PRECIO_MANUAL_MAX, decimal_places=2)
     moneda: str | None = Field(
         default=None, pattern=r"^[A-Z]{3}$", description="Por defecto, la de la tarifa del servicio"
     )
@@ -80,6 +82,9 @@ class PrecioManual(ContratoModel):
     def _rango_valido(self) -> "PrecioManual":
         if self.precio_min > self.precio_max:
             raise ValueError("precio_min no puede ser mayor que precio_max")
+        # Siempre con 2 decimales: se guarda como "9500.00", nunca en notación exponencial.
+        self.precio_min = self.precio_min.quantize(CENTAVO)
+        self.precio_max = self.precio_max.quantize(CENTAVO)
         return self
 
 
@@ -112,9 +117,16 @@ class ResolucionRevision(ContratoModel):
         return self
 
 
-class RevisionResuelta(BaseModel):
+class RevisionRegistrada(BaseModel):
+    """Una entrada del historial de revisiones (solo panel: lleva la nota interna)."""
+
     decision: DecisionRevision
     nota: str
     revisado_en: datetime
     motivo_previo: str | None = Field(description="Por qué estaba en revisión manual")
+    estado_resultante: Estado
+    version: int = Field(description="Versión del inventario y traslado que se resolvió")
+
+
+class RevisionResuelta(RevisionRegistrada):
     resultado: ResultadoCotizacion
