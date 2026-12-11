@@ -77,7 +77,7 @@ class SeedTarifa(SeedModel):
     margen_volumen: Decimal = Field(default=Decimal("0.15"), ge=0)
     rango_bajo: Decimal = Field(default=Decimal("0.10"), ge=0, lt=1)
     rango_alto: Decimal = Field(default=Decimal("0.15"), ge=0)
-    redondeo: Decimal = Field(default=Decimal("50"), gt=0)
+    redondeo: Decimal = Field(default=Decimal("10"), gt=0)
     factores_acceso: dict[str, Positivo] = Field(default_factory=lambda: {"normal": Decimal("1")})
 
     @model_validator(mode="after")

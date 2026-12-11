@@ -18,7 +18,9 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     op.alter_column('tarifas', 'moneda', server_default='USD')
+    op.alter_column('tarifas', 'redondeo', server_default='10')  # 10 USD; 50 era para MXN
 
 
 def downgrade() -> None:
     op.alter_column('tarifas', 'moneda', server_default='MXN')
+    op.alter_column('tarifas', 'redondeo', server_default='50')

@@ -136,7 +136,7 @@ class Tarifa(Base):
     margen_volumen: Mapped[Decimal] = mapped_column(Numeric(4, 3), server_default="0.15")
     rango_bajo: Mapped[Decimal] = mapped_column(Numeric(4, 3), server_default="0.10")
     rango_alto: Mapped[Decimal] = mapped_column(Numeric(4, 3), server_default="0.15")
-    redondeo: Mapped[Decimal] = mapped_column(Numeric(10, 2), server_default="50")
+    redondeo: Mapped[Decimal] = mapped_column(Numeric(10, 2), server_default="10")
     # Multiplicador del precio por tipo de acceso: {"normal": 1.0, "dificil": 1.25}
     factores_acceso: Mapped[dict[str, float]] = mapped_column(
         JSONB, server_default='{"normal": 1.0}'
