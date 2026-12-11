@@ -1,0 +1,145 @@
+{
+  "_nota": "Respuesta esperada del agente (CT-002). Comparar: catalogo_id y cantidad exactos; medidas ±15 %; peso dentro de [min, max]; calidad, estado y tipo de acción exactos. Las medidas y pesos son la referencia de P4 (ver tipo_dato en inventario_referencia.csv).",
+  "_escenario": "Misma toma reencuadrada tras la respuesta: 2 cajas de ropa, 2 de libros, 1 de cocina y 1 de contenido variado, más el sofá y la lámpara. Total esperado: 8 objetos.",
+  "cotizacion_id": "COT-DEMO-C3",
+  "grupo_id": "sala-cajas-01",
+  "intento": 2,
+  "estado": "awaiting_confirmation",
+  "calidad": "ok",
+  "motivo": "",
+  "objetos": [
+    {
+      "id": "obj-c3-sofa",
+      "grupo_id": "sala-cajas-01",
+      "catalogo_id": "sofa-3-plazas",
+      "nombre": "Sofá",
+      "categoria": "sala",
+      "cantidad": 1,
+      "medidas_cm": [
+        228,
+        95,
+        83
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 45,
+        "estimado": 70,
+        "max": 110
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c3-lampara",
+      "grupo_id": "sala-cajas-01",
+      "catalogo_id": "lampara-pie",
+      "nombre": "Lámpara de pie",
+      "categoria": "sala",
+      "cantidad": 1,
+      "medidas_cm": [
+        40,
+        40,
+        160
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 3.5,
+        "estimado": 5,
+        "max": 6.5
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c3-caja-ropa",
+      "grupo_id": "sala-cajas-01",
+      "catalogo_id": "caja-mediana-ropa",
+      "nombre": "Caja mediana con ropa",
+      "categoria": "cajas",
+      "cantidad": 2,
+      "medidas_cm": [
+        50,
+        40,
+        40
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": "ropa",
+      "peso_unitario_kg": {
+        "min": 6.5,
+        "estimado": 9,
+        "max": 13
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c3-caja-libros",
+      "grupo_id": "sala-cajas-01",
+      "catalogo_id": "caja-mediana-libros",
+      "nombre": "Caja mediana con libros",
+      "categoria": "cajas",
+      "cantidad": 2,
+      "medidas_cm": [
+        50,
+        40,
+        40
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": "libros",
+      "peso_unitario_kg": {
+        "min": 32,
+        "estimado": 40,
+        "max": 51
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c3-caja-cocina",
+      "grupo_id": "sala-cajas-01",
+      "catalogo_id": "caja-mediana-cocina",
+      "nombre": "Caja mediana con utensilios de cocina",
+      "categoria": "cajas",
+      "cantidad": 1,
+      "medidas_cm": [
+        50,
+        40,
+        40
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": "cocina",
+      "peso_unitario_kg": {
+        "min": 10,
+        "estimado": 15,
+        "max": 22
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c3-caja-varios",
+      "grupo_id": "sala-cajas-01",
+      "catalogo_id": "caja-mediana-varios",
+      "nombre": "Caja mediana con cosas varias",
+      "categoria": "cajas",
+      "cantidad": 1,
+      "medidas_cm": [
+        50,
+        40,
+        40
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": "varios",
+      "peso_unitario_kg": {
+        "min": 5,
+        "estimado": 9,
+        "max": 16
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    }
+  ],
+  "acciones_requeridas": []
+}

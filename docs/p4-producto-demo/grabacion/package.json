@@ -1,0 +1,14 @@
+{
+  "name": "cotiza-carga-grabacion",
+  "private": true,
+  "type": "module",
+  "description": "Graba el recorrido de la app (o la maqueta) en MP4 para el video",
+  "scripts": {
+    "sincronizar": "node maqueta/sincronizar.mjs",
+    "grabar:maqueta": "node grabar.mjs --maqueta --guion guion_maqueta.json --salida recorrido_maqueta",
+    "grabar:app": "node grabar.mjs --url http://localhost:5173"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
+  }
+}

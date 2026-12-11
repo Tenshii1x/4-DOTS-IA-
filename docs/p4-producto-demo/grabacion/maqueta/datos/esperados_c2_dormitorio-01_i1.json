@@ -1,0 +1,48 @@
+{
+  "_nota": "Respuesta esperada del agente (CT-002). Comparar: catalogo_id y cantidad exactos; medidas ±15 %; peso dentro de [min, max]; calidad, estado y tipo de acción exactos. Las medidas y pesos son la referencia de P4 (ver tipo_dato en inventario_referencia.csv).",
+  "_escenario": "Foto MALA simulada: muy oscura, desenfocada y recortada; deja fuera la mesa lateral derecha que aparece en i2.",
+  "cotizacion_id": "COT-DEMO-C2",
+  "grupo_id": "dormitorio-01",
+  "intento": 1,
+  "estado": "awaiting_information",
+  "calidad": "repetir",
+  "motivo": "La foto está oscura y borrosa; una mesa lateral queda parcialmente oculta. Toma otra foto con más luz y enfoque.",
+  "objetos": [
+    {
+      "id": "obj-c2-cama",
+      "grupo_id": "dormitorio-01",
+      "catalogo_id": "cama-matrimonial",
+      "nombre": "Cama",
+      "categoria": "dormitorio",
+      "cantidad": 1,
+      "medidas_cm": [
+        209,
+        156,
+        100
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 30,
+        "estimado": 41,
+        "max": 60
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    }
+  ],
+  "acciones_requeridas": [
+    {
+      "id": "act-c2-dormitorio-01-1-1",
+      "objeto_id": null,
+      "grupo_id": "dormitorio-01",
+      "tipo": "otra_fotografia",
+      "pregunta": "No alcanzo a distinguir bien la mesa lateral junto a la cama. ¿Puedes tomar otra foto con más luz y enfoque?",
+      "metodos_permitidos": [
+        "fotografia",
+        "descripcion"
+      ],
+      "bloquea_cotizacion": true
+    }
+  ]
+}

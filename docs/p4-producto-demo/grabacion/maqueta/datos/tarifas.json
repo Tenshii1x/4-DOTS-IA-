@@ -1,0 +1,28 @@
+[
+  {
+    "tipo_servicio": "mudanza",
+    "moneda": "USD",
+    "costo_ayudante": 90,
+    "costo_piso_sin_elevador": 30,
+    "tarifa_kg": 0,
+    "factor_servicio": 1.0,
+    "margen_volumen": 0.15,
+    "rango_bajo": 0.10,
+    "rango_alto": 0.15,
+    "redondeo": 10,
+    "factores_acceso": { "normal": 1.0, "restringido": 1.1, "dificil": 1.25 }
+  },
+  {
+    "tipo_servicio": "materiales",
+    "moneda": "USD",
+    "costo_ayudante": 80,
+    "costo_piso_sin_elevador": 20,
+    "tarifa_kg": 0.02,
+    "factor_servicio": 1.0,
+    "margen_volumen": 0.15,
+    "rango_bajo": 0.10,
+    "rango_alto": 0.15,
+    "redondeo": 5,
+    "factores_acceso": { "normal": 1.0, "restringido": 1.1, "dificil": 1.25 }
+  }
+]

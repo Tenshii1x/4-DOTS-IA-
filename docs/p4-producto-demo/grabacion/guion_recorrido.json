@@ -1,0 +1,43 @@
+{
+  "_nota": "GUION DE LA APP REAL. Todo lo que dice «AJUSTAR» son selectores de ejemplo: cámbialos por los de la app cuando exista (clic derecho > Inspeccionar). Pasos disponibles: goto, click, fill, subir (setInputFiles), pausa/wait, scroll, esperar, esperar_js, press, marca_inicio, marca_fin. Lo grabado entre marca_inicio y marca_fin es lo que queda en el MP4 (apunta a ~60 s). Las fotos se buscan desde la raíz del repo.",
+  "viewport": { "ancho": 390, "alto": 844, "escala": 2 },
+  "slowMo": 60,
+  "cursor": true,
+  "pasos": [
+    { "accion": "goto", "url": "/", "espera": "networkidle" },
+    { "accion": "marca_inicio" },
+    { "accion": "pausa", "ms": 1500 },
+
+
+    { "accion": "subir", "selector": "input[type=file]", "archivos": [
+        "docs/p4-producto-demo/casos_demo/fotos/c1/sala-01/c1-sala-01-i1-f01.jpg",
+        "docs/p4-producto-demo/casos_demo/fotos/c1/cocina-01/c1-cocina-01-i1-f01.jpg" ] },
+    { "accion": "click", "selector": "button:has-text('Analizar')" },
+    { "accion": "esperar", "selector": "text=Refrigeradora", "timeout": 60000 },
+    { "accion": "pausa", "ms": 4000 },
+    { "accion": "scroll", "y": 400, "ms": 1500 },
+    { "accion": "click", "selector": "button:has-text('Confirmar')" },
+
+
+    { "accion": "subir", "selector": "input[type=file]", "archivos": ["docs/p4-producto-demo/casos_demo/fotos/c2/dormitorio-01/c2-dormitorio-01-i1-f01.jpg"] },
+    { "accion": "click", "selector": "button:has-text('Analizar')" },
+    { "accion": "esperar", "selector": "text=otra foto", "timeout": 60000 },
+    { "accion": "pausa", "ms": 3000 },
+    { "accion": "subir", "selector": "input[type=file]", "archivos": ["docs/p4-producto-demo/casos_demo/fotos/c2/dormitorio-01/c2-dormitorio-01-i2-f01.jpg"] },
+    { "accion": "click", "selector": "button:has-text('Analizar')" },
+    { "accion": "esperar", "selector": "text=Cómoda", "timeout": 60000 },
+    { "accion": "pausa", "ms": 2500 },
+    { "accion": "click", "selector": "button:has-text('Confirmar')" },
+
+
+    { "accion": "subir", "selector": "input[type=file]", "archivos": ["docs/p4-producto-demo/casos_demo/fotos/c3/sala-cajas-01/c3-sala-cajas-01-i1-f01.jpg"] },
+    { "accion": "click", "selector": "button:has-text('Analizar')" },
+    { "accion": "esperar", "selector": "text=cajas cerradas", "timeout": 60000 },
+    { "accion": "fill", "selector": "textarea, input[type=text]", "texto": "2 de ropa, 2 de libros y 1 de utensilios de cocina", "delay_ms": 55 },
+    { "accion": "click", "selector": "button:has-text('Enviar')" },
+    { "accion": "esperar", "selector": "text=Descargar PDF", "timeout": 60000 },
+    { "accion": "scroll", "y": 500, "ms": 1500 },
+    { "accion": "pausa", "ms": 4000 },
+    { "accion": "marca_fin" }
+  ]
+}

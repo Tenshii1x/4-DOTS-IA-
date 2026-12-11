@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "duracion_total_s": 120,
+  "frase_pitch": "Sube fotos de lo que quieres mover y recibe una cotización revisable, un PDF y un código de seguimiento.",
+  "bloques": [
+    {
+      "id": "problema",
+      "inicio_s": 0,
+      "fin_s": 22,
+      "titulo": "La mudanza se alarga",
+      "subtitulo": "Camión chico, espacio perdido y costo incierto.",
+      "pasos": [
+        "Varios viajes y horas perdidas",
+        "Cajas mal acomodadas y huecos vacíos",
+        "El costo sube sin saber cuánto pagar"
+      ]
+    },
+    {
+      "id": "solucion",
+      "inicio_s": 22,
+      "fin_s": 42,
+      "titulo": "Cotiza Carga",
+      "subtitulo": "Fotos claras, preguntas precisas y un plan para salir en un viaje.",
+      "pasos": [
+        "Toma fotos",
+        "El agente revisa y pregunta",
+        "Calcula carga, camión y ayudantes",
+        "Cotización, PDF y seguimiento",
+        "Pide el camión"
+      ]
+    },
+    {
+      "id": "recorrido",
+      "inicio_s": 42,
+      "fin_s": 97,
+      "titulo": "Así trabaja el agente",
+      "subtitulo": "Tres casos, de la foto al plan de mudanza."
+    },
+    {
+      "id": "impacto",
+      "inicio_s": 97,
+      "fin_s": 109,
+      "titulo": "Un agente, tres servicios",
+      "subtitulo": "Cotización para mudanzas, emprendedores y retornos.",
+      "productos": [
+        {
+          "nombre": "Cotiza Mudanza",
+          "quien_paga": "La empresa de mudanzas, por cotización"
+        },
+        {
+          "nombre": "Flete para emprendedores",
+          "quien_paga": "El emprendedor, por envío"
+        },
+        {
+          "nombre": "Espacio de retorno",
+          "quien_paga": "El transportista, por viaje de vuelta con carga"
+        }
+      ]
+    },
+    {
+      "id": "cierre",
+      "inicio_s": 109,
+      "fin_s": 120,
+      "titulo": "Cotiza Carga",
+      "subtitulo": "Una mudanza clara, desde la foto hasta el camino.",
+      "equipo": "4dotsIA"
+    }
+  ],
+  "rotulos_recorrido": [
+    {
+      "inicio_s": 0,
+      "fin_s": 6,
+      "texto": "Sala: sofá, televisor, mueble, escritorio y silla",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 6,
+      "fin_s": 17,
+      "texto": "Otro ángulo no duplica; cocina: 2 refrigeradoras y cocina",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 17,
+      "fin_s": 21,
+      "texto": "Foto borrosa: no ve la mesa lateral",
+      "tipo": "decision"
+    },
+    {
+      "inicio_s": 21,
+      "fin_s": 35.5,
+      "texto": "Pide otra foto; confirma cama y mesa lateral",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 35.5,
+      "fin_s": 39.5,
+      "texto": "Seis cajas cerradas: pregunta qué contienen",
+      "tipo": "decision"
+    },
+    {
+      "inicio_s": 39.5,
+      "fin_s": 43,
+      "texto": "Ropa 2 · libros 2 · utensilios 1 · varios 1",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 43,
+      "fin_s": 50,
+      "texto": "Calcula volumen y peso; camioneta de 10 pies, 1 ayudante",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 50,
+      "fin_s": 55,
+      "texto": "Rango en USD, PDF y código de seguimiento",
+      "tipo": "paso"
+    }
+  ],
+  "subtitulos_voz": []
+}

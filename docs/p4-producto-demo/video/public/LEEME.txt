@@ -1,0 +1,19 @@
+CARPETA public/ — AQUÍ VAN LOS ARCHIVOS DEL VIDEO
+==================================================
+
+Pon cada archivo con EXACTAMENTE este nombre (en minúsculas):
+
+  recorrido.mp4          -> la grabación del sistema (60 s). Se ve dentro del celular 3D.
+                            Puede ser vertical (celular) u horizontal (pantalla de PC):
+                            el celular toma la forma del video solo. Va sin sonido.
+  clips/problema.mp4     -> (opcional) fondo del bloque "Problema" (0:00-0:18).
+                            Si no está, se ve la casa y el camión en 3D.
+  clips/solucion.mp4     -> (opcional) fondo del bloque "Solución" (0:18-0:35).
+                            Si no está, se ven los muebles volando al camión en 3D.
+  voz.mp3                -> (opcional) la voz en off de los 2 minutos.
+  musica.mp3             -> (opcional) música de fondo; suena bajito.
+
+Después de poner o quitar un archivo, corre:  npm run preparar
+(Si el Studio está abierto, recarga la página.)
+
+No borres: clips/.gitkeep ni este LEEME.txt
