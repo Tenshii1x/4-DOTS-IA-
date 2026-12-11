@@ -79,6 +79,8 @@ class CatalogoItem(Base):
     requiere_2_personas: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # De dónde sale el dato: "dato de ejemplo", "medición P4", ficha del fabricante…
     fuente: Mapped[str] = mapped_column(String(120), server_default="dato de ejemplo")
+    # False si P4 lo quitó del JSON: no se borra (cotizaciones viejas lo citan), solo deja de usarse.
+    activo: Mapped[bool] = mapped_column(Boolean, server_default="true")
 
     tipo_servicio: Mapped[TipoServicio] = relationship(back_populates="items")
 

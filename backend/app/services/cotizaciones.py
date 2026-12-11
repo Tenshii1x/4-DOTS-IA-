@@ -63,11 +63,15 @@ EMPRESA_DEMO = "demo"
 ALFABETO_CODIGO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # sin 0, 1, I, L, O
 LARGO_CODIGO = 26  # 31^26 ≈ 2^128
 MAX_REINTENTOS_TECNICOS = 3
+LARGO_MAX_GRUPO = 60  # grupos.grupo_id
 
 # Estados que el agente no puede asignar con guardar_estado: los pone el cálculo.
 ESTADOS_DEL_CALCULO = {Estado.CALCULATING, Estado.COMPLETED}
 # En estos estados la cotización no acepta cambios.
 ESTADOS_BLOQUEADOS = {Estado.CALCULATING, Estado.COMPLETED}
+# Si algún grupo está en uno de estos estados, la cotización entera lo está (de más a
+# menos urgente): otro grupo que termine después no lo tapa.
+PRIORIDAD_GRUPOS = (Estado.ANALYZING, Estado.MANUAL_REVIEW, Estado.FAILED, Estado.AWAITING_INFORMATION)
 
 
 # --- Lectura -------------------------------------------------------------------
@@ -194,12 +198,11 @@ def registrar_intento(db: Session, cotizacion_id: str, grupo_id: str) -> int:
         raise AppError(
             429,
             "reintentos_agotados",
-            "El análisis falló demasiadas veces para este grupo; intenta más tarde",
+            f"El análisis falló {grupo.reintentos_tecnicos} veces para este grupo; quedó en revisión manual",
             {"grupo_id": grupo_id},
         )
     grupo.intentos_usuario += 1
-    cotizacion.estado = Estado.ANALYZING.value
-    cotizacion.motivo = None
+    _fijar_estado_grupo(cotizacion, grupo, Estado.ANALYZING, None)
     db.flush()
     return grupo.intentos_usuario
 
@@ -210,13 +213,28 @@ def anular_intento_por_fallo(
     grupo_id: str,
     motivo: str = "El análisis no se pudo completar; vuelve a intentarlo",
 ) -> None:
-    """Un fallo técnico del proveedor no es una toma del usuario: la devuelve y lo cuenta aparte."""
+    """Un fallo técnico del proveedor no es una toma del usuario: la devuelve y lo cuenta aparte.
+
+    Solo vale para un grupo con un análisis en curso (409 si no). Al llegar a
+    MAX_REINTENTOS_TECNICOS fallos el grupo pasa a manual_review en vez de quedar trabado.
+    """
     cotizacion = _obtener(db, cotizacion_id, bloquear=True)
+    _exigir_editable(cotizacion)
     grupo = _grupo(cotizacion, grupo_id, crear=False)
+    if grupo.estado != Estado.ANALYZING.value:
+        raise AppError(
+            409,
+            "estado_incompatible",
+            f"El grupo '{grupo_id}' no tiene un análisis en curso",
+            {"grupo_id": grupo_id, "estado": grupo.estado},
+        )
     grupo.intentos_usuario = max(0, grupo.intentos_usuario - 1)
     grupo.reintentos_tecnicos += 1
-    cotizacion.estado = Estado.FAILED.value
-    cotizacion.motivo = motivo
+    if grupo.reintentos_tecnicos >= MAX_REINTENTOS_TECNICOS:
+        motivo = f"El análisis falló {grupo.reintentos_tecnicos} veces; el negocio revisa este grupo"
+        _fijar_estado_grupo(cotizacion, grupo, Estado.MANUAL_REVIEW, motivo)
+    else:
+        _fijar_estado_grupo(cotizacion, grupo, Estado.FAILED, motivo)
     db.flush()
 
 
@@ -242,6 +260,8 @@ def guardar_estado(
       de las acciones se traduce al ID nuevo.
     - Las acciones pendientes del alcance que ya no vienen quedan resueltas.
     - motivo reemplaza al anterior (None lo borra).
+    - Con grupo_id, el estado es el de ese grupo; la cotización queda en el más urgente
+      de sus grupos (analyzing > manual_review > failed > awaiting_information).
     """
     estado = Estado(estado)
     if estado in ESTADOS_DEL_CALCULO:
@@ -249,8 +269,7 @@ def guardar_estado(
 
     cotizacion = _obtener(db, cotizacion_id, bloquear=True)
     _exigir_editable(cotizacion)
-    if grupo_id is not None:
-        _grupo(cotizacion, grupo_id, crear=True)
+    grupo = _grupo(cotizacion, grupo_id, crear=True) if grupo_id is not None else None
 
     huella = _huella(cotizacion)
     mapa: dict[str, str] = {}
@@ -262,8 +281,10 @@ def guardar_estado(
     if _huella(cotizacion) != huella:
         cotizacion.version += 1
 
-    cotizacion.estado = estado.value
-    cotizacion.motivo = motivo
+    if grupo is not None:
+        _fijar_estado_grupo(cotizacion, grupo, estado, motivo)
+    else:
+        _fijar_estado(cotizacion, estado, motivo)
     return _guardar_y_leer(db, cotizacion)
 
 
@@ -359,8 +380,12 @@ def registrar_respuesta(db: Session, cotizacion_id: str, respuesta: RespuestaAcc
     accion.resuelta = True
     accion.resuelta_en = _ahora()
     accion.respuesta = respuesta.model_dump(mode="json", exclude_none=True)
-    if cotizacion.estado == Estado.AWAITING_INFORMATION.value and not _bloqueos(cotizacion):
-        cotizacion.estado = Estado.AWAITING_CONFIRMATION.value
+    grupo = next((g for g in cotizacion.grupos if g.grupo_id == accion.grupo_id), None)
+    sin_bloqueos_en_grupo = not any(b.grupo_id == accion.grupo_id for b in _bloqueos(cotizacion))
+    if grupo is not None and grupo.estado == Estado.AWAITING_INFORMATION.value and sin_bloqueos_en_grupo:
+        _fijar_estado_grupo(cotizacion, grupo, Estado.AWAITING_CONFIRMATION, None)
+    elif cotizacion.estado == Estado.AWAITING_INFORMATION.value and not _bloqueos(cotizacion):
+        _fijar_estado(cotizacion, Estado.AWAITING_CONFIRMATION, None)
     db.flush()
     return _a_accion(accion)
 
@@ -374,11 +399,22 @@ def confirmar_inventario(
     peso conocidos) se resuelven solas. Si aún quedan preguntas que bloquean, pasa a
     manual_review con el motivo; si no, corre el cálculo (CT-005) y queda en completed,
     o en manual_review si al cálculo le falta un dato crítico.
+
+    No se confirma con una foto en análisis o cuyo análisis falló (409), y un grupo en
+    manual_review deja la cotización en manual_review: sin evidencia no hay precio definitivo.
     """
     cotizacion = _obtener(db, cotizacion_id, bloquear=True)
     _exigir_editable(cotizacion)
-    if cotizacion.estado == Estado.ANALYZING.value:
+    if cotizacion.estado == Estado.ANALYZING.value or _grupos_en(cotizacion, Estado.ANALYZING):
         raise AppError(409, "estado_incompatible", "Espera a que termine el análisis de la foto")
+    fallidos = _grupos_en(cotizacion, Estado.FAILED)
+    if fallidos:
+        raise AppError(
+            409,
+            "estado_incompatible",
+            f"El análisis de la foto del grupo '{fallidos[0].grupo_id}' falló; vuelve a intentarlo",
+            {"grupos": [g.grupo_id for g in fallidos]},
+        )
 
     huella = _huella(cotizacion)
     _reemplazar_inventario(cotizacion, inventario, grupo_id=None)
@@ -390,10 +426,13 @@ def confirmar_inventario(
     cotizacion.confirmado_version = cotizacion.version
     cotizacion.confirmado_en = _ahora()
     bloqueos = _bloqueos(cotizacion)
-    if bloqueos:
+    en_revision = _grupos_en(cotizacion, Estado.MANUAL_REVIEW)
+    if en_revision or bloqueos:
+        motivos = [_motivo_grupo(g) for g in en_revision]
+        if bloqueos:
+            motivos.append("Quedan preguntas sin resolver: " + "; ".join(a.pregunta for a in bloqueos))
         cotizacion.estado = Estado.MANUAL_REVIEW.value
-        preguntas = "; ".join(a.pregunta for a in bloqueos)
-        cotizacion.motivo = f"Quedan preguntas sin resolver: {preguntas}"
+        cotizacion.motivo = "; ".join(motivos)
     else:
         cotizacion.estado = Estado.CALCULATING.value
         cotizacion.motivo = None
@@ -415,6 +454,7 @@ def calcular_cotizacion(db: Session, cotizacion_id: str) -> ResultadoCotizacion:
         not cotizacion.confirmada
         or cotizacion.estado not in (Estado.CALCULATING.value, Estado.MANUAL_REVIEW.value)
         or _bloqueos(cotizacion)
+        or _grupos_en(cotizacion, Estado.MANUAL_REVIEW)
     ):
         raise AppError(
             409,
@@ -591,9 +631,39 @@ def _exigir_editable(cotizacion: Cotizacion) -> None:
         )
 
 
+def _grupos_en(cotizacion: Cotizacion, estado: Estado) -> list[Grupo]:
+    return [g for g in cotizacion.grupos if g.estado == estado.value]
+
+
+def _motivo_grupo(grupo: Grupo) -> str:
+    return f"Grupo '{grupo.grupo_id}': {grupo.motivo}" if grupo.motivo else f"Grupo '{grupo.grupo_id}'"
+
+
+def _fijar_estado_grupo(cotizacion: Cotizacion, grupo: Grupo, estado: Estado, motivo: str | None) -> None:
+    grupo.estado = estado.value
+    grupo.motivo = motivo
+    _fijar_estado(cotizacion, estado, motivo)
+
+
+def _fijar_estado(cotizacion: Cotizacion, propuesto: Estado, motivo: str | None) -> None:
+    """Pone el estado propuesto, salvo que un grupo esté en uno más urgente."""
+    for urgente in PRIORIDAD_GRUPOS:
+        if propuesto is urgente:
+            break
+        grupos = _grupos_en(cotizacion, urgente)
+        if grupos:
+            cotizacion.estado = urgente.value
+            cotizacion.motivo = "; ".join(_motivo_grupo(g) for g in grupos)
+            return
+    cotizacion.estado = propuesto.value
+    cotizacion.motivo = motivo
+
+
 def _grupo(cotizacion: Cotizacion, grupo_id: str, crear: bool) -> Grupo:
     grupo = next((g for g in cotizacion.grupos if g.grupo_id == grupo_id), None)
     if grupo is None:
+        if not 1 <= len(grupo_id) <= LARGO_MAX_GRUPO:
+            raise AppError(422, "grupo_invalido", f"grupo_id debe tener entre 1 y {LARGO_MAX_GRUPO} caracteres")
         if not crear:
             raise AppError(404, "grupo_no_encontrado", f"No existe el grupo '{grupo_id}'")
         grupo = Grupo(grupo_id=grupo_id, intentos_usuario=0, reintentos_tecnicos=0)
@@ -809,6 +879,8 @@ def _estado(cotizacion: Cotizacion) -> EstadoCotizacion:
                 intentos_usuario=g.intentos_usuario,
                 intentos_restantes=max(0, MAX_INTENTOS_USUARIO - g.intentos_usuario),
                 reintentos_tecnicos=g.reintentos_tecnicos,
+                estado=Estado(g.estado) if g.estado else None,
+                motivo=g.motivo,
             )
             for g in cotizacion.grupos
         ],

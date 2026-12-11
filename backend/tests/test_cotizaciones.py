@@ -512,3 +512,135 @@ def test_cotizacion_inexistente_da_404(client):
 
     assert respuesta.status_code == 404
     assert respuesta.json()["error"]["codigo"] == "cotizacion_no_encontrada"
+
+
+# --- Estado por grupo (auditoría) -------------------------------------------------
+
+
+COCINA = {**SOFA, "id": None, "grupo_id": "cocina-01", "catalogo_id": None, "nombre": "Mesa", "categoria": "cocina"}
+
+
+def _cotizada(db, cotizacion_id) -> None:
+    servicio.registrar_intento(db, cotizacion_id, "sala-01")
+    servicio.guardar_analisis(db, _analisis(cotizacion_id, [SOFA]))
+    estado = servicio.recuperar_estado(db, cotizacion_id)
+    assert servicio.confirmar_inventario(db, cotizacion_id, estado.inventario).estado == "completed"
+
+
+def test_un_fallo_tecnico_no_reabre_una_cotizacion_completada(db_session, cotizacion_id):
+    _cotizada(db_session, cotizacion_id)
+
+    with pytest.raises(AppError) as error:
+        servicio.anular_intento_por_fallo(db_session, cotizacion_id, "sala-01")
+
+    assert _codigo(error) == (409, "estado_incompatible")
+    assert servicio.recuperar_estado(db_session, cotizacion_id).estado == "completed"
+
+
+def test_anular_sin_analisis_en_curso_da_409(db_session, cotizacion_id):
+    servicio.registrar_intento(db_session, cotizacion_id, "sala-01")
+    servicio.anular_intento_por_fallo(db_session, cotizacion_id, "sala-01")
+
+    with pytest.raises(AppError) as error:  # el mismo fallo reportado dos veces no cuenta doble
+        servicio.anular_intento_por_fallo(db_session, cotizacion_id, "sala-01")
+
+    assert _codigo(error) == (409, "estado_incompatible")
+    assert servicio.recuperar_estado(db_session, cotizacion_id).grupos[0].reintentos_tecnicos == 1
+
+
+def test_no_se_confirma_con_otra_foto_en_analisis(db_session, cotizacion_id):
+    servicio.registrar_intento(db_session, cotizacion_id, "sala-01")
+    servicio.registrar_intento(db_session, cotizacion_id, "cocina-01")
+    servicio.guardar_analisis(db_session, _analisis(cotizacion_id, [SOFA]))
+
+    estado = servicio.recuperar_estado(db_session, cotizacion_id)
+    with pytest.raises(AppError) as error:
+        servicio.confirmar_inventario(db_session, cotizacion_id, estado.inventario)
+
+    assert estado.estado == "analyzing"  # cocina sigue analizándose aunque sala ya terminó
+    assert _codigo(error) == (409, "estado_incompatible")
+
+
+def test_no_se_confirma_con_un_analisis_fallido(db_session, cotizacion_id):
+    servicio.registrar_intento(db_session, cotizacion_id, "sala-01")
+    servicio.guardar_analisis(db_session, _analisis(cotizacion_id, [SOFA]))
+    servicio.registrar_intento(db_session, cotizacion_id, "cocina-01")
+    servicio.anular_intento_por_fallo(db_session, cotizacion_id, "cocina-01")
+
+    estado = servicio.recuperar_estado(db_session, cotizacion_id)
+    with pytest.raises(AppError) as error:
+        servicio.confirmar_inventario(db_session, cotizacion_id, estado.inventario)
+
+    assert estado.estado == "failed"
+    assert _codigo(error) == (409, "estado_incompatible")
+    assert error.value.detalles == {"grupos": ["cocina-01"]}
+
+
+def test_la_revision_manual_de_un_grupo_no_la_tapa_otro_grupo(db_session, cotizacion_id):
+    _primera_foto(db_session, cotizacion_id)
+    servicio.registrar_intento(db_session, cotizacion_id, "sala-01")
+    servicio.guardar_analisis(
+        db_session, _analisis(cotizacion_id, [SOFA], intento=2, calidad="repetir", motivo="Sigue borrosa")
+    )
+    servicio.registrar_intento(db_session, cotizacion_id, "cocina-01")
+    servicio.guardar_analisis(db_session, _analisis(cotizacion_id, [COCINA], grupo="cocina-01"))
+
+    estado = servicio.recuperar_estado(db_session, cotizacion_id)
+    grupos = {g.grupo_id: g for g in estado.grupos}
+
+    assert estado.estado == "manual_review"
+    assert estado.motivo == "Grupo 'sala-01': Sigue borrosa"
+    assert grupos["sala-01"].estado == "manual_review"
+    assert grupos["cocina-01"].estado == "awaiting_confirmation"
+
+
+def test_confirmar_con_un_grupo_en_revision_manual_no_cotiza(db_session, cotizacion_id):
+    _primera_foto(db_session, cotizacion_id)
+    servicio.registrar_intento(db_session, cotizacion_id, "sala-01")
+    servicio.guardar_analisis(
+        db_session, _analisis(cotizacion_id, [SOFA], intento=2, calidad="repetir", motivo="Sigue borrosa")
+    )
+    sofa = servicio.recuperar_estado(db_session, cotizacion_id).inventario
+
+    estado = servicio.confirmar_inventario(db_session, cotizacion_id, sofa)
+
+    assert estado.estado == "manual_review"
+    assert "Sigue borrosa" in estado.motivo
+    assert servicio.obtener_resultado(db_session, cotizacion_id).caso_id is None
+    with pytest.raises(AppError) as error:
+        servicio.calcular_cotizacion(db_session, cotizacion_id)
+    assert _codigo(error) == (409, "estado_incompatible")
+
+
+def test_responder_la_ultima_pregunta_del_grupo_lo_deja_listo(db_session, cotizacion_id):
+    _primera_foto(db_session, cotizacion_id)
+    servicio.registrar_intento(db_session, cotizacion_id, "cocina-01")
+    servicio.guardar_analisis(db_session, _analisis(cotizacion_id, [COCINA], grupo="cocina-01"))
+    assert servicio.recuperar_estado(db_session, cotizacion_id).estado == "awaiting_information"
+
+    servicio.registrar_respuesta(
+        db_session, cotizacion_id, RespuestaAccion(accion_id="act-001", metodo="peso_manual", peso_unitario_kg=9)
+    )
+
+    estado = servicio.recuperar_estado(db_session, cotizacion_id)
+    assert estado.estado == "awaiting_confirmation"
+    assert {g.grupo_id: g.estado for g in estado.grupos}["sala-01"] == "awaiting_confirmation"
+
+
+def test_tras_tres_fallos_el_grupo_pasa_a_revision_manual(db_session, cotizacion_id):
+    for _ in range(servicio.MAX_REINTENTOS_TECNICOS):
+        servicio.registrar_intento(db_session, cotizacion_id, "sala-01")
+        servicio.anular_intento_por_fallo(db_session, cotizacion_id, "sala-01")
+
+    estado = servicio.recuperar_estado(db_session, cotizacion_id)
+
+    assert estado.estado == "manual_review"
+    assert estado.grupos[0].estado == "manual_review"
+    assert "falló 3 veces" in estado.motivo
+
+
+def test_grupo_id_demasiado_largo_da_422(db_session, cotizacion_id):
+    with pytest.raises(AppError) as error:
+        servicio.registrar_intento(db_session, cotizacion_id, "g" * 61)
+
+    assert _codigo(error) == (422, "grupo_invalido")

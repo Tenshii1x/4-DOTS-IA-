@@ -48,6 +48,8 @@ TIPOS_ACCION = (
     "confirmar_medidas",
     "confirmar_cantidad",
 )
+# Un grupo nunca está en calculating ni completed: esos son de la cotización entera.
+ESTADOS_GRUPO = tuple(e for e in ESTADOS if e not in ("calculating", "completed"))
 MAX_INTENTOS_USUARIO = 2
 
 
@@ -125,6 +127,7 @@ class Grupo(Base):
             f"intentos_usuario BETWEEN 0 AND {MAX_INTENTOS_USUARIO}", name="intentos_usuario_rango"
         ),
         CheckConstraint("reintentos_tecnicos >= 0", name="reintentos_tecnicos_positivos"),
+        CheckConstraint(f"estado IS NULL OR estado IN ({_en(ESTADOS_GRUPO)})", name="estado_grupo_valido"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -133,6 +136,10 @@ class Grupo(Base):
     intentos_usuario: Mapped[int] = mapped_column(Integer, server_default="0")
     # Un fallo del proveedor de IA no cuenta como toma del usuario.
     reintentos_tecnicos: Mapped[int] = mapped_column(Integer, server_default="0")
+    # Estado del análisis de este grupo (NULL = aún sin fotos). El de la cotización lo resume:
+    # un grupo en análisis, fallido o en revisión manual no se pierde porque otro termine después.
+    estado: Mapped[str | None] = mapped_column(String(30))
+    motivo: Mapped[str | None] = mapped_column(Text)
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     cotizacion: Mapped[Cotizacion] = relationship(back_populates="grupos")
@@ -168,7 +175,7 @@ class InventarioItem(Base):
     # Null: línea agregada a mano por el usuario, sin foto.
     grupo_id: Mapped[str | None] = mapped_column(String(60))
     # Código del catálogo como referencia (no FK: el catálogo puede cambiar después).
-    catalogo_id: Mapped[str | None] = mapped_column(String(60))
+    catalogo_id: Mapped[str | None] = mapped_column(String(80))  # igual que catalogo_items.codigo
     nombre: Mapped[str] = mapped_column(String(120))
     categoria: Mapped[str | None] = mapped_column(String(60))
     cantidad: Mapped[int] = mapped_column(Integer, server_default="1")

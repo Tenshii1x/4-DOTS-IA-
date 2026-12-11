@@ -12,6 +12,8 @@ class GrupoEstado(BaseModel):
     intentos_usuario: int
     intentos_restantes: int = Field(description="Fotos que el usuario aún puede tomar en este grupo.")
     reintentos_tecnicos: int
+    estado: Estado | None = Field(default=None, description="Estado del análisis de este grupo; null = sin fotos aún.")
+    motivo: str | None = None
 
 
 class EstadoCotizacion(BaseModel):
