@@ -1,0 +1,92 @@
+{
+  "_nota": "Respuesta esperada del agente (CT-002). Comparar: catalogo_id y cantidad exactos; medidas ±15 %; peso dentro de [min, max]; calidad, estado y tipo de acción exactos. Las medidas y pesos son la referencia de P4 (ver tipo_dato en inventario_referencia.csv).",
+  "_escenario": "Foto MALA a propósito: luz apagada o contraluz, algo movida, y la puerta tapa la mitad del ropero.",
+  "cotizacion_id": "COT-DEMO-C2",
+  "grupo_id": "dormitorio-01",
+  "intento": 1,
+  "estado": "awaiting_information",
+  "calidad": "repetir",
+  "motivo": "La foto está oscura y la puerta tapa el ropero. Tómala desde la entrada, con la luz encendida.",
+  "objetos": [
+    {
+      "id": "obj-c2-cama",
+      "grupo_id": "dormitorio-01",
+      "catalogo_id": "cama-matrimonial",
+      "nombre": "Cama 2 plazas",
+      "categoria": "dormitorio",
+      "cantidad": 1,
+      "medidas_cm": [
+        195,
+        140,
+        50
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 31.5,
+        "estimado": 45,
+        "max": 58.5
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c2-velador",
+      "grupo_id": "dormitorio-01",
+      "catalogo_id": "buro",
+      "nombre": "Velador",
+      "categoria": "dormitorio",
+      "cantidad": 2,
+      "medidas_cm": [
+        50,
+        40,
+        55
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 8.4,
+        "estimado": 12,
+        "max": 15.6
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c2-ropero",
+      "grupo_id": "dormitorio-01",
+      "catalogo_id": "ropero",
+      "nombre": "Ropero",
+      "categoria": "dormitorio",
+      "cantidad": 1,
+      "medidas_cm": [
+        120,
+        60,
+        200
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 56,
+        "estimado": 80,
+        "max": 104
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": true
+    }
+  ],
+  "acciones_requeridas": [
+    {
+      "id": "act-c2-dormitorio-01-1-1",
+      "objeto_id": null,
+      "grupo_id": "dormitorio-01",
+      "tipo": "otra_fotografia",
+      "pregunta": "No alcanzo a ver bien el ropero. ¿Puedes tomar otra foto desde la entrada, con la luz encendida?",
+      "metodos_permitidos": [
+        "fotografia",
+        "descripcion"
+      ],
+      "bloquea_cotizacion": true
+    }
+  ]
+}

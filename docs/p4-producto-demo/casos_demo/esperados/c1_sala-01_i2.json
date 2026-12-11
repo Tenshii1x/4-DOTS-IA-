@@ -1,0 +1,101 @@
+{
+  "_nota": "Respuesta esperada del agente (CT-002). Comparar: catalogo_id y cantidad exactos; medidas ±15 %; peso dentro de [min, max]; calidad, estado y tipo de acción exactos. Las medidas y pesos son la referencia de P4 (ver tipo_dato en inventario_referencia.csv).",
+  "_escenario": "La MISMA sala desde otro ángulo. El agente no debe duplicar objetos (no se suman cantidades entre fotos del mismo grupo).",
+  "cotizacion_id": "COT-DEMO-C1",
+  "grupo_id": "sala-01",
+  "intento": 2,
+  "estado": "awaiting_confirmation",
+  "calidad": "ok",
+  "motivo": "",
+  "objetos": [
+    {
+      "id": "obj-c1-sofa",
+      "grupo_id": "sala-01",
+      "catalogo_id": "sofa-3-plazas",
+      "nombre": "Sofá 3 plazas",
+      "categoria": "sala",
+      "cantidad": 1,
+      "medidas_cm": [
+        210,
+        90,
+        85
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 31.5,
+        "estimado": 45,
+        "max": 58.5
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c1-mesa",
+      "grupo_id": "sala-01",
+      "catalogo_id": "mesa-centro",
+      "nombre": "Mesa de centro",
+      "categoria": "sala",
+      "cantidad": 1,
+      "medidas_cm": [
+        110,
+        60,
+        45
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 10.5,
+        "estimado": 15,
+        "max": 19.5
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c1-tv",
+      "grupo_id": "sala-01",
+      "catalogo_id": "television",
+      "nombre": "Televisor",
+      "categoria": "sala",
+      "cantidad": 1,
+      "medidas_cm": [
+        125,
+        10,
+        75
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 12.6,
+        "estimado": 18,
+        "max": 23.4
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c1-muebletv",
+      "grupo_id": "sala-01",
+      "catalogo_id": "mueble-tv",
+      "nombre": "Mueble de TV",
+      "categoria": "sala",
+      "cantidad": 1,
+      "medidas_cm": [
+        160,
+        45,
+        55
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 24.5,
+        "estimado": 35,
+        "max": 45.5
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    }
+  ],
+  "acciones_requeridas": []
+}
