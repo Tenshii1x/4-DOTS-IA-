@@ -1,7 +1,7 @@
 """Rutas públicas de P2 para cotizaciones.
 
-Analizar fotos, responder preguntas y confirmar son rutas de P1 (/api/ai/cotizaciones/...),
-que usan las funciones de app.services.cotizaciones.
+Analizar fotos, responder preguntas y confirmar están en /api/ai/cotizaciones/...
+(app.routers.ia), que une el agente de IA con app.services.cotizaciones.
 
 Acceso en el MVP sin login: quien tiene el cotizacion_id (aleatorio, no adivinable) es
 quien creó la cotización; el listado del panel pide además X-Panel-Token.

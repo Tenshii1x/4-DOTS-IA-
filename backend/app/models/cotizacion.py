@@ -249,3 +249,30 @@ class RevisionManual(Base):
     revisado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     cotizacion: Mapped[Cotizacion] = relationship(back_populates="revisiones")
+
+
+OPERACIONES_IDEMPOTENTES = ("analizar", "responder", "confirmar")
+
+
+class SolicitudIdempotente(Base):
+    """Respuesta guardada de una acción del cliente que trajo Idempotency-Key.
+
+    Si el cliente reintenta la misma acción (se cortó la red y no supo si llegó), recibe
+    la misma respuesta en vez de repetirla: no gasta otra foto del grupo, no vuelve a
+    llamar a la IA y no falla porque la pregunta ya estaba respondida.
+    """
+
+    __tablename__ = "solicitudes_idempotentes"
+    __table_args__ = (
+        CheckConstraint(f"operacion IN ({_en(OPERACIONES_IDEMPOTENTES)})", name="operacion_valida"),
+    )
+
+    cotizacion_id: Mapped[int] = mapped_column(
+        ForeignKey("cotizaciones.id", ondelete="CASCADE"), primary_key=True
+    )
+    clave: Mapped[str] = mapped_column(String(100), primary_key=True)
+    operacion: Mapped[str] = mapped_column(String(20))
+    # sha256 de lo que se pidió: la misma llave con otra petición es un error del cliente.
+    huella: Mapped[str] = mapped_column(String(64))
+    respuesta: Mapped[dict] = mapped_column(JSONB)
+    creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

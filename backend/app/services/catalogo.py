@@ -15,7 +15,7 @@ from app.errors import AppError
 from app.models import CatalogoItem, TipoServicio, Vehiculo
 from app.schemas.catalogo import ItemCatalogo, TipoServicioOut, VehiculoCatalogo
 from app.schemas.contrato import ObjetoInventario, OrigenDato
-from app.services.texto import clave_busqueda, normalizar
+from app.services.texto import PALABRAS_VACIAS, clave_busqueda, normalizar
 
 # Por debajo de este puntaje no hay coincidencia: el objeto queda como desconocido.
 UMBRAL_COINCIDENCIA = 0.45
@@ -125,6 +125,58 @@ def listar_catalogo(
         consulta = consulta.where(CatalogoItem.categoria == normalizar(categoria))
     return [ItemCatalogo.desde_modelo(item) for item in db.scalars(consulta)]
 
+
+
+def contenido_de_caja(db: Session, descripcion: str, tipo_servicio: str = "mudanza") -> str | None:
+    """Traduce lo que el usuario dice que hay en una caja a un contenido del catálogo.
+
+    "son puros libros" -> "libros"; "trastes y ollas" -> "cocina" (por los sinónimos de las
+    cajas). None si no se reconoce o si menciona contenidos distintos ("ropa y libros"): el
+    peso no se adivina y la caja queda para revisión.
+    """
+    cajas = _cajas(db, tipo_servicio)
+    # Palabras de las cajas genéricas ("caja", "grande", "carton"): dicen el tamaño, no el contenido.
+    genericas = {p for c in cajas if c.contenido is None for s in c.sinonimos for p in s.split()}
+    pistas: dict[str, set[str]] = {}
+    for caja in cajas:
+        if caja.contenido is None:
+            continue
+        for texto in (caja.contenido, clave_busqueda(caja.nombre), *caja.sinonimos):
+            for palabra in texto.split():
+                if palabra in genericas or palabra in PALABRAS_VACIAS or len(palabra) < 4:
+                    continue
+                for forma in {palabra, palabra.removesuffix("s"), palabra.removesuffix("es")}:
+                    pistas.setdefault(forma, set()).add(caja.contenido)
+
+    encontrados: list[str] = []
+    for palabra in clave_busqueda(descripcion).split():
+        contenidos = pistas.get(palabra, set())
+        if len(contenidos) == 1 and (contenido := next(iter(contenidos))) not in encontrados:
+            encontrados.append(contenido)
+    return encontrados[0] if len(encontrados) == 1 else None
+
+
+def caja_con_contenido(
+    db: Session, contenido: str, volumen_m3: float | None, tipo_servicio: str = "mudanza"
+) -> ItemCatalogo | None:
+    """La caja del catálogo con ese contenido y el tamaño más parecido (por volumen)."""
+    opciones = [ItemCatalogo.desde_modelo(c) for c in _cajas(db, tipo_servicio) if c.contenido == contenido]
+    if not opciones:
+        return None
+    if volumen_m3 is None:  # sin tamaño: la de en medio
+        return sorted(opciones, key=lambda o: o.volumen_m3)[len(opciones) // 2]
+    return min(opciones, key=lambda o: (abs(o.volumen_m3 - volumen_m3), o.id))
+
+
+def _cajas(db: Session, tipo_servicio: str) -> list[CatalogoItem]:
+    return list(
+        db.scalars(
+            select(CatalogoItem)
+            .join(TipoServicio)
+            .where(TipoServicio.codigo == tipo_servicio, CatalogoItem.activo, CatalogoItem.categoria == "cajas")
+            .order_by(CatalogoItem.id)
+        )
+    )
 
 def listar_vehiculos(db: Session) -> list[VehiculoCatalogo]:
     vehiculos = db.scalars(select(Vehiculo).where(Vehiculo.activo).order_by(Vehiculo.orden))
