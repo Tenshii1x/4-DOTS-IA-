@@ -30,6 +30,7 @@ docker compose --profile tools up -d      # opcional: adminer para ver la BD
 | Adminer (servidor `db`, usuario `cotiza`) | http://localhost:8080 |
 
 - Los valores por defecto ya funcionan; copia `.env.example` a `.env` solo si necesitas cambiar algo.
+- El panel del negocio (`GET /api/cotizaciones`) pide el encabezado `X-Panel-Token`. Define `PANEL_TOKEN` en tu `.env` (sin él, el panel responde 503) y luego `docker compose up -d backend`.
 - Las migraciones de la BD corren solas al arrancar el backend.
 - Pruebas del backend: `docker compose exec backend pytest`
 - Dependencias de Python: `backend/requirements.txt` (backend), `backend/requirements-ai.txt` (agente, P1) y `backend/requirements-dev.txt` (pruebas). Tras cambiarlas: `docker compose up -d --build backend`.

@@ -53,7 +53,7 @@ vehiculos         (codigo, nombre, largo/ancho/alto_interior_cm, capacidad_m3, c
                    tarifa_base, tarifa_km, ayudantes_base, orden, fuente)
 tarifas           (por tipo_servicio: costo_ayudante, costo_piso_sin_elevador, tarifa_kg,
                    factores_acceso, margen_volumen 0.15, rango_bajo, rango_alto, moneda)
-cotizaciones      (codigo 'COT-000123', empresa_id, tipo_servicio, estado, traslado,
+cotizaciones      (codigo aleatorio 'COT-7KQ2M9XH4PRT', empresa_id, tipo_servicio, estado, traslado,
                    confirmado_en, resultado del cálculo, motivo, version)
 grupos            (cotizacion, grupo_id, intentos_usuario ≤ 2, reintentos_tecnicos)
 inventario_items  (id 'obj-…', cotizacion, grupo_id, campos de ObjetoInventario)
@@ -69,6 +69,8 @@ Decisiones clave:
 - **`casos.cotizacion` UNIQUE**: reintentar la confirmación no duplica el caso.
 - **`version` en cotizaciones**: modificar el inventario invalida la confirmación previa.
 - **`token_seguimiento` aleatorio**: el enlace público no deja adivinar casos ajenos.
+- **`cotizacion_id` aleatorio** (`COT-7KQ2M9XH4PRT`, 60 bits): sin login, quien tiene el ID es quien creó la cotización. El consecutivo queda como `folio` para el PDF y el caso, nunca para buscar.
+- **Panel del negocio con `PANEL_TOKEN`** (encabezado `X-Panel-Token`); sin token configurado, el panel queda cerrado.
 - **Seeds en `database/seeds/*.json`**: P4 edita medidas, pesos y vehículos sin tocar código.
 
 ## 5. Reglas de cálculo (CT-005, funciones puras con pruebas)
