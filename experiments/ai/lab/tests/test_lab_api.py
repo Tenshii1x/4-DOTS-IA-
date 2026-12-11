@@ -251,3 +251,18 @@ def test_js_tiene_guards_y_libera_object_urls():
 def test_js_sintaxis_valida():
     ruta = Path(server.__file__).parent / "static" / "lab.js"
     assert subprocess.run(["node", "--check", str(ruta)], capture_output=True, timeout=30).returncode == 0
+
+
+# --- AI-006: reconocimiento visible en el laboratorio -------------------------------------------------------
+
+
+def test_el_laboratorio_expone_incertidumbres_tipificadas_y_descartados_del_mock():
+    r = subir(escenario="reco_oficina")
+    assert r.status_code == 200
+    j = r.json()
+    assert j["meta"]["simulado"] is True
+    assert {(d["nombre"], d["motivo"]) for d in j["descartados"]} == {("Puerta de entrada", "elemento_estructural_o_fijo"), ("Reflejo del monitor", "reflejo")}
+    assert "descartados" not in j["resultado"] and "incertidumbres_detalle" not in j["resultado"]  # el contrato público no cambia
+    j2 = subir(escenario="reco_variantes").json()
+    assert {(d["objeto"], d["tipo"]) for d in j2["incertidumbres_detalle"]} >= {("Lámpara", "variante")}
+    assert "reco_variantes" in client.get("/config", headers=H).json()["escenarios"]

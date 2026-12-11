@@ -46,14 +46,39 @@ class SolicitudAnalisis(ModeloInterno):
     rol: RolLlamada = Field(default="comparacion", description="Para qué se hace la llamada (trazabilidad).")
 
 
+TipoIncertidumbre = Literal["clasificacion", "cantidad", "visibilidad_parcial", "variante", "contenido", "duplicado", "otra"]
+"""Clase de duda sobre un objeto (AI-006). Sin porcentajes de confianza: solo QUÉ se duda."""
+
+OrigenIncertidumbre = Literal["modelo", "regla_local"]
+
+
 class Deteccion(ModeloInterno):
     """Lo que el proveedor dice haber visto: sin medidas ni pesos (eso lo aporta el catálogo)."""
 
     nombre: str = Field(min_length=1, max_length=120)
-    categoria: str | None = None
+    categoria: str | None = Field(default=None, max_length=60)
+    incertidumbre: str | None = Field(default=None, max_length=200, description="Duda del modelo sobre este objeto.")
+    tipo_incertidumbre: TipoIncertidumbre | None = None
     cantidad: int = Field(ge=1, le=500)
     contenido: str | None = Field(default=None, max_length=200)
     cerrada: bool = Field(default=False, description="Caja cerrada: su contenido NO se puede ver.")
+
+
+class IncertidumbreObjeto(ModeloInterno):
+    """Duda sobre un objeto, tipificada. INTERNA: no forma parte de CT-002 (el contrato público no cambia)."""
+
+    objeto: str = Field(min_length=1, max_length=120)
+    tipo: TipoIncertidumbre
+    texto: str = Field(min_length=1, max_length=300)
+    origen: OrigenIncertidumbre
+
+
+class Descarte(ModeloInterno):
+    """Detección que NO entra al inventario (y por qué): transparencia, nada se pierde en silencio."""
+
+    nombre: str = Field(min_length=1, max_length=120)
+    cantidad: int = Field(ge=1, le=500)
+    motivo: Literal["elemento_estructural_o_fijo", "reflejo", "contenido_de_caja", "parte_de_mueble"]
 
 
 Estado_operacion = Annotated[str, Field(pattern=r"^[a-z_]+$")]
@@ -127,7 +152,9 @@ class RespuestaAgente(ModeloInterno):
     resultado: ResultadoAnalisis
     meta: MetaEjecucion
     consumo: ConsumoProveedor
-    incertidumbres: list[str] = Field(default_factory=list, description="Dudas declaradas por el modelo.")
+    incertidumbres: list[str] = Field(default_factory=list, description="Dudas declaradas por el modelo y por las reglas locales.")
+    incertidumbres_detalle: list[IncertidumbreObjeto] = Field(default_factory=list, max_length=100)
+    descartados: list[Descarte] = Field(default_factory=list, max_length=200)
 
     @model_validator(mode="after")
     def _coherente(self) -> "RespuestaAgente":

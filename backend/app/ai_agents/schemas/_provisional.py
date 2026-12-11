@@ -1,7 +1,8 @@
 """Réplica PROVISIONAL de los esquemas compartidos de P2 (CT-002).
 
 Existe solo porque `backend/app/schemas/contrato.py` de P2 todavía no está en `develop`. Se copió de
-`origin/feature/p2-docker-backend` @ 8f08f28 (sin cambios de nombres, tipos ni validaciones).
+`origin/feature/p2-docker-backend` @ 8f08f28 y actualizado (AI-006) a los límites y a `confirmar_cantidad` de
+`origin/feature/backend` @ cfdf0ec (nombre ≤ 120, categoría ≤ 60, `catalogo_id` ≤ 80, `grupo_id` ≤ 60, cantidad 1–500, ≤ 200 objetos).
 `schemas/contrato.py` usa los de P2 en cuanto estén disponibles; este archivo debe borrarse entonces.
 NO es una fuente de verdad: ante cualquier diferencia manda P2.
 """
@@ -13,7 +14,8 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, model_validator
 
 Dinero = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used="json")]
-Longitud = Annotated[float, Field(gt=0, le=2000)]
+Longitud = Annotated[float, Field(ge=0.1, le=2000)]  # cm (P2 cfdf0ec)
+Kilos = Annotated[float, Field(ge=0.01, le=5000)]  # kg (P2 cfdf0ec)
 MedidasCm = tuple[Longitud, Longitud, Longitud]  # [largo, ancho, alto] por unidad, en cm
 Codigo = Annotated[str, Field(pattern=r"^[a-z_]+$")]
 
@@ -50,6 +52,8 @@ class TipoAccion(StrEnum):
     CONFIRMAR_CONTENIDO = "confirmar_contenido"
     CONFIRMAR_PESO = "confirmar_peso"
     CONFIRMAR_MEDIDAS = "confirmar_medidas"
+    # ¿Es un objeto nuevo o el mismo de otra foto? (P2 cfdf0ec). AI-006 solo garantiza compatibilidad; no la genera (AI-007).
+    CONFIRMAR_CANTIDAD = "confirmar_cantidad"
 
 
 class MetodoRespuesta(StrEnum):
@@ -62,9 +66,9 @@ class MetodoRespuesta(StrEnum):
 class PesoRango(ContratoModel):
     """Peso unitario en kg: min <= estimado <= max; min y max opcionales."""
 
-    min: float | None = Field(default=None, gt=0)
-    estimado: float = Field(gt=0)
-    max: float | None = Field(default=None, gt=0)
+    min: Kilos | None = None
+    estimado: Kilos
+    max: Kilos | None = None
 
     @model_validator(mode="after")
     def _orden(self) -> "PesoRango":
@@ -77,10 +81,10 @@ class PesoRango(ContratoModel):
 
 class ObjetoInventario(ContratoModel):
     id: str | None = Field(default=None, description="Lo asigna el servidor a las líneas nuevas.")
-    grupo_id: str | None = None
-    catalogo_id: str | None = None
+    grupo_id: str | None = Field(default=None, max_length=60)
+    catalogo_id: str | None = Field(default=None, max_length=80)
     nombre: str = Field(min_length=1, max_length=120)
-    categoria: str | None = None
+    categoria: str | None = Field(default=None, max_length=60)
     cantidad: int = Field(default=1, ge=1, le=500)
     medidas_cm: MedidasCm | None = None
     origen_medidas: OrigenDato = OrigenDato.DESCONOCIDO
@@ -101,7 +105,7 @@ class ObjetoInventario(ContratoModel):
 class AccionRequerida(ContratoModel):
     id: str
     objeto_id: str | None = None
-    grupo_id: str
+    grupo_id: str = Field(min_length=1, max_length=60)
     tipo: TipoAccion
     pregunta: str = Field(min_length=1, max_length=500)
     metodos_permitidos: list[MetodoRespuesta] = Field(min_length=1)
@@ -112,7 +116,7 @@ class ResultadoAnalisis(ContratoModel):
     """Respuesta al analizar una foto o responder una acción (CT-002)."""
 
     cotizacion_id: str
-    grupo_id: str
+    grupo_id: str = Field(min_length=1, max_length=60)
     intento: int = Field(ge=1, le=2, description="Máximo dos tomas por grupo en el MVP.")
     estado: Estado
     calidad: Calidad

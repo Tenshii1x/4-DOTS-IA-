@@ -1,7 +1,8 @@
 """MockProvider determinista: sin red, sin credenciales, consumo real igual a cero.
 
 Todo lo que produce está marcado `simulado=True`. Escenarios disponibles:
-`sala_cajas` (éxito, por defecto) y errores controlados `error_conexion`, `error_autenticacion`,
+`sala_cajas` (éxito, por defecto), los escenarios de reconocimiento de AI-006 (`reco_*`: inventarios FICTICIOS para probar las
+reglas locales; NO miden la precisión de ningún modelo) y errores controlados `error_conexion`, `error_autenticacion`,
 `error_cuota`, `respuesta_invalida`.
 """
 
@@ -26,13 +27,41 @@ _DETECCIONES_SALA_CAJAS = (
     Deteccion(nombre="Caja cerrada", categoria="cajas", cantidad=5, cerrada=True),
 )
 
+# AI-006: respuestas simuladas que reproducen errores típicos de un modelo, para ejercitar las reglas locales.
+_RECO = {
+    "reco_variantes": (
+        Deteccion(nombre="Sofá en L", categoria="sala", cantidad=1),
+        Deteccion(nombre="Sofá de tres plazas", categoria="sala", cantidad=3),  # error típico: cuenta las plazas
+        Deteccion(nombre="Mesa de centro", categoria="sala", cantidad=1),
+        Deteccion(nombre="Lámpara", categoria="sala", cantidad=1),  # variante no distinguible
+        Deteccion(nombre="Planta", categoria="otros", cantidad=2),
+    ),
+    "reco_oficina": (
+        Deteccion(nombre="Escritorio", categoria="recamara", cantidad=1),
+        Deteccion(nombre="Silla de oficina", categoria="recamara", cantidad=1),
+        Deteccion(nombre="Torre de computadora", categoria="otros", cantidad=1, cerrada=True),  # el modelo se equivoca
+        Deteccion(nombre="Monitor", categoria="otros", cantidad=2),
+        Deteccion(nombre="Lámpara de mesa", categoria="otros", cantidad=1),
+        Deteccion(nombre="Puerta de entrada", categoria="otros", cantidad=1),  # instalación fija explícita
+        Deteccion(nombre="Reflejo del monitor", categoria="otros", cantidad=1),
+    ),
+    "reco_cajas": (
+        Deteccion(nombre="Caja mediana", categoria="cajas", cantidad=6, cerrada=True),
+        Deteccion(nombre="Libros dentro de la caja", categoria="otros", cantidad=1),  # contenido de caja explícito
+        Deteccion(nombre="Libros", categoria="otros", cantidad=2),  # ambiguo: se conserva y se marca
+        Deteccion(nombre="Maleta", categoria="otros", cantidad=1),
+        Deteccion(nombre="Cómoda", categoria="recamara", cantidad=1),
+        Deteccion(nombre="Cajones de la cómoda", categoria="recamara", cantidad=4),  # partes del mueble, explícito
+    ),
+}
+
 _ERRORES = {
     "error_conexion": ("conexion", "No se pudo conectar con el proveedor (simulado)."),
     "error_autenticacion": ("autenticacion", "El proveedor rechazó la autenticación (simulado)."),
     "error_cuota": ("cuota", "Se alcanzó el límite de uso del proveedor (simulado)."),
 }
 
-ESCENARIOS = (ESCENARIO_POR_DEFECTO, *_ERRORES, "respuesta_invalida")
+ESCENARIOS = (ESCENARIO_POR_DEFECTO, *_RECO, *_ERRORES, "respuesta_invalida")
 
 
 class MockProvider:
@@ -66,9 +95,8 @@ class MockProvider:
                 },
                 self._consumo(request_id, "error_respuesta_invalida"),
             )
-        return RespuestaProvider(
-            detecciones=[d.model_copy() for d in _DETECCIONES_SALA_CAJAS], consumo=consumo, meta=meta
-        )
+        base = _RECO.get(escenario, _DETECCIONES_SALA_CAJAS)
+        return RespuestaProvider(detecciones=[d.model_copy() for d in base], consumo=consumo, meta=meta)
 
     def _consumo(self, request_id: str, estado: str) -> ConsumoProveedor:
         return ConsumoProveedor(

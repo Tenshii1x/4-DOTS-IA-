@@ -98,7 +98,7 @@ llamada «pendiente/desconocida»: cuenta para el límite y **nunca se reenvía 
 
 ### Comparar Gemini y Qwen (procedimiento, después de la primera prueba)
 
-Misma fotografía, mismo prompt (`vision-v1`) y mismo esquema; cada modelo con **una acción explícita**:
+Misma fotografía, mismo prompt (`vision-v3`) y mismo esquema; cada modelo con **una acción explícita**:
 
 1. Sube la foto y analízala con Qwen (rol «comparación experimental»); sin cambiar de foto, cambia el selector a
    Gemini y vuelve a pulsar. Aparece la tabla **Comparación** con modelo solicitado/efectivo, proveedor de inferencia,
@@ -107,7 +107,22 @@ Misma fotografía, mismo prompt (`vision-v1`) y mismo esquema; cada modelo con *
    omitidos o inventados, conteos, si respetó las cajas cerradas, si marcó la foto borrosa como `repetir`.
 3. Compara costo y latencia desde `usage.jsonl` (`rol=comparacion`). Los resultados quedan solo en la pestaña; al
    cambiar de foto se descartan.
-4. Conclusión → alimenta la decisión de modelo principal/revisión (AI-006). No se suman inventarios de modelos distintos.
+4. Conclusión → alimenta la decisión de modelo principal/revisión. No se suman inventarios de modelos distintos.
+
+### Reconocimiento y conteo (AI-006) y comparación manual con fotos de P4
+El laboratorio muestra, además, el **tipo de cada duda** (y si viene del modelo o de una regla local) y los **no contados** (estructurales, reflejos, partes de mueble, contenido de caja). Los escenarios Mock `reco_variantes`, `reco_oficina` y `reco_cajas` son **ficticios** (prueban reglas, no miden modelos).
+
+```bash
+# 1) Extraer fotos y referencias de P4 a .local-ai/ (sin checkout; no entra al repo; sin red ni proveedor)
+python3 experiments/ai/evaluacion/preparar_p4.py          # --solo-listar para ver qué haría
+# 2) Con el laboratorio iniciado (proveedor real: requiere tu confirmación explícita), sube
+#    .local-ai/images/p4/c3/sala-cajas-01/c3-sala-cajas-01-i1-f01.jpg con Gemini y luego con Qwen.
+#    Copia el «JSON completo» de cada uno a un archivo, p. ej. .local-ai/evaluacion/p4/r_gemini.json y r_qwen.json
+# 3) Comparar contra la referencia (la procedencia se deduce del `meta` del JSON; --origen es opcional y, si contradice el meta, el script falla)
+python3 experiments/ai/evaluacion/evaluar.py --referencia .local-ai/evaluacion/p4/c3_sala-cajas-01_i1.json --resultado .local-ai/evaluacion/p4/r_gemini.json --origen real
+python3 experiments/ai/evaluacion/evaluar.py --referencia .local-ai/evaluacion/p4/c3_sala-cajas-01_i1.json --resultado .local-ai/evaluacion/p4/r_qwen.json --origen real
+```
+La procedencia (simulado/real/desconocido) sale de los metadatos del JSON, que son locales: sirven para evitar errores, no certifican autenticidad. Las referencias de P4 son **ilustrativas**: la salida es una comparación (identificados/omitidos/adicionales, cantidades), **sin precisión ni recall**. Para obtener métricas, una persona debe revisar la foto y editar la referencia (`nivel: "verificada"`, `verificada_por`, `fecha_verificacion`). Las fotos (Pexels License) y sus autores constan en `.local-ai/evaluacion/p4/manifiesto.json`.
 
 ## Preparar el entorno (una vez, desde la raíz del repositorio)
 

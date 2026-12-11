@@ -102,8 +102,17 @@
       ["Metadatos (EXIF/GPS) eliminados", p.metadatos_eliminados ? "sí" : "no"], ["Tiempo de procesamiento", p.tiempo_ms + " ms"]] : [["—", "sin datos"]]);
     var inc = $("incertidumbres"); inc.textContent = "";
     if (j.incertidumbres && j.incertidumbres.length) {
-      inc.appendChild(txt("h2", "Incertidumbres declaradas por el modelo", "sep"));
+      inc.appendChild(txt("h2", "Incertidumbres (del modelo y de las reglas locales)", "sep"));
       j.incertidumbres.forEach(function (t) { inc.appendChild(txt("div", "• " + t)); });
+    }
+    if (j.incertidumbres_detalle && j.incertidumbres_detalle.length) {
+      inc.appendChild(txt("h2", "Tipo de duda por objeto (AI-006)", "sep"));
+      j.incertidumbres_detalle.forEach(function (d) { inc.appendChild(txt("div", "• " + d.objeto + " — " + d.tipo + " (" + (d.origen === "modelo" ? "modelo" : "regla local") + ")")); });
+    }
+    if (j.descartados && j.descartados.length) {
+      inc.appendChild(txt("h2", "No contados como objetos propios (AI-006)", "sep"));
+      var motivos = {elemento_estructural_o_fijo: "elemento estructural o instalación fija", reflejo: "reflejo", contenido_de_caja: "contenido de caja (ya cuenta la caja)", parte_de_mueble: "parte de un mueble"};
+      j.descartados.forEach(function (d) { inc.appendChild(txt("div", "• " + d.nombre + " ×" + d.cantidad + " — " + (motivos[d.motivo] || d.motivo))); });
     }
     var total = res.objetos.reduce(function (s, o) { return s + o.cantidad; }, 0);
     kv($("resumen"), [["Estado", res.estado], ["Calidad de la foto", res.calidad], ["Motivo", res.motivo || "—"],
@@ -154,6 +163,7 @@
       ["Calidad visual", function (j) { return j.resultado.calidad + (j.resultado.motivo ? " (" + j.resultado.motivo + ")" : ""); }],
       ["Objetos y cantidades", function (j) { return j.resultado.objetos.map(function (o) { return o.cantidad + " × " + o.nombre; }).join("; ") || "ninguno"; }],
       ["Incertidumbres", function (j) { return (j.incertidumbres || []).join("; ") || "—"; }],
+      ["No contados (AI-006)", function (j) { return (j.descartados || []).map(function (d) { return d.nombre + " (" + d.motivo + ")"; }).join("; ") || "—"; }],
       ["Tokens (entrada / salida)", function (j) { return j.consumo.tokens_entrada + " / " + j.consumo.tokens_salida; }],
       ["Costo reportado (USD)", function (j) { return j.consumo.costo_reportado_usd === null ? "null" : j.consumo.costo_reportado_usd; }],
       ["Latencia (ms)", function (j) { return j.consumo.latencia_ms; }]

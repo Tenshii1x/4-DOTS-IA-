@@ -1,12 +1,15 @@
 """Agente mínimo de AI-002: solicitud → proveedor → validación → inventario estructurado.
 
-NO implementa todavía consolidación entre tomas, evidencia, estimación de peso ni orquestación de estados
-(AI-006…AI-009). Solo convierte las detecciones de UNA toma en líneas de inventario y registra qué falta.
+AI-006 añade las reglas locales de reconocimiento y conteo (`reconocimiento.py`): descarta lo que no es un objeto
+transportable propio (con motivo visible) y registra dudas tipificadas. NO implementa todavía consolidación entre tomas,
+evidencia, estimación de peso ni orquestación de estados (AI-007…AI-009): solo convierte las detecciones de UNA toma en líneas
+de inventario y registra qué falta.
 """
 
 from typing import Any
 
 from app.ai_agents.clasificacion import pregunta_contenido_procede
+from app.ai_agents import reconocimiento
 from app.ai_agents.imagenes import ImagenProcesada
 from app.ai_agents.schemas.analisis import RespuestaAgente, RespuestaProvider, SolicitudAnalisis
 from app.ai_agents.schemas.contrato import (
@@ -36,7 +39,8 @@ class AgenteAnalisis:
     def _construir(self, solicitud: SolicitudAnalisis, respuesta: RespuestaProvider) -> RespuestaAgente:
         objetos: list[ObjetoInventario] = []
         acciones: list[AccionRequerida] = []
-        for deteccion in respuesta.detecciones:
+        reco = reconocimiento.procesar(respuesta.detecciones)
+        for deteccion in reco.detecciones:
             linea = ObjetoInventario(
                 id=f"obj-{len(objetos) + 1:03d}",
                 grupo_id=solicitud.grupo_id,
@@ -65,8 +69,11 @@ class AgenteAnalisis:
             objetos=objetos,
             acciones_requeridas=acciones,
         )
+        # Las dudas del modelo (ya en `respuesta.incertidumbres`) se conservan tal cual; se añaden las de las reglas locales.
+        locales = [f"{d.objeto}: {d.texto}" for d in reco.incertidumbres if d.origen == "regla_local" and d.tipo != "contenido"]
         return RespuestaAgente(resultado=resultado, meta=respuesta.meta, consumo=respuesta.consumo,
-                               incertidumbres=respuesta.incertidumbres)
+                               incertidumbres=[*respuesta.incertidumbres, *locales][:40],
+                               incertidumbres_detalle=reco.incertidumbres[:100], descartados=reco.descartes)
 
     @staticmethod
     def _accion_contenido(solicitud: SolicitudAnalisis, linea: ObjetoInventario, n: int) -> AccionRequerida:

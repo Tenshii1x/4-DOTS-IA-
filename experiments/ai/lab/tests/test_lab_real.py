@@ -155,7 +155,7 @@ def test_analisis_real_devuelve_resultado_consumo_y_procesamiento(openrouter, tm
     assert r.status_code == 200 and r.headers["x-simulado"] == "false"
     assert j["meta"]["simulado"] is False and j["consumo"]["simulado"] is False and j["modelo_solicitado"] == QWEN
     assert j["resultado"]["objetos"][0]["nombre"] == "Sofá" and j["resultado"]["objetos"][0]["cantidad"] == 2
-    assert j["incertidumbres"] == ["Sofá: uno parcialmente tapado", "foto algo oscura"]
+    assert j["incertidumbres"] == ["Sofá: uno parcialmente tapado", "foto algo oscura", "Sofá: No se distingue la variante del sofá (plazas, en L o en U)."]  # AI-006: regla local de variante
     c = j["consumo"]
     assert (c["tokens_entrada"], c["tokens_salida"], c["tokens_razonamiento"], c["tokens_total"]) == (800, 200, 50, 1000)
     assert c["costo_reportado_usd"] == "0.0004" and c["modelo_devuelto"] == QWEN + "-efectivo"

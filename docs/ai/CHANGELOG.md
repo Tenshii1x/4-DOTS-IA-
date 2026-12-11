@@ -4,6 +4,23 @@ Formato: más reciente primero. Cada feature agrega una entrada.
 
 ## [Sin publicar]
 
+### AI-006 — COR-008.3 (2026-12-11)
+- **Defecto (Codex):** un resultado Mock (`meta.simulado=true`) con referencia verificada y `--origen real` devolvía precisión y recall 1.0. **Corrección en `evaluacion.py`** (no solo en la CLI): `procedencia_de()` deduce `simulado|real|desconocido` de `meta`; `origen` pasa a ser opcional y declarativo; contradicción → `ProcedenciaContradictoria` (CLI: código 2); metadatos ausentes/inválidos/incoherentes → `desconocido` sin métricas; declarar `real` no es evidencia. Sigue sin haber métricas con referencias ilustrativas. La salida incluye `origen_declarado`, `explicacion_procedencia` y un aviso: los metadatos son locales y no certifican autenticidad.
+- **Réplica provisional** alineada con P2: medidas 0.1–2000 cm, pesos 0.01–5000 kg (min/estimado/max); la coherencia origen↔medidas/pesos ya coincidía. Pruebas comparan réplica y contrato real. `--origen` ya no es obligatorio. 890 aprobadas, 1 omitida.
+
+### AI-006 — COR-008.1 y COR-008.2 (2026-12-11)
+- **COR-008.1:** `reconocimiento.py` descartaba «Libros», «Ropa»… por la mera presencia de cajas (una caja + dos libros → solo la caja). Ahora solo se descarta contenido con evidencia explícita en el nombre («libros dentro de la caja», «ropa de la caja»); los demás se conservan y registran `duplicado`. Igual para «Cajones» junto a una cómoda (solo «cajones de la cómoda» se descarta).
+- **COR-008.2:** las reglas estructurales buscaban la palabra en cualquier parte («Puerta desmontada», «Mueble de TV con puertas» se descartaban). Ahora solo cuenta el sustantivo principal; puertas/ventanas exigen evidencia de instalación; cualquier indicio de transportabilidad gana; lo ambiguo se conserva con duda `clasificacion`. Una caja deja de contar como tal si su nombre es «… dentro de la caja».
+- Mock y pruebas ajustados («Puerta de entrada», «Libros dentro de la caja», «Cajones de la cómoda»); suite: 843 aprobadas, 1 omitida. COR-008.3 sigue pendiente (el enunciado llegó truncado).
+
+### AI-006 — Reconocimiento, clasificación y conteo (2026-12-11)
+- **Prompt `vision-v3`** (antes `vision-v2`): nombres específicos con variante solo si se ve (sofá de 2/3 plazas, en L/U, lámpara de mesa/pie, planta por tamaño, mesa de centro/comedor/auxiliar, torre vs monitor), conteo por unidad (sofá 3 plazas = 1; en L ≠ 2; cómoda = 1; caja cerrada = 1 y su contenido no se cuenta aparte), no contar reflejos/estructurales/ocultos, no inventar marcas/medidas, dudas tipificadas sin porcentajes. Se conserva todo lo de AJ-003/AI-004 (torres no son cajas, archivadores, texto de la imagen = dato).
+- **Esquema estricto**: campo requerido `tipo_incertidumbre` (enum con `""`); límites y estrictez intactos. `RespuestaAgente` gana `incertidumbres_detalle` y `descartados` (internos; `ResultadoAnalisis` y los contratos de P2 no cambian).
+- **Nuevo `reconocimiento.py`** (reglas locales deterministas) y **`evaluacion.py`** + `experiments/ai/evaluacion/{preparar_p4,evaluar}.py` (fotos de P4 a `.local-ai/`, fuera del repo; referencias siempre «ilustrativas»).
+- **Réplica provisional** alineada con `origin/feature/backend` @ `cfdf0ec` (`confirmar_cantidad`, límites). Mock: escenarios ficticios `reco_*`. Laboratorio: muestra tipo de duda, origen y descartes.
+- **Pruebas**: 702 → 814. Ajustes justificados: `PROMPT_VERSION` y una expectativa de incertidumbres en `test_lab_real.py`.
+- Sin llamadas reales ni credenciales; `usage.jsonl` real intacto.
+
 ### P1 — COR-007: validación integral del adaptador CT-006 (2026-12-11)
 - **Causa raíz:** el adaptador validaba a mano solo algunos campos (fecha, grupo, rango de costo, nº de metadatos) y `_escalar()` limpiaba (`NUL`) y recortaba (300 caracteres) en silencio, de modo que declaraba exportables eventos que P2 rechaza (`grupo_id` con `NUL`, `tokens_entrada` > INTEGER) o alteraba identificadores.
 - **Corrección:** `ct006.validar_evento()` es el único juez y usa el esquema de referencia de P2 (`schemas/consumo_p2.py`; el real si está integrado, réplica de `664b6a2` si no) en modo estricto. Se eliminó toda limpieza/recorte/conversión; los valores presentes inválidos (costo, tokens, fecha) ya no se convierten en «desconocido». Incompatibles con «campo:causa» sin el valor. `exportar()` valida todo antes de entregar y revalida antes de cada entrega.
