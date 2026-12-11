@@ -1,30 +1,30 @@
 ﻿caso,grupo_id,intento,foto,objeto_ref,catalogo_id,nombre,categoria,cantidad,largo_cm,ancho_cm,alto_cm,tipo_dato_medidas,contenido,peso_min_kg,peso_estimado_kg,peso_max_kg,tipo_dato_peso,requiere_revision,notas
-c1,sala-01,1,c1-sala-01-i1-f01.jpg,C1-SOFA,sofa-3-plazas,Sofá 3 plazas,sala,1,210,90,85,estimado,,31.5,45,58.5,estimado,no,Medir de brazo a brazo
-c1,sala-01,1,c1-sala-01-i1-f01.jpg,C1-MESA,mesa-centro,Mesa de centro,sala,1,110,60,45,estimado,,10.5,15,19.5,estimado,no,
-c1,sala-01,1,c1-sala-01-i1-f01.jpg,C1-TV,television,Televisor,sala,1,125,10,75,estimado,,12.6,18,23.4,estimado,no,Anotar pulgadas
+c1,sala-01,1,c1-sala-01-i1-f01.jpg,C1-SOFA,sofa-3-plazas,Sofá 3 plazas,sala,1,228,95,83,estimado,,45,70,110,estimado,no,Medir de brazo a brazo
+c1,sala-01,1,c1-sala-01-i1-f01.jpg,C1-MESA,mesa-centro,Mesa de centro,sala,1,90,90,46,estimado,,12,18.5,25,estimado,no,
+c1,sala-01,1,c1-sala-01-i1-f01.jpg,C1-TV,television,Televisor,sala,1,123,25,77,estimado,,11.5,16,22,estimado,no,Anotar pulgadas
 c1,sala-01,1,c1-sala-01-i1-f01.jpg,C1-MUEBLETV,mueble-tv,Mueble de TV,sala,1,160,45,55,estimado,,24.5,35,45.5,estimado,no,
-c1,sala-01,2,c1-sala-01-i2-f01.jpg,C1-SOFA,sofa-3-plazas,Sofá 3 plazas,sala,1,210,90,85,estimado,,31.5,45,58.5,estimado,no,Mismo sofá visto de lado: no se duplica
-c1,sala-01,2,c1-sala-01-i2-f01.jpg,C1-MESA,mesa-centro,Mesa de centro,sala,1,110,60,45,estimado,,10.5,15,19.5,estimado,no,Misma mesa
-c1,sala-01,2,c1-sala-01-i2-f01.jpg,C1-TV,television,Televisor,sala,1,125,10,75,estimado,,12.6,18,23.4,estimado,no,Mismo televisor
+c1,sala-01,2,c1-sala-01-i2-f01.jpg,C1-SOFA,sofa-3-plazas,Sofá 3 plazas,sala,1,228,95,83,estimado,,45,70,110,estimado,no,Mismo sofá visto de lado: no se duplica
+c1,sala-01,2,c1-sala-01-i2-f01.jpg,C1-MESA,mesa-centro,Mesa de centro,sala,1,90,90,46,estimado,,12,18.5,25,estimado,no,Misma mesa
+c1,sala-01,2,c1-sala-01-i2-f01.jpg,C1-TV,television,Televisor,sala,1,123,25,77,estimado,,11.5,16,22,estimado,no,Mismo televisor
 c1,sala-01,2,c1-sala-01-i2-f01.jpg,C1-MUEBLETV,mueble-tv,Mueble de TV,sala,1,160,45,55,estimado,,24.5,35,45.5,estimado,no,Mismo mueble
-c1,cocina-01,1,c1-cocina-01-i1-f01.jpg,C1-REFRI,refrigerador-1-puerta,Refrigeradora,cocina,1,65,60,150,estimado,,38.5,55,71.5,estimado,no,Si es de 2 puertas cambia catalogo_id a refrigerador-2-puertas
-c1,cocina-01,1,c1-cocina-01-i1-f01.jpg,C1-COCINA,estufa,Cocina 4 hornillas,cocina,1,76,65,95,estimado,,31.5,45,58.5,estimado,no,
-c1,cocina-01,1,c1-cocina-01-i1-f01.jpg,C1-MICRO,microondas,Microondas,cocina,1,50,40,30,estimado,,8.4,12,15.6,estimado,no,
-c1,cocina-01,1,c1-cocina-01-i1-f01.jpg,C1-LAVADORA,lavadora,Lavadora,cocina,1,65,60,100,estimado,,49,70,91,estimado,no,Si no está en la cocina bórrala o haz otro grupo
-c2,dormitorio-01,1,c2-dormitorio-01-i1-f01.jpg,C2-CAMA,cama-matrimonial,Cama 2 plazas,dormitorio,1,195,140,50,estimado,,31.5,45,58.5,estimado,no,Se alcanza a ver aunque la foto esté oscura
+c1,cocina-01,1,c1-cocina-01-i1-f01.jpg,C1-REFRI,refrigerador-1-puerta,Refrigeradora,cocina,1,64,55,130,estimado,,30,36,45,estimado,no,Si es de 2 puertas cambia catalogo_id a refrigerador-2-puertas
+c1,cocina-01,1,c1-cocina-01-i1-f01.jpg,C1-COCINA,estufa,Cocina 4 hornillas,cocina,1,60,56,93,estimado,,25,30,40,estimado,no,
+c1,cocina-01,1,c1-cocina-01-i1-f01.jpg,C1-MICRO,microondas,Microondas,cocina,1,49,37,28,estimado,,10,12,18,estimado,no,
+c1,cocina-01,1,c1-cocina-01-i1-f01.jpg,C1-LAVADORA,lavadora,Lavadora,cocina,1,67,63,102,estimado,,35,45,70,estimado,no,Si no está en la cocina bórrala o haz otro grupo
+c2,dormitorio-01,1,c2-dormitorio-01-i1-f01.jpg,C2-CAMA,cama-matrimonial,Cama 2 plazas,dormitorio,1,209,156,100,estimado,,30,41,60,estimado,no,Se alcanza a ver aunque la foto esté oscura
 c2,dormitorio-01,1,c2-dormitorio-01-i1-f01.jpg,C2-VELADOR,buro,Velador,dormitorio,2,50,40,55,estimado,,8.4,12,15.6,estimado,no,
-c2,dormitorio-01,1,c2-dormitorio-01-i1-f01.jpg,C2-ROPERO,ropero,Ropero,dormitorio,1,120,60,200,estimado,,56,80,104,estimado,si,La puerta tapa la mitad: el agente debe dudar
-c2,dormitorio-01,2,c2-dormitorio-01-i2-f01.jpg,C2-CAMA,cama-matrimonial,Cama 2 plazas,dormitorio,1,195,140,50,estimado,,31.5,45,58.5,estimado,no,
+c2,dormitorio-01,1,c2-dormitorio-01-i1-f01.jpg,C2-ROPERO,ropero,Ropero,dormitorio,1,117,55,176,estimado,,60,78,110,estimado,si,La puerta tapa la mitad: el agente debe dudar
+c2,dormitorio-01,2,c2-dormitorio-01-i2-f01.jpg,C2-CAMA,cama-matrimonial,Cama 2 plazas,dormitorio,1,209,156,100,estimado,,30,41,60,estimado,no,
 c2,dormitorio-01,2,c2-dormitorio-01-i2-f01.jpg,C2-VELADOR,buro,Velador,dormitorio,2,50,40,55,estimado,,8.4,12,15.6,estimado,no,
-c2,dormitorio-01,2,c2-dormitorio-01-i2-f01.jpg,C2-ROPERO,ropero,Ropero,dormitorio,1,120,60,200,estimado,,56,80,104,estimado,no,Ahora se ve completo
-c2,dormitorio-01,2,c2-dormitorio-01-i2-f01.jpg,C2-COMODA,comoda,Cómoda,dormitorio,1,120,50,90,estimado,,35,50,65,estimado,no,Estaba tapada en la primera foto: objeto nuevo
-c3,sala-cajas-01,1,c3-sala-cajas-01-i1-f01.jpg,C3-SOFA,sofa-3-plazas,Sofá 3 plazas,sala,1,210,90,85,estimado,,31.5,45,58.5,estimado,no,
-c3,sala-cajas-01,1,c3-sala-cajas-01-i1-f01.jpg,C3-MESA,mesa-centro,Mesa de centro,sala,1,110,60,45,estimado,,10.5,15,19.5,estimado,no,
-c3,sala-cajas-01,1,c3-sala-cajas-01-i1-f01.jpg,C3-TV,television,Televisor,sala,1,125,10,75,estimado,,12.6,18,23.4,estimado,no,
+c2,dormitorio-01,2,c2-dormitorio-01-i2-f01.jpg,C2-ROPERO,ropero,Ropero,dormitorio,1,117,55,176,estimado,,60,78,110,estimado,no,Ahora se ve completo
+c2,dormitorio-01,2,c2-dormitorio-01-i2-f01.jpg,C2-COMODA,comoda,Cómoda,dormitorio,1,160,48,78,estimado,,50,62,75,estimado,no,Estaba tapada en la primera foto: objeto nuevo
+c3,sala-cajas-01,1,c3-sala-cajas-01-i1-f01.jpg,C3-SOFA,sofa-3-plazas,Sofá 3 plazas,sala,1,228,95,83,estimado,,45,70,110,estimado,no,
+c3,sala-cajas-01,1,c3-sala-cajas-01-i1-f01.jpg,C3-MESA,mesa-centro,Mesa de centro,sala,1,90,90,46,estimado,,12,18.5,25,estimado,no,
+c3,sala-cajas-01,1,c3-sala-cajas-01-i1-f01.jpg,C3-TV,television,Televisor,sala,1,123,25,77,estimado,,11.5,16,22,estimado,no,
 c3,sala-cajas-01,1,c3-sala-cajas-01-i1-f01.jpg,C3-CAJAS,caja-mediana,Caja mediana cerrada,cajas,5,50,40,40,estimado,,,,,desconocido,si,Cerradas y sin rótulo: el agente no debe adivinar el contenido
-c3,sala-cajas-01,2,c3-sala-cajas-01-i2-f01.jpg,C3-SOFA,sofa-3-plazas,Sofá 3 plazas,sala,1,210,90,85,estimado,,31.5,45,58.5,estimado,no,
-c3,sala-cajas-01,2,c3-sala-cajas-01-i2-f01.jpg,C3-MESA,mesa-centro,Mesa de centro,sala,1,110,60,45,estimado,,10.5,15,19.5,estimado,no,
-c3,sala-cajas-01,2,c3-sala-cajas-01-i2-f01.jpg,C3-TV,television,Televisor,sala,1,125,10,75,estimado,,12.6,18,23.4,estimado,no,
-c3,sala-cajas-01,2,c3-sala-cajas-01-i2-f01.jpg,C3-CAJA-ROPA,caja-mediana-ropa,Caja mediana con ropa,cajas,2,50,40,40,estimado,ropa,6.3,9,11.7,estimado,no,Pesar cada caja con la balanza de baño
-c3,sala-cajas-01,2,c3-sala-cajas-01-i2-f01.jpg,C3-CAJA-LIBROS,caja-mediana-libros,Caja mediana con libros,cajas,2,50,40,40,estimado,libros,16.8,24,31.2,estimado,no,Pesar cada caja
-c3,sala-cajas-01,2,c3-sala-cajas-01-i2-f01.jpg,C3-CAJA-COCINA,caja-mediana-cocina,Caja mediana con utensilios de cocina,cajas,1,50,40,40,estimado,cocina,10.5,15,19.5,estimado,no,Pesar la caja
+c3,sala-cajas-01,2,c3-sala-cajas-01-i2-f01.jpg,C3-SOFA,sofa-3-plazas,Sofá 3 plazas,sala,1,228,95,83,estimado,,45,70,110,estimado,no,
+c3,sala-cajas-01,2,c3-sala-cajas-01-i2-f01.jpg,C3-MESA,mesa-centro,Mesa de centro,sala,1,90,90,46,estimado,,12,18.5,25,estimado,no,
+c3,sala-cajas-01,2,c3-sala-cajas-01-i2-f01.jpg,C3-TV,television,Televisor,sala,1,123,25,77,estimado,,11.5,16,22,estimado,no,
+c3,sala-cajas-01,2,c3-sala-cajas-01-i2-f01.jpg,C3-CAJA-ROPA,caja-mediana-ropa,Caja mediana con ropa,cajas,2,50,40,40,estimado,ropa,6.5,9,13,estimado,no,Pesar cada caja con la balanza de baño
+c3,sala-cajas-01,2,c3-sala-cajas-01-i2-f01.jpg,C3-CAJA-LIBROS,caja-mediana-libros,Caja mediana con libros,cajas,2,50,40,40,estimado,libros,32,40,51,estimado,no,Pesar cada caja
+c3,sala-cajas-01,2,c3-sala-cajas-01-i2-f01.jpg,C3-CAJA-COCINA,caja-mediana-cocina,Caja mediana con utensilios de cocina,cajas,1,50,40,40,estimado,cocina,10,15,22,estimado,no,Pesar la caja

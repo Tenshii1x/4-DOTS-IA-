@@ -16,16 +16,16 @@
       "categoria": "dormitorio",
       "cantidad": 1,
       "medidas_cm": [
-        195,
-        140,
-        50
+        209,
+        156,
+        100
       ],
       "origen_medidas": "catalogo",
       "contenido": null,
       "peso_unitario_kg": {
-        "min": 31.5,
-        "estimado": 45,
-        "max": 58.5
+        "min": 30,
+        "estimado": 41,
+        "max": 60
       },
       "origen_peso": "catalogo",
       "requiere_revision": false
@@ -60,16 +60,16 @@
       "categoria": "dormitorio",
       "cantidad": 1,
       "medidas_cm": [
-        120,
-        60,
-        200
+        117,
+        55,
+        176
       ],
       "origen_medidas": "catalogo",
       "contenido": null,
       "peso_unitario_kg": {
-        "min": 56,
-        "estimado": 80,
-        "max": 104
+        "min": 60,
+        "estimado": 78,
+        "max": 110
       },
       "origen_peso": "catalogo",
       "requiere_revision": true

@@ -16,16 +16,16 @@
       "categoria": "cocina",
       "cantidad": 1,
       "medidas_cm": [
-        65,
-        60,
-        150
+        64,
+        55,
+        130
       ],
       "origen_medidas": "catalogo",
       "contenido": null,
       "peso_unitario_kg": {
-        "min": 38.5,
-        "estimado": 55,
-        "max": 71.5
+        "min": 30,
+        "estimado": 36,
+        "max": 45
       },
       "origen_peso": "catalogo",
       "requiere_revision": false
@@ -38,16 +38,16 @@
       "categoria": "cocina",
       "cantidad": 1,
       "medidas_cm": [
-        76,
-        65,
-        95
+        60,
+        56,
+        93
       ],
       "origen_medidas": "catalogo",
       "contenido": null,
       "peso_unitario_kg": {
-        "min": 31.5,
-        "estimado": 45,
-        "max": 58.5
+        "min": 25,
+        "estimado": 30,
+        "max": 40
       },
       "origen_peso": "catalogo",
       "requiere_revision": false
@@ -60,16 +60,16 @@
       "categoria": "cocina",
       "cantidad": 1,
       "medidas_cm": [
-        50,
-        40,
-        30
+        49,
+        37,
+        28
       ],
       "origen_medidas": "catalogo",
       "contenido": null,
       "peso_unitario_kg": {
-        "min": 8.4,
+        "min": 10,
         "estimado": 12,
-        "max": 15.6
+        "max": 18
       },
       "origen_peso": "catalogo",
       "requiere_revision": false
@@ -82,16 +82,16 @@
       "categoria": "cocina",
       "cantidad": 1,
       "medidas_cm": [
-        65,
-        60,
-        100
+        67,
+        63,
+        102
       ],
       "origen_medidas": "catalogo",
       "contenido": null,
       "peso_unitario_kg": {
-        "min": 49,
-        "estimado": 70,
-        "max": 91
+        "min": 35,
+        "estimado": 45,
+        "max": 70
       },
       "origen_peso": "catalogo",
       "requiere_revision": false
