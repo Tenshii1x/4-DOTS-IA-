@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import time
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -399,3 +400,45 @@ def test_analisis_reciente_no_se_libera(client, db_session):
 
     assert cotizaciones.liberar_analisis_vencidos(db_session, cid) == []
     assert _grupos(client, cid)["sala-1"]["estado"] == "analyzing"
+
+
+
+def test_subida_lenta_se_corta():
+    """Un cuerpo que no termina de llegar se corta con 408 (no retiene la petición)."""
+    import asyncio
+
+    from starlette.requests import Request
+
+    from app.errors import AppError
+    from app.routers import ia
+
+    async def nunca_llega():
+        await asyncio.sleep(10)
+
+    async def probar():
+        peticion = Request({"type": "http", "method": "POST", "headers": []}, nunca_llega)
+        limitada = ia._con_tope(peticion, 1000, 1000, 0.05)
+        with pytest.raises(AppError) as error:
+            await limitada.receive()
+        return error.value
+
+    error = asyncio.run(probar())
+    assert error.status_code == 408 and error.codigo == "subida_lenta"
+
+
+def test_la_liberacion_de_un_analisis_vencido_no_se_deshace(client, db_session):
+    """Confirmar devuelve 409 por el grupo liberado, pero el grupo no vuelve a analyzing."""
+    cid = _cotizacion(client)
+    _analizar(client, cid, grupo="cocina-1")
+    inventario = client.get(f"/api/cotizaciones/{cid}/estado").json()["inventario"]
+    cotizaciones.registrar_intento(db_session, cid, "sala-1")
+    db_session.execute(
+        update(Grupo)
+        .where(Grupo.grupo_id == "sala-1")
+        .values(analizando_desde=Grupo.analizando_desde - cotizaciones.ANALISIS_VENCIDO - timedelta(minutes=1))
+    )
+
+    respuesta = client.post(f"/api/ai/cotizaciones/{cid}/confirmar", json={"inventario": inventario, "confirmado": True},
+                            headers={"Idempotency-Key": str(uuid.uuid4())})
+    assert respuesta.status_code == 409
+    assert _grupos(client, cid)["sala-1"]["estado"] == "failed"

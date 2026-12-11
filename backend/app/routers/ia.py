@@ -8,6 +8,7 @@ Idempotency-Key (o X-Client-Action-ID): un reintento con la misma llave devuelve
 misma respuesta (encabezado Idempotent-Replayed: true) en vez de repetir la acción.
 """
 
+import asyncio
 import re
 from pathlib import PurePath
 
@@ -92,12 +93,12 @@ async def analizar(
     clave: str | None = Depends(clave_idempotencia),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    await run_in_threadpool(cotizaciones.cargar, db, cotizacion_id)  # 404 antes de recibir la foto
+    await run_in_threadpool(_existe, db, cotizacion_id)  # 404 antes de recibir la foto
     limite = agente.max_imagen_bytes()
     largo = request.headers.get("content-length")
     if largo and largo.isdigit() and int(largo) > limite + SOBRECARGA_MULTIPART:
         raise _foto_grande(limite)
-    cuerpo_limitado = _con_tope(request, limite + SOBRECARGA_MULTIPART, limite)
+    cuerpo_limitado = _con_tope(request, limite + SOBRECARGA_MULTIPART, limite, agente.tiempo_subida_s())
     try:
         async with cuerpo_limitado.form(max_files=1, max_fields=4, max_part_size=MAX_CAMPO_BYTES) as form:
             grupo_id, foto = form.get("grupo_id"), form.get("fotos") or form.get("foto")
@@ -157,18 +158,31 @@ def confirmar(
     return _respuesta(*agente.confirmar(db, cotizacion_id, confirmacion, clave))
 
 
-def _con_tope(request: Request, maximo: int, limite_foto: int) -> Request:
-    """La misma petición, pero corta con 413 al pasar `maximo` bytes mientras se recibe.
+def _existe(db: Session, cotizacion_id: str) -> None:
+    cotizaciones.cargar(db, cotizacion_id)
+    # Suelta la conexión: no se retiene una conexión de la BD mientras llega la foto
+    # (una subida lenta no puede agotar el pool del resto de la API).
+    db.commit()
+
+
+def _con_tope(request: Request, maximo: int, limite_foto: int, tiempo_s: float) -> Request:
+    """La misma petición, pero corta con 413 al pasar `maximo` bytes y con 408 si tarda más
+    de `tiempo_s` en llegar.
 
     Sin esto, un envío sin Content-Length (chunked) se escribiría entero a disco antes de
     poder medirlo: Starlette solo limita los campos de texto, no los archivos.
     """
     recibidos = 0
     recibir = request.receive
+    fin = asyncio.get_running_loop().time() + tiempo_s
 
     async def receive():
         nonlocal recibidos
-        mensaje = await recibir()
+        restante = fin - asyncio.get_running_loop().time()
+        try:
+            mensaje = await asyncio.wait_for(recibir(), timeout=max(restante, 0.001))
+        except TimeoutError:
+            raise AppError(408, "subida_lenta", "La foto tardó demasiado en llegar; vuelve a intentarlo") from None
         if mensaje["type"] == "http.request":
             recibidos += len(mensaje.get("body", b""))
             if recibidos > maximo:

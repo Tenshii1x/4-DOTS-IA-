@@ -144,6 +144,8 @@ def registrar_caso(cotizacion_id: str = CotizacionId, db: Session = Depends(get_
 def resolver_revision(
     resolucion: ResolucionRevision, cotizacion_id: str = CotizacionId, db: Session = Depends(get_db)
 ) -> RevisionResuelta:
+    if servicio.liberar_analisis_vencidos(db, cotizacion_id):
+        db.commit()  # un análisis que nunca terminó queda liberado aunque la resolución falle
     resuelta = servicio.resolver_revision(db, cotizacion_id, resolucion)
     db.commit()
     return resuelta

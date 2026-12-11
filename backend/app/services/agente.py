@@ -100,6 +100,14 @@ def crear_cliente_http():
     return None
 
 
+def tiempo_subida_s() -> float:
+    """Tiempo máximo para recibir la foto (AI_UPLOAD_TIMEOUT_S, 60 s por defecto)."""
+    try:
+        return ConfigIA.desde_entorno().timeout_subida_s
+    except ErrorConfiguracion:
+        return 60.0
+
+
 def max_imagen_bytes() -> int:
     try:
         megas = float(os.environ.get("AI_MAX_IMAGE_MB", "10"))
@@ -237,8 +245,14 @@ async def _procesar(datos: bytes, cfg: ConfigIA) -> ImagenProcesada:
         raise AppError(HTTP_POR_ERROR_IMAGEN.get(exc.codigo, 422), exc.codigo, exc.mensaje) from exc
 
 
+def _liberar_vencidos(db: Session, cotizacion_id: str) -> None:
+    """Se guarda de inmediato: un error después (409, 422) no debe devolver el grupo a analyzing."""
+    if cotizaciones.liberar_analisis_vencidos(db, cotizacion_id):
+        db.commit()
+
+
 def _abrir_intento(db: Session, cotizacion_id: str, grupo_id: str) -> tuple[int, str]:
-    cotizaciones.liberar_analisis_vencidos(db, cotizacion_id)
+    _liberar_vencidos(db, cotizacion_id)
     intento = cotizaciones.registrar_intento(db, cotizacion_id, grupo_id)
     tipo_servicio = cotizaciones.cargar(db, cotizacion_id).tipo_servicio.codigo
     db.commit()
@@ -369,7 +383,7 @@ def confirmar(
     if previa is not None:
         return previa, True
     try:
-        cotizaciones.liberar_analisis_vencidos(db, cotizacion_id)
+        _liberar_vencidos(db, cotizacion_id)
         estado = cotizaciones.confirmar_inventario(db, cotizacion_id, confirmacion.inventario)
         cuerpo = estado.model_dump(mode="json")
         _completar(db, cotizacion_id, clave, cuerpo)
