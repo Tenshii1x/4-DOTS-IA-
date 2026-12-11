@@ -1,0 +1,105 @@
+# Roadmap de features de P1 (AI-001 … AI-010)
+
+Total: **570 min + 30 min de contingencia** (10 h). Una rama (`feature/ai-agent`), un commit por feature, sin avanzar sin revisión. Convención de commit: `tipo(ai): descripción`.
+
+| ID | Feature | Min | Depende de |
+|---|---|---|---|
+| AI-001 | Contexto y arquitectura | 30 | — |
+| AI-002 | Inicialización Python, contratos y Mocks | 60 | AI-001 |
+| AI-003 | Laboratorio básico de pruebas | 30 | AI-002 |
+| AI-004 | Procesamiento de imágenes y proveedor de IA | 60 | AI-002, clave API |
+| AI-005 | Registro de consumo y costos | 30 | AI-004 |
+| AI-006 | Reconocimiento y conteo | 60 | AI-004 |
+| AI-007 | Evaluación de evidencia y segunda toma | 60 | AI-006 |
+| AI-008 | Dimensiones, peso e inventario | 60 | AI-006, `buscar_objeto` (P2) |
+| AI-009 | Orquestación e intervención humana | 90 | AI-007, AI-008 |
+| AI-010 | Integración, pruebas y auditoría | 90 | todas, P2/P3 |
+
+> Nota: el consumo básico se registra desde la **primera llamada real** (AI-004) aunque AI-005 no esté completa.
+
+---
+
+## AI-001 — Contexto y arquitectura (30 min) ✅
+- **Objetivo**: documentar contexto, arquitectura MVP, roadmap, dependencias y contratos propuestos.
+- **Alcance**: `docs/ai/*`, `docs/contracts/API_CONTRACTS.md`, `.local-ai/` en `.gitignore`. Sin código ni llamadas externas. Incluye las correcciones COR-001 a COR-006 de la auditoría.
+- **Dependencias**: inspección de repo y ramas de P2/P4.
+- **Aceptación**: documentos coherentes; arquitectura y roadmap definidos; privacidad contemplada; contratos cotejados con el original y con los esquemas de P2, con diferencias abiertas listadas (D-01…D-14) sin afirmar compatibilidad total; reglas de consolidación, segunda toma y rangos de peso documentadas; separación cliente/negocio; sin commits ni llamadas a IA.
+- **Pruebas**: `git diff --check`; revisión manual de enlaces y consistencia.
+- **Commit**: `docs(ai): define contexto, arquitectura y roadmap del agente de IA (AI-001)`
+
+## AI-002 — Inicialización Python, contratos y Mocks (60 min)
+- **Objetivo**: esqueleto del módulo, modelos Pydantic y proveedor Mock determinista.
+- **Alcance**: `backend/app/ai_agents/{config,contracts,providers/base,providers/mock,tools}.py`, escenarios Mock, `requirements-ai*.txt`, estructura de pruebas. `BackendTools` con fake. Si la rama de P2 no está integrada, esquemas locales equivalentes marcados `TODO` para sustituir por `app.schemas.contrato`.
+- **Dependencias**: AI-001; coordinación con P2 sobre `schemas/contrato.py`.
+- **Aceptación**: modelos validan ejemplos CT-002/CT-006; Mock devuelve resultados válidos con `simulado=true`; `AI_PROVIDER` por defecto `mock`; `pytest` verde sin red.
+- **Pruebas**: validación de esquemas (válidos/ inválidos: `0` en lugar de `null`, `repetir` sin motivo), determinismo del Mock, marcado simulado.
+- **Commit**: `feat(ai): contratos Pydantic y proveedor Mock del agente (AI-002)`
+
+## AI-003 — Laboratorio básico de pruebas (30 min)
+- **Objetivo**: página móvil para subir fotos y ver el resultado del agente.
+- **Alcance**: `lab/router.py` + `lab/static/index.html` en `/ai-lab`, `capture="environment"`, insignia MOCK/REAL, JSON, protección por `AI_LAB_TOKEN`, `AI_LAB_ENABLED=false` por defecto. Guía de Cloudflare Tunnel.
+- **Dependencias**: AI-002.
+- **Aceptación**: desde el teléfono (túnel) se sube una foto y se ve la respuesta Mock; sin token → 401; deshabilitado → 404.
+- **Pruebas**: `TestClient` (401/404/200, tamaño máximo), prueba manual móvil.
+- **Commit**: `feat(ai): laboratorio web ligero para pruebas móviles (AI-003)`
+
+## AI-004 — Procesamiento de imágenes y proveedor de IA (60 min)
+- **Objetivo**: pipeline Pillow y primer proveedor real, con decisión documentada.
+- **Alcance**: `images.py`; `providers/gemini.py` (o Qwen si Gemini falla); mini-benchmark acotado (pocas imágenes); pruebas reales controladas; **registro de consumo desde la primera llamada real** en `.local-ai/logs/usage.jsonl`; límites técnicos razonables (solicitudes por cotización, tokens de salida, reintentos, timeout); manejo de errores de conexión, autenticación y cuota; credenciales solo en variables de entorno; decisión registrada en `ARCHITECTURE.md`/`CHANGELOG.md`. Primera llamada real autorizada explícitamente.
+- **Dependencias**: AI-002; clave API en `.env` local; fotos de P4 en `.local-ai/images/`.
+- **Aceptación**: foto grande se reduce y pierde metadatos; salida del modelo validada con Pydantic; cada llamada real deja un registro con tokens/latencia/proveedor; se respetan los límites técnicos; errores de conexión, autenticación y cuota devuelven un error controlado sin exponer credenciales; sin claves en logs.
+- **Pruebas**: Pillow (orientación EXIF, tamaño, tipo inválido, sin GPS); errores simulados de conexión/autenticación/cuota y tope de reintentos; proveedor con cliente simulado (sin red); una prueba manual real marcada `@pytest.mark.live` excluida por defecto.
+- **Commit**: `feat(ai): procesamiento de imágenes y proveedor de visión real (AI-004)`
+
+## AI-005 — Registro de consumo y costos (30 min)
+- **Objetivo**: registro formal del consumo de IA para alimentar el panel del negocio.
+- **Alcance**: `usage.py`, tarifa versionada, `EventoConsumoIA` (CT-006), conexión a `registrar_consumo_ia()`, separación real/simulado. Registra por llamada: proveedor y modelo, tokens de entrada y salida, imágenes procesadas, costo estimado, tiempo de respuesta y estado de la operación; calcula el costo acumulado por cotización. Datos expuestos al panel del negocio, que además **señala cuando faltan registros de costo** y excluye Mock del consumo real.
+- **Dependencias**: AI-004; firma de P2.
+- **Aceptación**: cada llamada deja los siete datos anteriores; acumulado por cotización exacto; `costo=null` si faltan tokens; los registros Mock se distinguen de los reales y no se suman a su costo.
+- **Pruebas**: cálculo de costo y acumulado, llamadas fallidas, separación Mock/real, enmascarado de claves.
+- **Commit**: `feat(ai): registro de consumo y costos de IA (AI-005)`
+
+## AI-006 — Reconocimiento y conteo (60 min)
+- **Objetivo**: detectar objetos visibles y cantidades por grupo.
+- **Alcance**: `recognition.py`, prompt versionado, salida JSON estructurada, normalización de nombres hacia el vocabulario del catálogo, tratamiento de texto del usuario como dato.
+- **Dependencias**: AI-004.
+- **Aceptación**: lista de objetos con cantidad y nivel de confianza; no se inventan objetos no visibles; salida inválida → un reintento y luego `calidad=repetir`/`manual_review`.
+- **Pruebas**: escenarios Mock; fotos reales de referencia (manual); casos límite (0 objetos, 200 objetos).
+- **Commit**: `feat(ai): reconocimiento y conteo de objetos (AI-006)`
+
+## AI-007 — Evaluación de evidencia y segunda toma (60 min)
+- **Objetivo**: decidir si la evidencia basta y pedir la segunda toma cuando corresponda.
+- **Alcance**: `evidence.py`; separa **calidad de imagen** (`calidad`) de **suficiencia de información** (`estado` + acciones); criterios (visibilidad, oclusión, caja cerrada); contador de intentos por grupo (máx. 2; los reintentos técnicos se cuentan aparte); lógica de §6.2 de `ARCHITECTURE.md`: 1.ª insuficiente → otra foto o información complementaria; 2.ª suficiente → actualiza y continúa; 2.ª insuficiente → acciones manuales si resuelven la duda, si no `manual_review`; sin recomendaciones logísticas definitivas con datos indispensables ausentes.
+- **Dependencias**: AI-006.
+- **Aceptación**: tercera toma nunca se pide; en la 2.ª toma no se ofrece `otra_fotografia` ni método `fotografia`; caja cerrada → pregunta de contenido sin inventar; `motivo` obligatorio al repetir; **foto nítida de 5 cajas cerradas → `calidad="ok"` + `estado="awaiting_information"`**; dato indispensable aún desconocido tras la 2.ª toma y la respuesta manual → `manual_review`.
+- **Pruebas**: tabla de decisiones (calidad × suficiencia × intento 1/2); caso de 5 cajas cerradas con calidad `ok`; imagen borrosa vs. información completa; respuesta `desconocido` → `manual_review`; nunca un 3.er intento; invariantes CT-002.
+- **Commit**: `feat(ai): evaluación de evidencia y límite de dos tomas (AI-007)`
+
+## AI-008 — Dimensiones, peso e inventario (60 min)
+- **Objetivo**: completar medidas y pesos por catálogo y consolidar el inventario.
+- **Alcance**: `sizing.py`, `inventory.py`; `buscar_objeto()` (fake hasta que P2 integre); origen de cada dato; **consolidación entre tomas** del mismo grupo según `ARCHITECTURE.md` §6.3 (emparejar, actualizar, mantener, refinar cajas, conflicto → confirmación humana; sin sumar cantidades entre fotos); cajas por contenido (el contenido es atributo, no carga); rangos de peso validados con `PesoRango` de P2 (`estimado` obligatorio, `min`/`max` opcionales).
+- **Dependencias**: AI-006; P2 catálogo (CT-003); P4 datos.
+- **Aceptación**: `catalogo` solo si hubo coincidencia; sin coincidencia → `desconocido` + revisión; peso desconocido = `null` + origen `desconocido`, nunca `0`; `min ≤ estimado ≤ max` cuando existan los extremos; estimado/confirmado/desconocido se distinguen por origen; **escenario de consolidación**: foto 1 (sofá 1, mesa 1, televisor 1, cajas cerradas 5) + foto 2 (cajas con ropa 2, con libros 2, con utensilios 1) ⇒ inventario sofá 1, mesa 1, televisor 1, cajas con ropa 2, con libros 2, con utensilios 1 = **8 objetos, no 13**.
+- **Pruebas** (unitarias de `inventory.py`): coincidencia exacta/sinónimo/ninguna; **escenario de 8 objetos** (aserta total = 8 y que las 5 cajas cerradas ya no existen como línea); objeto previo ausente en la 2.ª foto se mantiene; actualización de atributos con nueva evidencia conservando `id`; misma cantidad repetida no se duplica; conflicto de cantidad → `requiere_revision` sin sumar; cajas de la foto 2 que exceden las desconocidas → confirmación humana; peso `null` vs `0` (el `0` se rechaza); `min > estimado` o `max < estimado` rechazados; `min`/`max` nulos aceptados.
+- **Commit**: `feat(ai): dimensiones, peso e inventario consolidado vía catálogo (AI-008)`
+
+## AI-009 — Orquestación e intervención humana (90 min)
+- **Objetivo**: máquina de estados completa con pausa/reanudación y revisión humana.
+- **Alcance**: `orchestrator.py`, `router.py` (`/analizar`, `/responder`, `/confirmar`; esquemas de CT-001/CT-004 según `API_CONTRACTS.md`), persistencia vía `guardar_estado/recuperar_estado`, invalidación de confirmación al editar, paso a `calcular_cotizacion()`, aplicación de la consolidación de AI-008 en la 2.ª toma sobre el **mismo** `cotizacion_id`, y separación de lo que ve el cliente (flujo `/api/ai`) y el negocio.
+- **Dependencias**: AI-007, AI-008; P2 estado y cálculo; P3 flujo.
+- **Aceptación**: flujo foto → pregunta → respuesta → confirmación → cálculo; reanudación tras reinicio; transiciones inválidas → 409; errores del modelo → `manual_review`/`failed` sin perder datos; **la 2.ª foto del escenario de 8 objetos actualiza la misma cotización (sin cotización duplicada) y deja 8 objetos, no 13**; tras 2 tomas insuficientes no se pide una tercera (`manual_review` si falta algo indispensable); no se emiten recomendaciones logísticas definitivas con datos indispensables ausentes.
+- **Pruebas**: recorridos completos con Mock (`sala_cajas_dos_tomas`) y `BackendTools` fake: foto 1 → `awaiting_information` (`calidad="ok"`, 5 cajas cerradas) → foto 2 → inventario consolidado de 8 objetos → `/confirmar` → una única llamada a `calcular_cotizacion()` y un único caso; reanudación tras reinicio; 409; idempotencia de `/confirmar`; 2.ª toma insuficiente → acciones manuales → `desconocido` → `manual_review`; `/analizar` con un 3.er intento rechazado.
+- **Commit**: `feat(ai): orquestador con pausa, reanudación y revisión humana (AI-009)`
+
+## AI-010 — Integración, pruebas y auditoría (90 min)
+- **Objetivo**: integrar con P2/P3 y auditar costo, seguridad y calidad.
+- **Alcance**: registro del router en `main.py` (coordinado), pruebas extremo a extremo, pruebas reales limitadas, revisión de logs/secretos (`git grep`, escaneo de `.env`), revisión del registro de consumo, README de P1, ensayo de demo móvil.
+- **Dependencias**: todas; P2 y P3 listos.
+- **Aceptación**: demo foto → PDF funcional; consumo total documentado; sin secretos en el repo; laboratorio desactivado por defecto; checklist de auditoría completa.
+- **Pruebas**: suite completa verde sin red; prueba real controlada; revisión de Mock vs real.
+- **Commit**: `test(ai): integración extremo a extremo y auditoría del agente (AI-010)`
+
+---
+
+## Contingencia (30 min)
+Se reserva para: soporte HEIC, ajuste de prompts tras fotos reales de P4, latencia en demo o cambio de proveedor. Si se agota: recortar primero el laboratorio (usar Swagger `/docs`), después la consolidación avanzada; nunca el registro de consumo ni la privacidad.
