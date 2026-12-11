@@ -124,6 +124,70 @@ python3 experiments/ai/evaluacion/evaluar.py --referencia .local-ai/evaluacion/p
 ```
 La procedencia (simulado/real/desconocido) sale de los metadatos del JSON, que son locales: sirven para evitar errores, no certifican autenticidad. Las referencias de P4 son **ilustrativas**: la salida es una comparación (identificados/omitidos/adicionales, cantidades), **sin precisión ni recall**. Para obtener métricas, una persona debe revisar la foto y editar la referencia (`nivel: "verificada"`, `verificada_por`, `fecha_verificacion`). Las fotos (Pexels License) y sus autores constan en `.local-ai/evaluacion/p4/manifiesto.json`.
 
+## Grupo de fotografías, aclaraciones y segunda foto (AI-007) — pruebas manuales
+
+Con el laboratorio iniciado (ver «Iniciar el laboratorio») y conectado en el navegador, marca **«Modo grupo»** en el
+paso 2. El número de toma lo decide el servidor (el selector «Toma» se desactiva) y el estado del grupo vive solo en esta
+pestaña. Cada foto es un análisis; las respuestas a preguntas **no** llaman a ningún proveedor. **«Nuevo grupo»**
+descarta el estado. Panel «4. Grupo de fotografías»: estado resultante, calidad de la evidencia, fotografías usadas y
+restantes, motivo de revisión manual, preguntas con sus controles, inventario consolidado, comparación 1.ª/2.ª,
+fotografías analizadas, respuestas y notas, y el JSON del estado.
+
+### A. Con Mock en modo grupo (sin costo; cualquier imagen sirve, usa dos distintas)
+| # | Prueba | Pasos | Resultado esperado |
+|---|---|---|---|
+| 1 | Caja cerrada no es mala foto | Escenario `sala_cajas`, 1.ª foto | Evidencia `incompleta`, calidad `ok`, estado `awaiting_information`, pregunta `confirmar_contenido` (bloquea). **No** pide otra foto |
+| 2 | Segunda foto sin sumar | Tras 1, escenario `sala_cajas_toma2`, otra imagen | Fotos usadas 2/2, restantes 0. Cajas **5** (no 6 ni 11); sofá/televisor «coincide»; mesa «solo en la 1.ª (se conserva)»; lámpara «solo en la 2.ª (se añade)»; preguntas de cantidad (no bloquean) y de peso de la lámpara |
+| 3 | Sin tercera foto | Tras 2 | «Analizar» queda deshabilitado; con curl, `/grupo/analizar` responde 409 `limite_de_fotos` |
+| 4 | Misma imagen no es otra foto | 1.ª foto y repetir **la misma imagen** como 2.ª | 409 `foto_ya_analizada`; fotos usadas sigue en 1 |
+| 5 | Foto borrosa | Escenario `foto_borrosa` | Evidencia `insuficiente_visual`, calidad `repetir` con motivo, acción `otra_fotografia`; 1 foto usada, 1 restante |
+| 6 | Foto clara sin objetos | Escenario `sin_objetos` | Evidencia `insuficiente_semantica`, acción `otra_fotografia` |
+| 7 | Recuperación | 5 y luego `sala_cajas` (otra imagen) | Desaparece `otra_fotografia`; inventario de la 2.ª foto |
+| 8 | Dos fotos malas | `foto_borrosa` dos veces (imágenes distintas) | Estado `manual_review`, «Motivo de revisión manual» rellenado; sin objetos inventados |
+| 9 | 2.ª foto mala | `sala_cajas` y luego `foto_borrosa` | Inventario de la 1.ª intacto, nota «no fue suficiente», sin `otra_fotografia`; puedes aclarar por texto |
+| 10 | Responder | En 1 escribe «ropa y libros» → «Responder con texto» | La caja muestra el contenido; estado `awaiting_confirmation`; la pregunta no vuelve a aparecer; no se crean objetos |
+| 11 | Desconocido | En 1 pulsa «No lo sé» | Contenido sigue desconocido (no se inventa). Si ya se usaron las 2 fotos (2 antes) → `manual_review` |
+| 12 | Peso manual | En una caja: peso `12.5` → «Responder con peso» | Peso por unidad 12.5, origen `usuario`; fuera de 0,01–5000 kg → error `respuesta_invalida` |
+| 13 | Cajas con contenido | `sala_cajas` y luego `sala_cajas_toma2_contenido` | **8 objetos, no 13**: las cajas con ropa/libros/utensilios no se suman; la pregunta de contenido las menciona |
+| 14 | Posible duplicado | `sala_cajas` y luego `sala_distinta` | «Sofá» ~ «Sofá de tres plazas» = «posible duplicado (a confirmar)»; una sola línea de sofá |
+| 15 | Aclarar cantidad | Escenario `reco_variantes`; en la pregunta del sofá escribe «son 3» o «no sé» | «son 3» fija 3 (origen persona); «no sé» → `manual_review` («no se pudo interpretar») |
+| 16 | Fallo técnico | `sala_cajas`; luego `error_conexion` | Error HTTP del proveedor + «fallo técnico: no consumió fotografía»; fotos usadas sigue en 1; «Reintentos técnicos» = 1. Estado `failed` con motivo (como P2); inventario intacto. Al 3.º fallo acumulado: `manual_review` con «Motivo de revisión manual» y «Analizar» ya no se acepta (429 `reintentos_agotados`) |
+| 17 | Dato de la persona se respeta | Responde contenido en 1 y luego haz `sala_cajas_toma2` | El contenido y la cantidad que diste no cambian |
+
+### B. Proveedor real: NO en modo grupo (COR-009.1)
+El modo grupo es **solo Mock hasta AI-009**: el navegador controla el estado, los ids y los contadores, y así podría reiniciar los
+límites de fotos y las cuotas. Al marcar «Modo grupo» el selector de modelo se fuerza a `mock` y queda bloqueado; si alguien envía
+un modelo real o `confirmar_real` a `/grupo/analizar`, el servidor responde **403 `grupo_solo_mock`** antes de leer la foto,
+reservar consumo o crear el proveedor (nunca lo sustituye por Mock). El análisis real se prueba en **modo individual** (sin «Modo grupo»;
+mismos controles de siempre: confirmación, `AI_LAB_REAL_ENABLED`, tasa, concurrencia, reservas), una foto por vez, y con autorización:
+1. Sin «Modo grupo», elige Gemini (`google/gemini-3.5-flash-lite`) o Qwen y analiza `.local-ai/images/p4/c3/sala-cajas-01/c3-sala-cajas-01-i1-f01.jpg`
+   (tras `python3 experiments/ai/evaluacion/preparar_p4.py`). Aparece el aviso «REAL · La fotografía es buena (calidad ok); falta información, no calidad» y la
+   pregunta de contenido de las cajas; en la 2.ª toma individual no hay comparación (eso es del grupo).
+2. Con la foto de baja calidad `…/c2/dormitorio-01/c2-dormitorio-01-i1-f01.jpg`: si el modelo marca `repetir` verás «REAL · Calidad insuficiente…» con el motivo; si no, es un hallazgo del modelo.
+3. La integración de dos fotos con un modelo real se verifica en AI-009 (backend autoritativo).
+
+### C. Qué debe verse en pantalla (COR-009.3)
+| Escenario | Modo grupo (Mock) | Modo individual (Mock) |
+|---|---|---|
+| `foto_borrosa`, `foto_oscura` | Rojo «RESPUESTA SIMULADA · Fotografía insuficiente (borrosa, oscura o ilegible)» + motivo + la pregunta de otra fotografía | Rojo «SIMULADA · Calidad insuficiente: el agente pide repetir la fotografía» + motivo (no hay segunda foto ni contador) |
+| `sin_objetos` | Rojo «…no se reconoció ningún objeto transportable (insuficiencia semántica)» + pregunta de otra foto | Rojo «…insuficiencia semántica» |
+| `sala_cajas` | Aviso «La fotografía es buena (NO hay que repetirla), pero falta información» y «Responde: …contenido…» | Aviso «La fotografía es buena (calidad ok); falta información, no calidad» + pregunta de contenido |
+| 2 fotos usadas | Contador «Fotografías usadas: 2 de 2 · Restantes: 0», «Analizar» deshabilitado con la explicación, botón «Probar el rechazo de una 3.ª foto» | — |
+| `manual_review` / `failed` | Rojo «REVISIÓN MANUAL…» con el motivo / «FALLO TÉCNICO (no consumió ninguna fotografía)» | — |
+
+**Probar la tercera fotografía (paso a paso):** 1) marca «Modo grupo»; 2) elige una imagen y analiza con `sala_cajas`; 3) elige OTRA imagen
+y analiza con `sala_cajas_toma2` (contador 2 de 2, «Analizar» se deshabilita y aparece la explicación); 4) elige una tercera imagen y pulsa
+**«Probar el rechazo de una 3.ª foto (Mock)»** → error 409 `limite_de_fotos` sin llamar a ningún proveedor; la misma imagen que la 1.ª da 409 `foto_ya_analizada`.
+Para empezar de nuevo, «Nuevo grupo».
+
+### Por curl (opcional)
+```bash
+curl -s -H "X-Lab-Token: $AI_LAB_TOKEN" -F cotizacion_id=COT-1 -F grupo_id=g-1 -F escenario=sala_cajas -F imagen=@foto1.jpg \
+  http://127.0.0.1:7860/grupo/analizar > g1.json          # grupo.estado_grupo es el estado a reenviar en el campo `estado`
+curl -s -H "X-Lab-Token: $AI_LAB_TOKEN" -H 'Content-Type: application/json' http://127.0.0.1:7860/grupo/responder \
+  -d "{\"estado\": $(python3 -c 'import json;print(json.dumps(json.load(open("g1.json"))["grupo"]["estado_grupo"]))'), \"accion_id\": \"act-001\", \"metodo\": \"descripcion\", \"descripcion\": \"ropa\"}"
+```
+
 ## Preparar el entorno (una vez, desde la raíz del repositorio)
 
 ```bash

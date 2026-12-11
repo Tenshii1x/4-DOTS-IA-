@@ -22,3 +22,7 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 pre { overflow:auto; background:#0e1116; color:#e6edf3; padding:10px; border-radius:8px; font-size:.78rem; max-height:360px; }
 details { margin-top:14px; }
 .hidden { display:none !important; } small { color:var(--mut); }
+
+/* AI-007: casilla del modo grupo */
+.check{display:flex;gap:.5rem;align-items:center;font-weight:normal}
+.check input{width:auto}

@@ -36,11 +36,12 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import APIKeyHeader
 import httpx
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import ClientDisconnect
 
+from app.ai_agents import evidencia as evid
 from app.ai_agents.agents import AgenteAnalisis
 from app.ai_agents.config import ConfigIA, ErrorConfiguracion
 from app.ai_agents.consumo import ErrorRegistro
@@ -51,7 +52,7 @@ from app.ai_agents.providers import ErrorProveedor, MockProvider
 from app.ai_agents.providers.mock import ESCENARIOS
 from app.ai_agents.providers.openrouter import OpenRouterProvider
 from app.ai_agents.schemas.analisis import ImagenEntrada, RespuestaAgente, SolicitudAnalisis
-from app.ai_agents.schemas.contrato import FUENTE_CONTRATO
+from app.ai_agents.schemas.contrato import FUENTE_CONTRATO, MetodoRespuesta
 from app.ai_agents.tools import FakeBackendTools
 
 TOKEN_MIN_LEN = 16
@@ -62,10 +63,12 @@ MAX_ARCHIVOS = 1  # partes de archivo por petición multipart
 MAX_CAMPOS = 12  # campos de texto por petición multipart (se usan 9)
 MAX_AUTENTICADAS_POR_MINUTO = 60  # solicitudes autenticadas por minuto, globales (no por IP)
 MAX_CAMPO_BYTES = 4 * 1024  # tamaño máximo de un campo de texto
+MAX_CAMPO_ESTADO_BYTES = 512 * 1024  # AI-007: campo `estado` del grupo (JSON que guarda el navegador; hasta 200 objetos)
+MAX_JSON_GRUPO_BYTES = 512 * 1024  # AI-007: cuerpo de /grupo/responder y /grupo/fallo (llevan el estado del grupo)
 SOBRECARGA_MULTIPART_MB = 1.0  # cuerpo HTTP máximo = foto máxima + esto (por defecto)
 
 _STATIC = Path(__file__).parent / "static"
-_RUTA_SUBIDA = "/analizar"
+_RUTAS_SUBIDA = {"/analizar", "/grupo/analizar"}
 # Lo único accesible sin token: la interfaz (para poder introducir el token), su CSS/JS, la salud y Swagger.
 _RUTAS_PUBLICAS = {"/", "/health", "/static/lab.js", "/static/lab.css", "/docs", "/openapi.json",
                    "/docs/oauth2-redirect"}
@@ -126,7 +129,9 @@ def max_cuerpo_bytes() -> int:
 
 
 def limite_cuerpo(path: str) -> int:
-    return max_cuerpo_bytes() if path == _RUTA_SUBIDA else MAX_JSON_BYTES
+    if path in _RUTAS_SUBIDA:
+        return max_cuerpo_bytes()
+    return MAX_JSON_GRUPO_BYTES if path.startswith("/grupo/") else MAX_JSON_BYTES
 
 
 CONTROLES = ControlesIA()  # tasa, concurrencia y llamadas por cotización (en memoria, un solo proceso)
@@ -354,6 +359,14 @@ async def _error_proveedor(_: Request, exc: ErrorProveedor) -> JSONResponse:
                       headers={"X-Simulado": "true" if exc.simulado else "false"})
 
 
+_HTTP_POR_ERROR_EVIDENCIA = {"grupo_cerrado": 409, "limite_de_fotos": 409, "foto_ya_analizada": 409, "reintentos_agotados": 429}
+
+
+@api.exception_handler(evid.ErrorEvidencia)
+async def _error_evidencia(_: Request, exc: evid.ErrorEvidencia) -> JSONResponse:
+    return error_json(_HTTP_POR_ERROR_EVIDENCIA.get(exc.codigo, 422), exc.codigo, exc.mensaje)
+
+
 @api.exception_handler(ErrorImagen)
 async def _error_imagen(_: Request, exc: ErrorImagen) -> JSONResponse:
     return error_json(_HTTP_POR_ERROR_IMAGEN.get(exc.codigo, 422), exc.codigo, exc.mensaje)
@@ -405,6 +418,13 @@ class RespuestaLab(RespuestaAgente):
     imagen: InfoImagen | None = None
     procesamiento: InfoProcesamientoLab | None = None
     modelo_solicitado: str = "mock"
+
+
+class RespuestaGrupoLab(BaseModel):
+    """AI-007: una fotografía del grupo (`toma`, igual que /analizar) + el estado consolidado del grupo (`grupo`)."""
+
+    toma: RespuestaLab
+    grupo: evid.ResultadoGrupo
 
 
 # --- rutas ----------------------------------------------------------------------------------------------
@@ -487,6 +507,8 @@ async def config() -> dict:
     roles = {cfg.modelo_primario: "primario", cfg.modelo_revision: "revision"}
     return {
         "escenarios": list(ESCENARIOS),  # solo valen con el proveedor Mock
+        "max_fotos_por_grupo": evid.MAX_FOTOS,
+        "modo_grupo_solo_mock": True,  # COR-009.1
         "max_imagen_mb": max_imagen_bytes() / 1024 / 1024,
         "max_cuerpo_mb": max_cuerpo_bytes() / 1024 / 1024,
         "formatos": ["image/jpeg", "image/png", "image/webp"],
@@ -565,7 +587,18 @@ def _texto(form, nombre: str) -> str | None:
     return valor if isinstance(valor, str) and valor else None
 
 
-async def _procesar_formulario(form, response: Response) -> RespuestaLab:
+def _exigir_solo_mock_en_grupo(form) -> None:
+    """COR-009.1: en el laboratorio el estado del grupo, la cotización y los contadores los controla el NAVEGADOR (se pueden editar y
+    así reiniciar límites de fotos y cuotas). Por eso el modo grupo es SOLO Mock hasta AI-009, que usará estado e identidad
+    autoritativos del backend. Una solicitud real se RECHAZA (nunca se sustituye en silencio por Mock) antes de leer la foto,
+    reservar consumo o crear un cliente del proveedor."""
+    modelo = _texto(form, "modelo")
+    if (modelo and modelo != "mock") or _texto(form, "confirmar_real"):
+        raise ErrorLab(403, "grupo_solo_mock", "El modo grupo solo admite el proveedor Mock hasta AI-009 (el estado y los contadores los controla el "
+                       "navegador). Para un análisis real usa el modo individual (sin «Modo grupo»).")
+
+
+async def _procesar_formulario(form, response: Response, estado: "evid.EstadoGrupo | None" = None, en_grupo: bool = False):
     imagen = form.get("imagen")
     if not isinstance(imagen, UploadFile):
         raise HTTPException(422, "Falta el archivo «imagen».")
@@ -573,10 +606,22 @@ async def _procesar_formulario(form, response: Response) -> RespuestaLab:
     if not isinstance(cotizacion_id, str) or not isinstance(grupo_id, str):
         raise HTTPException(422, "Faltan los campos «cotizacion_id» y «grupo_id».")
 
+    if en_grupo:
+        _exigir_solo_mock_en_grupo(form)  # COR-009.1: antes de cualquier otra cosa (ni foto, ni reservas, ni proveedor)
+        # AI-007: el grupo manda; el cliente no elige el número de toma
+        if estado is None:
+            estado = evid.nuevo_estado(cotizacion_id, grupo_id)
+        elif (estado.cotizacion_id, estado.grupo_id) != (cotizacion_id, grupo_id):
+            raise ErrorLab(422, "grupo_distinto", "El estado enviado es de otro grupo o cotización.")
+        if estado.estado.value == "failed" or len(estado.tomas) >= evid.MAX_FOTOS:  # antes de procesar nada
+            evid.verificar_foto_permitida(estado)
+
     # 1. ¿Qué proveedor se pide y está permitido? (antes de gastar CPU en la foto)
     cfg = _config()
     modelo = _texto(form, "modelo") or "mock"
     real = modelo != "mock"
+    if en_grupo and real:  # defensa en profundidad: nunca se llega aquí (ver _exigir_solo_mock_en_grupo)
+        raise ErrorLab(403, "grupo_solo_mock", "El modo grupo solo admite el proveedor Mock hasta AI-009.")
     if real:
         if not cfg.real_habilitado:
             raise ErrorLab(403, "modo_real_deshabilitado", "El análisis real está deshabilitado (AI_LAB_REAL_ENABLED).")
@@ -606,7 +651,7 @@ async def _procesar_formulario(form, response: Response) -> RespuestaLab:
     info = InfoImagen(nombre=nombre, tipo_mime=mime, tamano_bytes=len(datos), sha256=hashlib.sha256(datos).hexdigest())
     try:
         bruto = form.get("intento")
-        intento = int(bruto) if isinstance(bruto, str) and bruto else 1
+        intento = len(estado.tomas) + 1 if en_grupo else int(bruto) if isinstance(bruto, str) and bruto else 1
         solicitud = SolicitudAnalisis(
             cotizacion_id=cotizacion_id,
             grupo_id=grupo_id,
@@ -622,6 +667,9 @@ async def _procesar_formulario(form, response: Response) -> RespuestaLab:
     except ValueError as exc:  # ValueError de int() o pydantic.ValidationError (subclase de ValueError)
         detalle = f"{exc.error_count()} error(es)" if hasattr(exc, "error_count") else "valor no numérico"
         raise HTTPException(422, f"Datos de la solicitud inválidos: {detalle}.") from exc
+
+    if en_grupo:  # la misma imagen ya analizada en el grupo no es una fotografía nueva: se rechaza antes de llamar al proveedor
+        evid.verificar_foto_permitida(estado, info.sha256)
 
     # 3. Controles técnicos del modo real: tasa y concurrencia (la reserva de llamadas la hace el proveedor)
     if real:
@@ -642,5 +690,71 @@ async def _procesar_formulario(form, response: Response) -> RespuestaLab:
             CONTROLES.concurrencia.salir()
 
     response.headers["X-Simulado"] = "false" if real else "true"
-    return RespuestaLab(**resultado.model_dump(), imagen=info,
+    toma = RespuestaLab(**resultado.model_dump(), imagen=info,
                         procesamiento=InfoProcesamientoLab(**procesada.info.como_dict()), modelo_solicitado=modelo)
+    if not en_grupo:
+        return toma
+    grupo = evid.incorporar_toma(estado, resultado, sha256=info.sha256, evidencia_id=solicitud.evidencia_id, accion_id=solicitud.accion_id)
+    return RespuestaGrupoLab(toma=toma, grupo=grupo)
+
+
+@api.post(
+    "/grupo/analizar",
+    response_model=RespuestaGrupoLab,
+    summary="AI-007: analiza la siguiente fotografía de un grupo (máximo 2) y consolida el inventario",
+    description="Igual que /analizar (una foto, mismas validaciones y controles de consumo), más el campo opcional `estado` "
+    "(el JSON `grupo.estado_grupo` de la respuesta anterior). El laboratorio NO guarda nada: el navegador conserva el estado. "
+    "El número de toma lo decide el estado, nunca el cliente; una tercera foto o la misma imagen repetida se rechazan (409) sin llamar al proveedor.",
+    dependencies=[Depends(exigir_autenticado)],
+    openapi_extra=_ESQUEMA_MULTIPART,
+)
+async def analizar_grupo(request: Request, response: Response) -> RespuestaGrupoLab:
+    try:
+        async with request.form(max_files=MAX_ARCHIVOS, max_fields=MAX_CAMPOS, max_part_size=MAX_CAMPO_ESTADO_BYTES) as form:
+            bruto = form.get("estado")
+            estado = None
+            if isinstance(bruto, str) and bruto:
+                try:
+                    estado = evid.EstadoGrupo.model_validate_json(bruto)
+                except ValidationError as exc:
+                    raise ErrorLab(422, "estado_invalido", f"El estado del grupo no es válido ({exc.error_count()} error(es)).") from exc
+            return await _procesar_formulario(form, response, estado, en_grupo=True)
+    except StarletteHTTPException as exc:
+        if exc.status_code == 400:
+            mensaje = str(exc.detail)
+            if "Too many" in mensaje or "exceeded" in mensaje:
+                raise ErrorLab(413, "cuerpo_demasiado_grande", "La petición supera los límites de archivos o campos permitidos.") from exc
+            raise HTTPException(422, "Cuerpo multipart inválido.") from exc
+        raise
+
+
+class SolicitudResponderGrupo(BaseModel):
+    estado: evid.EstadoGrupo
+    accion_id: str
+    metodo: MetodoRespuesta
+    descripcion: str | None = None
+    peso_unitario_kg: float | None = None
+
+
+class SolicitudFalloGrupo(BaseModel):
+    estado: evid.EstadoGrupo | None = None  # sin estado (falló la 1.ª foto): se crea uno con cotizacion_id y grupo_id
+    cotizacion_id: str | None = None
+    grupo_id: str | None = None
+    codigo: str = "fallo_tecnico"
+
+
+@api.post("/grupo/responder", response_model=evid.ResultadoGrupo, summary="AI-007: responde una aclaración (sin fotografía)",
+          dependencies=[Depends(exigir_autenticado)])
+async def responder_grupo(cuerpo: SolicitudResponderGrupo) -> evid.ResultadoGrupo:
+    return evid.responder(cuerpo.estado, cuerpo.accion_id, cuerpo.metodo, cuerpo.descripcion, cuerpo.peso_unitario_kg)
+
+
+@api.post("/grupo/fallo", response_model=evid.ResultadoGrupo, summary="AI-007: registra un fallo técnico (no consume fotografía)",
+          dependencies=[Depends(exigir_autenticado)])
+async def fallo_grupo(cuerpo: SolicitudFalloGrupo) -> evid.ResultadoGrupo:
+    estado = cuerpo.estado
+    if estado is None:
+        if not (cuerpo.cotizacion_id and cuerpo.grupo_id):
+            raise ErrorLab(422, "validacion", "Indica `estado` o bien `cotizacion_id` y `grupo_id`.")
+        estado = evid.nuevo_estado(cuerpo.cotizacion_id, cuerpo.grupo_id)
+    return evid.registrar_fallo_tecnico(estado, cuerpo.codigo[:60])

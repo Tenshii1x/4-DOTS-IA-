@@ -7,6 +7,8 @@
   var cfg = null, resultados = {};
   // Guards contra peticiones simultáneas: una sola conexión y un solo análisis en curso.
   var conectando = false, enviando = false;
+  // AI-007: estado del grupo (JSON que devuelve el servidor; el servidor NO guarda nada) y acción a la que responde la próxima foto.
+  var estadoGrupo = null, accionFoto = null, gruposRestantes = 2;
 
   function txt(tag, text, cls) { var e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }
   function mostrar(el, on) { el.classList.toggle("hidden", !on); }
@@ -61,16 +63,19 @@
     else mostrar(aviso, false);
     actualizarModo();
   }
-  function esReal() { return $("modelo").value !== "mock"; }
+  // COR-009.1: el modo grupo es solo Mock (el servidor también lo exige y rechaza lo contrario con 403).
+  function esReal() { return !modoGrupo() && $("modelo").value !== "mock"; }
   // Solo cambia la interfaz: NUNCA hace una llamada (ni al servidor ni a un proveedor).
   function actualizarModo() {
     var real = esReal();
     mostrar($("c-escenario"), !real); mostrar($("c-rol"), real);
-    var b = $("b-cabecera"); b.textContent = real ? "REAL" : "SIMULADO"; b.className = "badge " + (real ? "real" : "mock");
-    $("aviso-modo").textContent = real
+    var b = $("b-cabecera"); b.textContent = (modoGrupo() ? "MODO GRUPO · " : "") + (real ? "REAL" : "SIMULADO"); b.className = "badge " + (real ? "real" : "mock");
+    $("aviso-modo").textContent = modoGrupo()
+      ? "MODO GRUPO ACTIVO (solo Mock hasta AI-009): hasta 2 fotos por grupo, preguntas, comparación e inventario consolidado. Los objetos NO salen de tu foto y no hay consumo real. Para un análisis real desmarca «Modo grupo»."
+      : real
       ? "Modo REAL: al pulsar Analizar se envía la foto procesada a OpenRouter (" + $("modelo").value + ") y CONSUME API."
-      : "Modo Mock: los objetos que ves no salen de tu foto y no hay consumo real de IA. La foto se valida, se procesa en memoria y no se guarda.";
-    if (!enviando) $("enviar").textContent = real ? "Analizar con IA REAL (consume API)" : "Analizar (simulado)";
+      : "Modo individual (Mock): una sola foto, SIN preguntas de grupo ni segunda foto (para probarlas activa «Modo grupo»). Los objetos que ves no salen de tu foto y no hay consumo real de IA. La foto se valida, se procesa en memoria y no se guarda.";
+    if (!enviando) $("enviar").textContent = (modoGrupo() ? "Grupo: analizar la siguiente foto " : "Analizar ") + (real ? "con IA REAL (consume API)" : "(simulado)");
   }
 
   function elegir(inp) {
@@ -82,13 +87,165 @@
     var img = $("previa"); img.src = urlPrevia; mostrar(img, true);
     $("info-archivo").textContent = "";
     $("info-archivo").appendChild(txt("small", f.name + " · " + (f.size / 1024).toFixed(0) + " KB · " + (f.type || "tipo desconocido")));
-    $("enviar").disabled = enviando;
+    actualizarBoton();
     inp.value = ""; // permite volver a elegir el mismo archivo
   }
 
   function kv(dl, pares) {
     dl.textContent = "";
     pares.forEach(function (p) { dl.appendChild(txt("dt", p[0])); var dd = txt("dd", p[1] === null ? "null" : String(p[1])); if (p[1] === null) dd.className = "null"; dl.appendChild(dd); });
+  }
+
+  function modoGrupo() { return $("modo-grupo").checked; }
+  function sinFotosEnGrupo() { return modoGrupo() && estadoGrupo !== null && gruposRestantes <= 0; }
+
+  function pintarGrupo(g, simulado) {
+    estadoGrupo = g.estado_grupo; gruposRestantes = g.fotos_restantes;
+    var r = g.resultado, b = $("g-badge"); b.textContent = simulado ? "SIMULADO" : "REAL"; b.className = "badge " + (simulado ? "mock" : "real");
+    kv($("g-resumen"), [["Estado resultante", r.estado], ["Calidad de la evidencia", g.nivel_evidencia || "—"],
+      ["Calidad (contrato)", r.calidad + (r.motivo ? " — " + r.motivo : "")], ["Fotografías usadas", g.fotos_usadas + " de 2"],
+      ["Fotografías restantes", g.fotos_restantes], ["Reintentos técnicos (no consumen fotografía)", g.reintentos_tecnicos],
+      ["Motivo de revisión manual", g.motivo_revision || "—"], ["Objetos en el inventario", r.objetos.length],
+      ["Total de unidades", r.objetos.reduce(function (s, o) { return s + o.cantidad; }, 0)]]);
+    // preguntas con su control de respuesta
+    var ac = $("g-acciones"); ac.textContent = "";
+    if (!r.acciones_requeridas.length) ac.appendChild(txt("small", "Nada pendiente."));
+    r.acciones_requeridas.forEach(function (a) {
+      var d = document.createElement("div"); d.className = "banner";
+      d.appendChild(txt("b", a.pregunta));
+      d.appendChild(txt("div", a.id + " · " + a.tipo + " · objeto: " + (a.objeto_id || "—") + " · bloquea cotización: " + (a.bloquea_cotizacion ? "sí" : "no") + " · métodos: " + a.metodos_permitidos.join(", ")));
+      var fila = document.createElement("div"); fila.className = "row row2 gap-top";
+      var txtIn = null, pesoIn = null;
+      if (a.metodos_permitidos.indexOf("descripcion") >= 0) {
+        txtIn = document.createElement("input"); txtIn.type = "text"; txtIn.maxLength = 1000; txtIn.placeholder = "Tu respuesta";
+        txtIn.setAttribute("aria-label", "Respuesta a: " + a.pregunta); fila.appendChild(txtIn);
+        var bt = txt("button", "Responder con texto"); bt.type = "button"; bt.className = "sec";
+        bt.addEventListener("click", function () { responderGrupo(a.id, "descripcion", txtIn.value, null); }); fila.appendChild(bt);
+      }
+      if (a.metodos_permitidos.indexOf("peso_manual") >= 0) {
+        pesoIn = document.createElement("input"); pesoIn.type = "number"; pesoIn.min = "0.01"; pesoIn.max = "5000"; pesoIn.step = "any"; pesoIn.placeholder = "kg por unidad";
+        pesoIn.setAttribute("aria-label", "Peso por unidad (kg)"); fila.appendChild(pesoIn);
+        var bp = txt("button", "Responder con peso"); bp.type = "button"; bp.className = "sec";
+        bp.addEventListener("click", function () { responderGrupo(a.id, "peso_manual", null, pesoIn.value === "" ? null : Number(pesoIn.value)); }); fila.appendChild(bp);
+      }
+      if (a.metodos_permitidos.indexOf("desconocido") >= 0) {
+        var bd = txt("button", "No lo sé / desconocido"); bd.type = "button"; bd.className = "sec";
+        bd.addEventListener("click", function () { responderGrupo(a.id, "desconocido", null, null); }); fila.appendChild(bd);
+      }
+      if (a.metodos_permitidos.indexOf("fotografia") >= 0 && g.fotos_restantes > 0) {
+        var bf = txt("button", "Responder con otra fotografía"); bf.type = "button"; bf.className = "sec";
+        bf.addEventListener("click", function () { accionFoto = a.id; errorBox($("g-error"), "La próxima foto que analices responderá a «" + a.id + "». Elígela arriba y pulsa Analizar."); }); fila.appendChild(bf);
+      }
+      d.appendChild(fila); ac.appendChild(d);
+    });
+    // inventario consolidado
+    var tb = $("g-tabla").tBodies[0]; tb.textContent = "";
+    r.objetos.forEach(function (o) {
+      var tr = document.createElement("tr"), p = o.peso_unitario_kg;
+      tr.appendChild(txt("td", o.id + " · " + o.nombre)); tr.appendChild(txt("td", String(o.cantidad)));
+      tr.appendChild(o.contenido ? txt("td", o.contenido) : txt("td", "desconocido", "null"));
+      tr.appendChild(p ? txt("td", String(p.estimado)) : txt("td", "desconocido (null)", "null")); tr.appendChild(txt("td", o.origen_peso));
+      tr.appendChild(o.requiere_revision ? txt("td", "Sí", "rev") : txt("td", "No")); tb.appendChild(tr);
+    });
+    // primera vs segunda evidencia
+    var tc = $("g-comp").tBodies[0]; tc.textContent = "";
+    var nombresRes = { coincide: "coincide (se cuenta una vez)", solo_primera: "solo en la 1.ª (se conserva)", solo_segunda: "solo en la 2.ª (se añade)",
+      cantidad_distinta: "cantidad distinta (no se suma)", variante_a_confirmar: "posible duplicado (a confirmar)" };
+    if (!g.comparacion.length) { var v = document.createElement("tr"); v.appendChild(txt("td", "Aún no hay segunda fotografía para comparar.", "null")); tc.appendChild(v); }
+    g.comparacion.forEach(function (c) {
+      var tr = document.createElement("tr"); tr.appendChild(txt("td", c.objeto));
+      tr.appendChild(txt("td", c.primera === null ? "—" : String(c.primera))); tr.appendChild(txt("td", c.segunda === null ? "—" : String(c.segunda)));
+      tr.appendChild(txt("td", String(c.consolidado))); tr.appendChild(txt("td", nombresRes[c.resultado] || c.resultado)); tr.appendChild(txt("td", c.accion_id || "—")); tc.appendChild(tr);
+    });
+    var tt = $("g-tomas").tBodies[0]; tt.textContent = "";
+    estadoGrupo.tomas.forEach(function (t) {
+      var tr = document.createElement("tr");
+      [String(t.numero), t.nivel, t.calidad, String(t.objetos_reconocidos), t.modelo || "—", t.simulado === null ? "—" : (t.simulado ? "simulado" : "REAL"), t.motivo || "—"]
+        .forEach(function (x) { tr.appendChild(txt("td", x)); }); tt.appendChild(tr);
+    });
+    var h = $("g-historial"); h.textContent = "";
+    if (!estadoGrupo.respuestas.length && !estadoGrupo.notas.length) h.appendChild(txt("small", "Sin respuestas ni notas todavía."));
+    estadoGrupo.respuestas.forEach(function (x) { h.appendChild(txt("div", "• " + x.accion_id + " (" + x.tipo + ", " + x.metodo + "): " + x.efecto)); });
+    estadoGrupo.notas.forEach(function (n) { h.appendChild(txt("div", "• Nota: " + n)); });
+    $("g-json").textContent = JSON.stringify(g, null, 2);
+    alertaGrupo(g, simulado);
+    mostrar($("grupo"), true); actualizarBoton();
+  }
+
+  async function responderGrupo(accionId, metodo, descripcion, peso) {
+    if (enviando || !estadoGrupo) return;
+    enviando = true; errorBox($("g-error"), "");
+    try {
+      var cuerpo = { estado: estadoGrupo, accion_id: accionId, metodo: metodo };
+      if (descripcion !== null) cuerpo.descripcion = descripcion;
+      if (peso !== null) cuerpo.peso_unitario_kg = peso;
+      var r = await api("/grupo/responder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+      if (r.ok) pintarGrupo(r.json, !esReal()); else errorBox($("g-error"), mensajeError(r));
+    } catch (e) { errorBox($("g-error"), "No se pudo contactar con el servidor."); }
+    finally { enviando = false; actualizarBoton(); }
+  }
+
+  // Un fallo técnico del proveedor NO consume fotografía: se registra en el estado del grupo (máx. 3 seguidos → failed).
+  async function registrarFalloGrupo(codigo) {
+    var cuerpo = estadoGrupo ? { estado: estadoGrupo, codigo: codigo } : { cotizacion_id: $("cot").value.trim(), grupo_id: $("grupo").value.trim(), codigo: codigo };
+    var r = await api("/grupo/fallo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+    if (r.ok) pintarGrupo(r.json, !esReal());
+  }
+
+  function nuevoGrupo() {
+    estadoGrupo = null; accionFoto = null; gruposRestantes = 2; mostrar($("grupo"), false); errorBox($("g-error"), ""); actualizarBoton();
+  }
+  function actualizarBoton() {
+    var b = $("enviar"), grupo = modoGrupo();
+    $("intento").disabled = grupo;         // en modo grupo el número de toma lo decide el servidor
+    $("modelo").disabled = grupo; if (grupo) $("modelo").value = "mock";
+    // Contador SIEMPRE visible en modo grupo: los números los entrega el servidor (esto solo los muestra)
+    var cont = $("g-contador"), max = cfg ? cfg.max_fotos_por_grupo : 2;
+    mostrar(cont, grupo);
+    if (grupo) {
+      var usadas = estadoGrupo ? estadoGrupo.tomas.length : 0;
+      cont.textContent = "MODO GRUPO activo (solo Mock) · Fotografías usadas: " + usadas + " de " + max + " · Restantes: " + (estadoGrupo ? gruposRestantes : max);
+    }
+    var agotado = sinFotosEnGrupo();
+    mostrar($("g-limite"), agotado); mostrar($("g-tercera"), agotado && !!archivo);
+    if (agotado) $("g-limite").textContent = "Análisis adicional deshabilitado: este grupo ya usó sus " + max + " fotografías (máximo del MVP; nunca se pide una tercera). "
+      + "Responde las preguntas pendientes, o pulsa «Nuevo grupo» para empezar otro. Para ver el rechazo del servidor, elige una imagen y pulsa «Probar el rechazo de una 3.ª foto».";
+    if (enviando) return;
+    b.disabled = !archivo || agotado;
+  }
+
+  // Alerta del grupo: solo REPRESENTA lo que decidió el agente (estado, nivel de evidencia, motivo y preguntas); no calcula nada.
+  function alerta(el, nivel, titulo, detalle) {
+    var d = document.createElement("div"); d.className = nivel === "err" ? "err" : "banner"; d.appendChild(txt("b", titulo));
+    if (detalle) d.appendChild(txt("div", detalle));
+    el.appendChild(d);
+  }
+  function alertaGrupo(g, simulado) {
+    var el = $("g-alerta"); el.textContent = "";
+    var r = g.resultado, foto = null, bloqueantes = [];
+    r.acciones_requeridas.forEach(function (a) { if (a.tipo === "otra_fotografia") foto = a; if (a.bloquea_cotizacion && a.tipo !== "otra_fotografia") bloqueantes.push(a.pregunta); });
+    var origen = simulado ? "RESPUESTA SIMULADA (Mock) · " : "RESPUESTA REAL · ";
+    if (r.estado === "manual_review") alerta(el, "err", origen + "REVISIÓN MANUAL: este grupo lo revisa una persona del equipo", g.motivo_revision || r.motivo);
+    else if (r.estado === "failed") alerta(el, "err", origen + "FALLO TÉCNICO (no consumió ninguna fotografía)", r.motivo);
+    if (g.nivel_evidencia === "insuficiente_visual") alerta(el, "err", origen + "Fotografía insuficiente (borrosa, oscura o ilegible)", (r.motivo || "") + (foto ? " → " + foto.pregunta : ""));
+    else if (g.nivel_evidencia === "insuficiente_semantica") alerta(el, "err", origen + "Fotografía clara, pero no se reconoció ningún objeto transportable (insuficiencia semántica)", (r.motivo || "") + (foto ? " → " + foto.pregunta : ""));
+    else if (g.nivel_evidencia === "incompleta") alerta(el, "info", origen + "La fotografía es buena (NO hay que repetirla), pero falta información",
+      bloqueantes.length ? "Responde: " + bloqueantes.join(" · ") : "Revisa las preguntas pendientes (no bloquean).");
+    else if (g.nivel_evidencia === "suficiente") alerta(el, "info", origen + "Evidencia suficiente", "Confirma el inventario consolidado.");
+    var notas = estadoGrupo ? estadoGrupo.notas : [];
+    if (notas.length) alerta(el, "info", "Nota del agente", notas[notas.length - 1]);
+    alerta(el, "info", "Fotografías usadas: " + g.fotos_usadas + " de " + (g.fotos_usadas + g.fotos_restantes) + " · restantes: " + g.fotos_restantes,
+      g.fotos_restantes === 0 ? "Ya no se admiten más fotografías en este grupo (la tercera se rechaza)." : "");
+  }
+  // Modo individual: la misma foto, sin lógica de grupo. Solo se destaca lo que el agente ya devolvió.
+  function alertaToma(j) {
+    var el = $("alerta-toma"); el.textContent = "";
+    var res = j.resultado, simulado = j.meta.simulado, origen = simulado ? "SIMULADA · " : "REAL · ";
+    var contenido = res.acciones_requeridas.filter(function (a) { return a.tipo === "confirmar_contenido"; })[0];
+    if (res.calidad === "repetir") alerta(el, "err", origen + "Calidad insuficiente: el agente pide repetir la fotografía", res.motivo);
+    else if (!res.objetos.length) alerta(el, "err", origen + "Fotografía clara, pero no se reconoció ningún objeto (insuficiencia semántica)", res.motivo || "No hay objetos para el inventario.");
+    else if (contenido) alerta(el, "info", origen + "La fotografía es buena (calidad ok); falta información, no calidad", contenido.pregunta);
+    if (!modoGrupo()) alerta(el, "info", "Modo individual", "Aquí no hay segunda foto ni cuenta de fotografías por grupo; para probarlo activa «Modo grupo» (Mock).");
   }
 
   function pintar(j) {
@@ -114,6 +271,7 @@
       var motivos = {elemento_estructural_o_fijo: "elemento estructural o instalación fija", reflejo: "reflejo", contenido_de_caja: "contenido de caja (ya cuenta la caja)", parte_de_mueble: "parte de un mueble"};
       j.descartados.forEach(function (d) { inc.appendChild(txt("div", "• " + d.nombre + " ×" + d.cantidad + " — " + (motivos[d.motivo] || d.motivo))); });
     }
+    alertaToma(j);
     var total = res.objetos.reduce(function (s, o) { return s + o.cantidad; }, 0);
     kv($("resumen"), [["Estado", res.estado], ["Calidad de la foto", res.calidad], ["Motivo", res.motivo || "—"],
       ["Toma", res.intento + " de 2"], ["Grupo", res.grupo_id], ["Total de objetos", total],
@@ -187,29 +345,40 @@
     tb.appendChild(d);
   }
 
-  async function enviar(ev) {
-    ev.preventDefault();
+  async function enviar(ev, forzar) {
+    if (ev) ev.preventDefault();
     if (!archivo || enviando) return;      // guard: nunca dos análisis a la vez
     var real = esReal(), modelo = $("modelo").value;
     // El análisis real es una acción DELIBERADA: confirmación explícita antes de cada llamada.
     if (real && !window.confirm("Se enviará la foto procesada a OpenRouter (" + modelo + "). Esto CONSUME API y puede tener costo. ¿Continuar?")) return;
     enviando = true;
     errorBox($("error"), ""); mostrar($("resultado"), false);
+    var grupoModo = modoGrupo();
+    if (grupoModo && sinFotosEnGrupo() && !forzar) { enviando = false; return errorBox($("error"), "Este grupo ya usó sus 2 fotografías: responde las preguntas o pulsa «Nuevo grupo»."); }
     var fd = new FormData();
     fd.append("imagen", archivo, archivo.name);
     fd.append("cotizacion_id", $("cot").value.trim());
     fd.append("grupo_id", $("grupo").value.trim());
-    fd.append("intento", $("intento").value);
+    if (!grupoModo) fd.append("intento", $("intento").value);
+    else {
+      if (estadoGrupo) fd.append("estado", JSON.stringify(estadoGrupo));
+      if (accionFoto) fd.append("accion_id", accionFoto);
+    }
     fd.append("modelo", modelo);
     fd.append("evidencia_id", $("evidencia").value.trim());
     if (real) { fd.append("rol", $("rol").value); fd.append("confirmar_real", "true"); }
     else fd.append("escenario", $("escenario").value);
     var btn = $("enviar"); btn.disabled = true; btn.textContent = "Analizando…";
     try {
-      var r = await api("/analizar", { method: "POST", body: fd });
-      if (r.ok) pintar(r.json); else errorBox($("error"), mensajeError(r) + (r.json && r.json.error && r.json.error.detalles ? (r.json.error.detalles.simulado ? "  [resultado simulado]" : "  [llamada real: revisa usage.jsonl]") : ""));
+      var r = await api(grupoModo ? "/grupo/analizar" : "/analizar", { method: "POST", body: fd });
+      if (r.ok && grupoModo) { pintar(r.json.toma); pintarGrupo(r.json.grupo, r.json.toma.meta.simulado); accionFoto = null; }
+      else if (r.ok) pintar(r.json);
+      else if (grupoModo && r.json && r.json.error && /^proveedor_/.test(r.json.error.codigo)) {
+        errorBox($("error"), mensajeError(r) + " — fallo técnico: no consumió fotografía.");
+        try { await registrarFalloGrupo(r.json.error.codigo); } catch (e2) { /* el aviso principal ya se mostró */ }
+      } else errorBox($("error"), mensajeError(r) + (r.json && r.json.error && r.json.error.detalles ? (r.json.error.detalles.simulado ? "  [resultado simulado]" : "  [llamada real: revisa usage.jsonl]") : ""));
     } catch (e) { errorBox($("error"), "No se pudo contactar con el servidor."); }
-    finally { enviando = false; actualizarModo(); btn.disabled = !archivo; }
+    finally { enviando = false; actualizarModo(); actualizarBoton(); }
   }
 
   // --- Consumo IA (AI-005): solo muestra lo que devuelve el servidor (solo textContent) ---
@@ -298,6 +467,9 @@
   $("f-camara").addEventListener("change", function () { elegir(this); });
   $("f-galeria").addEventListener("change", function () { elegir(this); });
   $("form").addEventListener("submit", enviar);
+  $("modo-grupo").addEventListener("change", function () { actualizarModo(); actualizarBoton(); });
+  $("g-nuevo").addEventListener("click", nuevoGrupo);
+  $("g-tercera").addEventListener("click", function () { enviar(null, true); });
   $("modelo").addEventListener("change", actualizarModo);   // solo cambia la interfaz; no llama a nada
   // Al abandonar o cerrar la página se libera la vista previa (pagehide cubre también el caché de páginas del móvil).
   window.addEventListener("pagehide", liberarPrevia);
