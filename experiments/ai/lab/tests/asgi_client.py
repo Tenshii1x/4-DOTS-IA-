@@ -52,10 +52,11 @@ class ClienteASGI:
         return self.solicitar("POST", url, **kw)
 
     def solicitar(self, method, url, *, headers=None, json=None, data=None, files=None, content=None,
-                  chunks=None, content_length=_SIN_CAMBIO, desconectar_tras=None) -> Respuesta:
+                  chunks=None, content_length=_SIN_CAMBIO, desconectar_tras=None, bloquear_tras=None) -> Respuesta:
         """chunks: tamaño de fragmento en bytes (o lista de bytes) en que se entrega el cuerpo.
         content_length: None quita la cabecera; un entero la falsea; sin indicar, la correcta.
-        desconectar_tras: número de fragmentos tras los cuales el cliente se desconecta."""
+        desconectar_tras: número de fragmentos tras los cuales el cliente se desconecta.
+        bloquear_tras: tras N fragmentos el cliente deja de enviar (sin cerrar): simula un cliente lento."""
         peticion = httpx.Request(method, "http://testserver" + url, headers=headers, json=json, data=data,
                                  files=files, content=content)
         cuerpo = peticion.read()
@@ -80,14 +81,16 @@ class ClienteASGI:
             "headers": [(k.lower().encode(), v.encode()) for k, v in cabeceras.items()],
         }
         self.traza = Traza(chunks_totales=len(partes))
-        return asyncio.run(self._ejecutar(scope, partes, desconectar_tras))
+        return asyncio.run(self._ejecutar(scope, partes, desconectar_tras, bloquear_tras))
 
-    async def _ejecutar(self, scope, partes, desconectar_tras) -> Respuesta:
+    async def _ejecutar(self, scope, partes, desconectar_tras, bloquear_tras=None) -> Respuesta:
         traza, indice = self.traza, 0
 
         async def receive():
             nonlocal indice
             traza.receive_llamadas += 1
+            if bloquear_tras is not None and indice >= bloquear_tras:
+                await asyncio.sleep(3600)  # el cliente no envía más ni se desconecta
             if indice >= len(partes) or (desconectar_tras is not None and indice >= desconectar_tras):
                 return {"type": "http.disconnect"}
             chunk = partes[indice]

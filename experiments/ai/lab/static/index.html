@@ -10,8 +10,8 @@
 </head>
 <body>
 <main>
-  <h1>Laboratorio del agente de IA <span class="badge mock">SIMULADO</span></h1>
-  <div class="banner">Solo proveedor Mock: los objetos que ves <b>no</b> salen de tu foto y no hay consumo real de IA. La foto se valida, se analiza en memoria y no se guarda.</div>
+  <h1>Laboratorio del agente de IA <span id="b-cabecera" class="badge mock">SIMULADO</span></h1>
+  <div id="aviso-modo" class="banner">Modo Mock: los objetos que ves <b>no</b> salen de tu foto y no hay consumo real de IA. La foto se valida, se procesa en memoria y no se guarda.</div>
 
   <section class="card" id="acceso">
     <h2>1. Acceso</h2>
@@ -31,8 +31,13 @@
       <div><label for="grupo">Grupo de objetos</label><input id="grupo" required maxlength="60" value="sala-01"></div>
       <div><label for="intento">Toma (máx. 2 por grupo)</label>
         <select id="intento"><option value="1">1.ª toma</option><option value="2">2.ª toma</option></select></div>
-      <div><label for="escenario">Escenario Mock</label><select id="escenario"></select></div>
+      <div><label for="modelo">Proveedor / modelo</label><select id="modelo"></select></div>
+      <div id="c-escenario"><label for="escenario">Escenario Mock</label><select id="escenario"></select></div>
+      <div id="c-rol" class="hidden"><label for="rol">Rol de la llamada (trazabilidad)</label>
+        <select id="rol"><option value="comparacion">comparación experimental</option><option value="primario">análisis primario</option><option value="revision">análisis de revisión</option></select></div>
+      <div id="c-evidencia"><label for="evidencia">Evidencia (opcional: si se omite, se deriva de la foto)</label><input id="evidencia" maxlength="60" placeholder="auto"></div>
     </div>
+    <div id="estado-real" class="banner hidden"></div>
     <label>Imagen</label>
     <div class="row row2">
       <button class="sec" type="button" id="b-camara">📷 Tomar foto</button>
@@ -43,7 +48,8 @@
     <input id="f-galeria" type="file" accept="image/jpeg,image/png,image/webp" class="hidden">
     <img id="previa" class="hidden" alt="Vista previa de la fotografía seleccionada">
     <div id="info-archivo"><small>Ninguna imagen seleccionada.</small></div>
-    <div class="gap-top-lg"><button id="enviar" type="submit" disabled>Analizar (simulado)</button></div>
+    <div class="gap-top-lg"><button id="enviar" type="submit" disabled>Analizar (simulado)</button>
+      <small>Cambiar de modelo o elegir una foto <b>no</b> hace ninguna llamada: solo este botón.</small></div>
   </form>
 
   <div id="error" class="err hidden" role="alert"></div>
@@ -51,13 +57,22 @@
   <section id="resultado" class="card hidden">
     <h2>3. Resultado <span id="b-modo" class="badge mock">SIMULADO</span></h2>
     <dl class="kv" id="resumen"></dl>
+    <h2 class="sep">Procesamiento de la imagen</h2>
+    <dl class="kv" id="proc"></dl>
     <h2 class="sep">Objetos</h2>
     <div class="tablewrap"><table id="tabla"><thead><tr><th>Objeto</th><th>Cant.</th><th>Medidas (cm)</th><th>Peso unit. (kg)</th><th>Origen</th><th>Revisar</th></tr></thead><tbody></tbody></table></div>
     <h2 class="sep">Información pendiente</h2>
     <div id="acciones"></div>
+    <div id="incertidumbres"></div>
     <h2 class="sep">Consumo del proveedor</h2>
     <dl class="kv" id="consumo"></dl>
     <details><summary>JSON completo</summary><pre id="json"></pre></details>
+  </section>
+
+  <section id="comparacion" class="card hidden">
+    <h2>Comparación (misma foto, en memoria)</h2>
+    <small>Se conserva el último resultado de cada modelo mientras no cambies de foto. No se guarda nada en disco ni en el navegador.</small>
+    <div class="tablewrap"><table id="tabla-comp"></table></div>
   </section>
 </main>
 </body>

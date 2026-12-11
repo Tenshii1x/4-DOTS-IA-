@@ -43,13 +43,15 @@ Total: **570 min + 30 min de contingencia** (10 h). Una rama (`feature/ai-agent`
 - **Pruebas**: `TestClient` (401/404/200, tamaño máximo), prueba manual móvil.
 - **Commit**: `feat(ai): laboratorio web ligero para pruebas móviles (AI-003)`
 
-## AI-004 — Procesamiento de imágenes y proveedor de IA (60 min)
-- **Objetivo**: pipeline Pillow y primer proveedor real, con decisión documentada.
-- **Alcance**: `images.py`; `providers/gemini.py` (o Qwen si Gemini falla); mini-benchmark acotado (pocas imágenes); pruebas reales controladas; **registro de consumo desde la primera llamada real** en `.local-ai/logs/usage.jsonl`; límites técnicos razonables (solicitudes por cotización, tokens de salida, reintentos, timeout); manejo de errores de conexión, autenticación y cuota; credenciales solo en variables de entorno; decisión registrada en `ARCHITECTURE.md`/`CHANGELOG.md`. Primera llamada real autorizada explícitamente.
-- **Dependencias**: AI-002; clave API en `.env` local; fotos de P4 en `.local-ai/images/`.
-- **Aceptación**: foto grande se reduce y pierde metadatos; salida del modelo validada con Pydantic; cada llamada real deja un registro con tokens/latencia/proveedor; se respetan los límites técnicos; errores de conexión, autenticación y cuota devuelven un error controlado sin exponer credenciales; sin claves en logs.
-- **Pruebas**: Pillow (orientación EXIF, tamaño, tipo inválido, sin GPS); errores simulados de conexión/autenticación/cuota y tope de reintentos; proveedor con cliente simulado (sin red); una prueba manual real marcada `@pytest.mark.live` excluida por defecto.
-- **Commit**: `feat(ai): procesamiento de imágenes y proveedor de visión real (AI-004)`
+## AI-004 — Procesamiento de imágenes e integración con OpenRouter (60 min) ✅ (pendiente de auditoría y de primera prueba real)
+- **Objetivo**: procesar fotos con seguridad y conectar el laboratorio a OpenRouter (una API Key, varios modelos), con Mock por defecto.
+- **Alcance implementado**: `imagenes.py` (Pillow); `providers/openrouter.py` (HTTPX asíncrono, JSON Schema estricto, prompt versionado, `require_parameters`, sin fallbacks); `config.py`, `controles.py`, `consumo.py` (registro `usage.jsonl` por intento con rol/reintento); selector de modelos, confirmación explícita, procesamiento, tokens, costo, latencia, incertidumbres y comparación manual en memoria en el laboratorio; plazo de recepción, límite global de solicitudes, concurrencia y llamadas por cotización.
+- **COR-002/COR-003**: validación semántica del libro de consumo y aislamiento del entorno de las pruebas (ARCHITECTURE §13.5).
+- **COR-001**: reserva persistente antes de cada llamada real y resultado asociado (ARCHITECTURE §13.5).
+- **Anexo y ajustes AJ-001…AJ-006**: roles `AI_PRIMARY_MODEL=google/gemini-3.5-flash-lite` y `AI_REVIEW_MODEL=qwen/qwen3.8-flash` (configurables), razonamiento por modelo, clasificación de contenedores, evidencia derivada de la foto y atribución; `AI_CASCADE_ENABLED` reservada. Las reglas de escalamiento están documentadas (ARCHITECTURE §13.3), **no implementadas**.
+- **Fuera de alcance (features posteriores)**: optimización del reconocimiento (AI-006), suficiencia de evidencia/segunda toma (AI-007), dimensiones/pesos/consolidación (AI-008), agregación y consulta de consumo (AI-005).
+- **Pruebas**: todas con transporte simulado, sin red ni consumo. **La primera llamada real requiere autorización expresa de P1** (procedimiento en `experiments/ai/lab/README.md`).
+- **Commit sugerido**: `feat(ai): procesamiento de imágenes e integración con OpenRouter (AI-004)`
 
 ## AI-005 — Registro de consumo y costos (30 min)
 - **Objetivo**: registro formal del consumo de IA para alimentar el panel del negocio.

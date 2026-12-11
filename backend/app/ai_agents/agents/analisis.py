@@ -4,8 +4,11 @@ NO implementa todavía consolidación entre tomas, evidencia, estimación de pes
 (AI-006…AI-009). Solo convierte las detecciones de UNA toma en líneas de inventario y registra qué falta.
 """
 
-from app.ai_agents.providers.base import VisionProvider
-from app.ai_agents.schemas.analisis import RespuestaAgente, SolicitudAnalisis
+from typing import Any
+
+from app.ai_agents.clasificacion import pregunta_contenido_procede
+from app.ai_agents.imagenes import ImagenProcesada
+from app.ai_agents.schemas.analisis import RespuestaAgente, RespuestaProvider, SolicitudAnalisis
 from app.ai_agents.schemas.contrato import (
     AccionRequerida,
     Estado,
@@ -18,14 +21,19 @@ from app.ai_agents.tools.base import BackendTools
 
 
 class AgenteAnalisis:
-    def __init__(self, proveedor: VisionProvider, herramientas: BackendTools):
+    def __init__(self, proveedor: Any, herramientas: BackendTools):
         self._proveedor = proveedor
         self._herramientas = herramientas
 
     def analizar(self, solicitud: SolicitudAnalisis) -> RespuestaAgente:
         """Lanza ErrorProveedor si el proveedor falla; el llamador decide cómo responder."""
-        respuesta = self._proveedor.analizar(solicitud)
+        return self._construir(solicitud, self._proveedor.analizar(solicitud))
 
+    async def analizar_async(self, solicitud: SolicitudAnalisis, imagen: ImagenProcesada) -> RespuestaAgente:
+        """Proveedor real: await de su corrutina (los endpoints nunca bloquean el bucle de eventos)."""
+        return self._construir(solicitud, await self._proveedor.analizar_async(solicitud, imagen))
+
+    def _construir(self, solicitud: SolicitudAnalisis, respuesta: RespuestaProvider) -> RespuestaAgente:
         objetos: list[ObjetoInventario] = []
         acciones: list[AccionRequerida] = []
         for deteccion in respuesta.detecciones:
@@ -38,7 +46,9 @@ class AgenteAnalisis:
                 contenido=deteccion.contenido,
             )
             linea = self._herramientas.enriquecer_objeto(linea)
-            if deteccion.cerrada and linea.contenido is None:
+            # AJ-003: la pregunta de contenido solo procede para cajas de mudanza, decida lo que decida el modelo.
+            # Un archivador, una torre de PC o una maleta marcados como «cerrados» NO generan `confirmar_contenido`.
+            if deteccion.cerrada and linea.contenido is None and pregunta_contenido_procede(deteccion.nombre, deteccion.categoria):
                 # No se inventa el contenido de una caja cerrada: se pregunta.
                 linea = linea.model_copy(update={"requiere_revision": True})
                 acciones.append(self._accion_contenido(solicitud, linea, len(acciones) + 1))
@@ -55,7 +65,8 @@ class AgenteAnalisis:
             objetos=objetos,
             acciones_requeridas=acciones,
         )
-        return RespuestaAgente(resultado=resultado, meta=respuesta.meta, consumo=respuesta.consumo)
+        return RespuestaAgente(resultado=resultado, meta=respuesta.meta, consumo=respuesta.consumo,
+                               incertidumbres=respuesta.incertidumbres)
 
     @staticmethod
     def _accion_contenido(solicitud: SolicitudAnalisis, linea: ObjetoInventario, n: int) -> AccionRequerida:

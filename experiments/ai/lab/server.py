@@ -1,23 +1,30 @@
-"""Laboratorio de desarrollo del agente de IA (AI-003): FastAPI independiente, solo Mock.
+"""Laboratorio de desarrollo del agente de IA (AI-003/AI-004): FastAPI independiente.
 
-NO forma parte de `backend/app/main.py` de P2. Sin proveedores reales ni credenciales de IA.
+NO forma parte de `backend/app/main.py` de P2. Mock por defecto; el análisis REAL (OpenRouter) está deshabilitado
+salvo AI_LAB_REAL_ENABLED=true, exige OPENROUTER_API_KEY en el entorno del servidor (nunca llega al navegador),
+un modelo de AI_ALLOWED_MODELS y una confirmación explícita (`confirmar_real=true`) en cada análisis.
 
 Orden de defensa de cada petición (middleware ASGI puro `GuardiaLab`, ANTES de que FastAPI lea el cuerpo):
   1. Laboratorio deshabilitado (defecto)  -> 404 (solo /health sigue disponible).
   2. Ruta no pública sin token válido     -> 401; demasiados fallos -> 429. No se lee ni parsea el cuerpo.
+  2b. Límite de solicitudes autenticadas por minuto (global, no por IP) -> 429, también antes de leer el cuerpo.
   3. Límite del cuerpo HTTP completo      -> 413. Por `Content-Length` (rechazo sin leer nada) y contando los
                                             bytes realmente recibidos (sin Content-Length, fragmentado o con
                                             Content-Length falso); se corta la recepción al superar el límite.
-  4. FastAPI: el multipart se parsea con límite de archivos/campos y se valida cada foto (firma y tamaño).
+     Además, plazo total para RECIBIR el cuerpo (AI_UPLOAD_TIMEOUT_S) -> 408.
+  4. FastAPI: el multipart se parsea con límite de archivos/campos; la foto se valida y procesa con Pillow
+     (hilo aparte) y, solo en modo real, pasa por los controles de tasa/concurrencia/llamadas por cotización.
 Las fotos se analizan en memoria y NO se guardan; los archivos temporales de Starlette se cierran siempre.
 Escucha en 127.0.0.1; el túnel lo inicia la persona, nunca este código.
 """
 
+import asyncio
 import hashlib
 import json
 import os
 import secrets
 import time
+import uuid
 from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -26,14 +33,19 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import APIKeyHeader
+import httpx
 from pydantic import BaseModel
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import ClientDisconnect
 
 from app.ai_agents.agents import AgenteAnalisis
+from app.ai_agents.config import ConfigIA, ErrorConfiguracion
+from app.ai_agents.controles import ControlesIA, VentanaDeslizante
+from app.ai_agents.imagenes import ErrorImagen, procesar_imagen_async
 from app.ai_agents.providers import ErrorProveedor, MockProvider
 from app.ai_agents.providers.mock import ESCENARIOS
+from app.ai_agents.providers.openrouter import OpenRouterProvider
 from app.ai_agents.schemas.analisis import ImagenEntrada, RespuestaAgente, SolicitudAnalisis
 from app.ai_agents.schemas.contrato import FUENTE_CONTRATO
 from app.ai_agents.tools import FakeBackendTools
@@ -43,7 +55,8 @@ MAX_FALLOS_POR_MINUTO = 10
 VENTANA_FALLOS_S = 60
 MAX_JSON_BYTES = 64 * 1024  # cuerpo máximo de cualquier ruta que no sube fotos
 MAX_ARCHIVOS = 1  # partes de archivo por petición multipart
-MAX_CAMPOS = 8  # campos de texto por petición multipart (se usan 5)
+MAX_CAMPOS = 12  # campos de texto por petición multipart (se usan 9)
+MAX_AUTENTICADAS_POR_MINUTO = 60  # solicitudes autenticadas por minuto, globales (no por IP)
 MAX_CAMPO_BYTES = 4 * 1024  # tamaño máximo de un campo de texto
 SOBRECARGA_MULTIPART_MB = 1.0  # cuerpo HTTP máximo = foto máxima + esto (por defecto)
 
@@ -60,7 +73,15 @@ _HTTP_POR_TIPO = {
     "cuota": 429,
     "respuesta_invalida": 503,
     "escenario_desconocido": 422,
+    "timeout": 504,
+    "solicitud_invalida": 502,  # OpenRouter rechazó lo que enviamos: no es culpa del usuario
+    "servidor": 502,
+    "registro_no_confiable": 503,
+    "limite_llamadas": 429,
+    "modelo_no_autorizado": 422,
+    "credenciales_ausentes": 503,
 }
+_HTTP_POR_ERROR_IMAGEN = {"imagen_dimensiones_excesivas": 413, "imagen_pixeles_excesivos": 413}
 _CABECERAS_SEGURIDAD = {
     b"cache-control": b"no-store",
     b"x-content-type-options": b"nosniff",
@@ -103,6 +124,29 @@ def limite_cuerpo(path: str) -> int:
     return max_cuerpo_bytes() if path == _RUTA_SUBIDA else MAX_JSON_BYTES
 
 
+CONTROLES = ControlesIA()  # tasa, concurrencia y llamadas por cotización (en memoria, un solo proceso)
+_solicitudes = VentanaDeslizante(60.0)  # solicitudes autenticadas por minuto
+
+
+def _config() -> ConfigIA:
+    try:
+        return ConfigIA.desde_entorno()
+    except ErrorConfiguracion as exc:  # solo nombra variables; nunca valores
+        raise ErrorLab(503, "configuracion_invalida", str(exc)) from exc
+
+
+def _timeout_subida() -> float:
+    try:
+        return ConfigIA.desde_entorno().timeout_subida_s
+    except ErrorConfiguracion:
+        return 60.0
+
+
+def crear_cliente_http() -> httpx.AsyncClient | None:
+    """Punto de sustitución para pruebas (transporte simulado). None = el proveedor crea su cliente HTTPX."""
+    return None
+
+
 def validar_configuracion() -> None:
     """Falla cerrado: habilitado con configuración insegura o incoherente no arranca."""
     if not lab_habilitado():
@@ -115,6 +159,7 @@ def validar_configuracion() -> None:
         raise RuntimeError("AI_MAX_IMAGE_MB y AI_MAX_BODY_MB deben ser números.") from exc
     if imagen <= 0 or cuerpo <= imagen:
         raise RuntimeError("AI_MAX_BODY_MB debe ser mayor que AI_MAX_IMAGE_MB (la foto cabe dentro del cuerpo).")
+    ConfigIA.desde_entorno()  # falla cerrado ante valores AI_* inválidos o modelos fuera de AI_ALLOWED_MODELS
 
 
 # --- autenticación: UNA sola comprobación, en el middleware, antes de leer el cuerpo --------------------
@@ -189,6 +234,11 @@ class GuardiaLab:
                 return await _responder(send_seguro, *rechazo, extra=extra)
             scope[_CLAVE_AUTENTICADO] = True
 
+            if not _solicitudes.intentar(MAX_AUTENTICADAS_POR_MINUTO):  # tasa de solicitudes autenticadas
+                return await _responder(send_seguro, 429, "limite_de_uso",
+                                        "Demasiadas solicitudes. Espera un minuto.",
+                                        ((b"retry-after", str(VENTANA_FALLOS_S).encode()),))
+
         limite = limite_cuerpo(path)
         declarado = _content_length(headers)
         if declarado is not None and declarado > limite:  # rechazo sin leer ni un byte
@@ -196,27 +246,39 @@ class GuardiaLab:
                                     f"El cuerpo supera el máximo de {limite / 1024 / 1024:g} MB.",
                                     ((b"connection", b"close"),))
 
-        estado = {"recibidos": 0, "rechazado": False, "respondimos_413": False, "app_respondio": False}
+        estado = {"recibidos": 0, "rechazado": False, "respondimos": False, "app_respondio": False,
+                  "completo": False}
+        plazo = asyncio.get_running_loop().time() + _timeout_subida()
+
+        async def cortar(status: int, codigo: str, mensaje: str) -> None:
+            """Responde UNA vez (si la app no lo hizo) y marca la petición como rechazada."""
+            estado["rechazado"] = True
+            if not estado["app_respondio"] and not estado["respondimos"]:
+                estado["respondimos"] = True
+                await _responder(send_seguro, status, codigo, mensaje, ((b"connection", b"close"),))
 
         async def receive_limitado():
             if estado["rechazado"]:
                 return {"type": "http.disconnect"}
-            mensaje = await receive()
+            try:
+                if estado["completo"]:
+                    mensaje = await receive()
+                else:  # plazo TOTAL para recibir el cuerpo (cliente lento / slowloris de cuerpo)
+                    mensaje = await asyncio.wait_for(receive(), max(0.001, plazo - asyncio.get_running_loop().time()))
+            except asyncio.TimeoutError:
+                await cortar(408, "tiempo_de_recepcion_agotado", "No se recibió la petición a tiempo.")
+                return {"type": "http.disconnect"}
             if mensaje["type"] == "http.request":
                 estado["recibidos"] += len(mensaje.get("body", b""))
+                estado["completo"] = not mensaje.get("more_body", False)
                 if estado["recibidos"] > limite:  # cuenta bytes reales: cubre sin/falso Content-Length y chunked
-                    estado["rechazado"] = True
-                    if not estado["app_respondio"]:
-                        estado["respondimos_413"] = True
-                        await _responder(send_seguro, 413, "cuerpo_demasiado_grande",
-                                         f"El cuerpo supera el máximo de {limite / 1024 / 1024:g} MB.",
-                                         ((b"connection", b"close"),))
+                    await cortar(413, "cuerpo_demasiado_grande", f"El cuerpo supera el máximo de {limite / 1024 / 1024:g} MB.")
                     return {"type": "http.disconnect"}  # corta la lectura: la app ya no recibe más bytes
             return mensaje
 
         async def send_app(mensaje):
-            if estado["respondimos_413"]:
-                return  # ya respondimos 413: se descarta lo que intente enviar la app (evita duplicados)
+            if estado["respondimos"]:
+                return  # ya respondimos nosotros: se descarta lo que intente enviar la app (evita duplicados)
             if mensaje["type"] == "http.response.start":
                 estado["app_respondio"] = True
             await send_seguro(mensaje)
@@ -227,7 +289,7 @@ class GuardiaLab:
             pass  # el cliente (o nuestro corte) cerró la conexión: no es un error del servidor
         except Exception:
             if not estado["rechazado"]:
-                raise  # un fallo real sigue llegando al servidor; el derivado de nuestro 413 se absorbe
+                raise  # un fallo real sigue llegando al servidor; el derivado de nuestro corte se absorbe
 
 
 @asynccontextmanager
@@ -280,18 +342,23 @@ async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
 
 @api.exception_handler(ErrorProveedor)
 async def _error_proveedor(_: Request, exc: ErrorProveedor) -> JSONResponse:
-    detalles: dict = {"simulado": True}
+    detalles: dict = {"simulado": exc.simulado}
     if exc.consumo is not None:
         detalles["consumo"] = exc.consumo.model_dump(mode="json")
     return error_json(_HTTP_POR_TIPO[exc.tipo], f"proveedor_{exc.tipo}", exc.mensaje, detalles,
-                      headers={"X-Simulado": "true"})
+                      headers={"X-Simulado": "true" if exc.simulado else "false"})
+
+
+@api.exception_handler(ErrorImagen)
+async def _error_imagen(_: Request, exc: ErrorImagen) -> JSONResponse:
+    return error_json(_HTTP_POR_ERROR_IMAGEN.get(exc.codigo, 422), exc.codigo, exc.mensaje)
 
 
 async def get_agente() -> AgenteAnalisis:
     return AgenteAnalisis(MockProvider(), FakeBackendTools())
 
 
-# --- imágenes (validación ligera; el procesamiento con Pillow llega en AI-004) --------------------------
+# --- imágenes: prefiltro por firma (barato, antes de decodificar) y procesamiento con Pillow -------------
 
 
 def tipo_por_firma(datos: bytes) -> str | None:
@@ -311,10 +378,28 @@ class InfoImagen(BaseModel):
     sha256: str
 
 
+class InfoProcesamientoLab(BaseModel):
+    formato_original: str
+    ancho_original: int
+    alto_original: int
+    bytes_originales: int
+    ancho_final: int
+    alto_final: int
+    bytes_finales: int
+    formato_final: str
+    orientacion_corregida: bool
+    redimensionada: bool
+    metadatos_eliminados: bool
+    calidad_jpeg: int
+    tiempo_ms: int
+
+
 class RespuestaLab(RespuestaAgente):
-    """Respuesta del laboratorio: el resultado del agente + qué foto se recibió (no se guarda)."""
+    """Respuesta del laboratorio: el resultado del agente + qué foto se recibió y cómo se procesó (no se guarda)."""
 
     imagen: InfoImagen | None = None
+    procesamiento: InfoProcesamientoLab | None = None
+    modelo_solicitado: str = "mock"
 
 
 # --- rutas ----------------------------------------------------------------------------------------------
@@ -322,7 +407,8 @@ class RespuestaLab(RespuestaAgente):
 
 @api.get("/health", summary="Estado del laboratorio (siempre disponible, sin datos sensibles)")
 async def health() -> dict:
-    return {"estado": "ok", "servicio": "ai-lab", "habilitado": lab_habilitado(), "simulado": True}
+    real = os.environ.get("AI_LAB_REAL_ENABLED", "false").strip().lower() == "true"
+    return {"estado": "ok", "servicio": "ai-lab", "habilitado": lab_habilitado(), "simulado": not real}
 
 
 @api.get("/", response_class=HTMLResponse, include_in_schema=False)
@@ -341,15 +427,24 @@ async def lab_css() -> Response:
     return Response((_STATIC / "lab.css").read_text(encoding="utf-8"), media_type="text/css")
 
 
-@api.get("/config", summary="Datos para la interfaz (escenarios y límites)", dependencies=[Depends(exigir_autenticado)])
+@api.get("/config", summary="Datos para la interfaz (escenarios, modelos y límites)", dependencies=[Depends(exigir_autenticado)])
 async def config() -> dict:
+    cfg = _config()
+    roles = {cfg.modelo_primario: "primario", cfg.modelo_revision: "revision"}
     return {
-        "escenarios": list(ESCENARIOS),
+        "escenarios": list(ESCENARIOS),  # solo valen con el proveedor Mock
         "max_imagen_mb": max_imagen_bytes() / 1024 / 1024,
         "max_cuerpo_mb": max_cuerpo_bytes() / 1024 / 1024,
         "formatos": ["image/jpeg", "image/png", "image/webp"],
         "contrato": FUENTE_CONTRATO,
-        "simulado": True,
+        "proveedor_defecto": "mock",  # el laboratorio siempre arranca en Mock, aunque AI_PROVIDER diga otra cosa
+        "real_habilitado": cfg.real_habilitado,
+        "credenciales_configuradas": cfg.api_key_configurada(),  # solo un booleano; la clave nunca sale del servidor
+        "modelos": [{"id": m, "rol": roles.get(m)} for m in cfg.modelos_autorizados],
+        "cascada_habilitada": False,  # AI-004 no implementa escalamiento automático (aunque AI_CASCADE_ENABLED=true)
+        "procesamiento": {"lado_max_px": cfg.lado_max_px, "calidad_jpeg": cfg.calidad_jpeg},
+        "limites": {"llamadas_por_cotizacion": cfg.max_llamadas_por_cotizacion,
+                    "solicitudes_por_minuto": cfg.max_solicitudes_por_minuto, "concurrentes": cfg.max_concurrentes},
     }
 
 
@@ -376,7 +471,11 @@ _ESQUEMA_MULTIPART = {
             "grupo_id": {"type": "string", "maxLength": 60},
             "intento": {"type": "integer", "minimum": 1, "maximum": 2, "default": 1},
             "accion_id": {"type": "string", "maxLength": 40},
-            "escenario": {"type": "string", "maxLength": 60},
+            "escenario": {"type": "string", "maxLength": 60, "description": "Solo Mock"},
+            "modelo": {"type": "string", "default": "mock", "description": "«mock» o un modelo de AI_ALLOWED_MODELS"},
+            "rol": {"type": "string", "enum": ["primario", "revision", "comparacion"], "default": "comparacion"},
+            "evidencia_id": {"type": "string", "maxLength": 60},
+            "confirmar_real": {"type": "string", "enum": ["true"], "description": "Obligatorio para modelos reales (consumen API)"},
         },
     }}}}
 }
@@ -392,14 +491,12 @@ _ESQUEMA_MULTIPART = {
     dependencies=[Depends(exigir_autenticado)],
     openapi_extra=_ESQUEMA_MULTIPART,
 )
-async def analizar(
-    request: Request, response: Response, agente: Annotated[AgenteAnalisis, Depends(get_agente)]
-) -> RespuestaLab:
+async def analizar(request: Request, response: Response) -> RespuestaLab:
     # Se parsea aquí (no con File/Form declarativos) para fijar límites de partes y garantizar el cierre
     # de los archivos temporales: `async with` los cierra en éxito, error o rechazo.
     try:
         async with request.form(max_files=MAX_ARCHIVOS, max_fields=MAX_CAMPOS, max_part_size=MAX_CAMPO_BYTES) as form:
-            return await _procesar_formulario(form, response, agente)
+            return await _procesar_formulario(form, response)
     except StarletteHTTPException as exc:
         if exc.status_code == 400:  # MultiPartException de Starlette: demasiadas partes, campo enorme o malformado
             mensaje = str(exc.detail)
@@ -409,7 +506,12 @@ async def analizar(
         raise
 
 
-async def _procesar_formulario(form, response: Response, agente: AgenteAnalisis) -> RespuestaLab:
+def _texto(form, nombre: str) -> str | None:
+    valor = form.get(nombre)
+    return valor if isinstance(valor, str) and valor else None
+
+
+async def _procesar_formulario(form, response: Response) -> RespuestaLab:
     imagen = form.get("imagen")
     if not isinstance(imagen, UploadFile):
         raise HTTPException(422, "Falta el archivo «imagen».")
@@ -417,6 +519,23 @@ async def _procesar_formulario(form, response: Response, agente: AgenteAnalisis)
     if not isinstance(cotizacion_id, str) or not isinstance(grupo_id, str):
         raise HTTPException(422, "Faltan los campos «cotizacion_id» y «grupo_id».")
 
+    # 1. ¿Qué proveedor se pide y está permitido? (antes de gastar CPU en la foto)
+    cfg = _config()
+    modelo = _texto(form, "modelo") or "mock"
+    real = modelo != "mock"
+    if real:
+        if not cfg.real_habilitado:
+            raise ErrorLab(403, "modo_real_deshabilitado", "El análisis real está deshabilitado (AI_LAB_REAL_ENABLED).")
+        if not cfg.modelo_autorizado(modelo):
+            raise ErrorLab(422, "modelo_no_autorizado", "El modelo no está en la lista de modelos autorizados.")
+        if not cfg.api_key_configurada():
+            raise ErrorLab(503, "credenciales_ausentes", "Falta OPENROUTER_API_KEY en el entorno del servidor.")
+        if _texto(form, "confirmar_real") != "true":
+            raise ErrorLab(422, "confirmacion_requerida", "El análisis real consume API: envía confirmar_real=true.")
+        if _texto(form, "escenario"):
+            raise ErrorLab(422, "escenario_solo_mock", "Los escenarios simulados solo existen con el proveedor Mock.")
+
+    # 2. Foto: tamaño y firma (barato), luego decodificación completa con Pillow
     limite = max_imagen_bytes()
     if imagen.size is not None and imagen.size > limite:  # se rechaza sin leer el contenido
         raise ErrorLab(413, "imagen_demasiado_grande", f"La imagen supera el máximo de {limite / 1024 / 1024:g} MB.")
@@ -434,19 +553,40 @@ async def _procesar_formulario(form, response: Response, agente: AgenteAnalisis)
     try:
         bruto = form.get("intento")
         intento = int(bruto) if isinstance(bruto, str) and bruto else 1
-        accion, escenario = form.get("accion_id"), form.get("escenario")
         solicitud = SolicitudAnalisis(
             cotizacion_id=cotizacion_id,
             grupo_id=grupo_id,
             intento=intento,
-            accion_id=accion if isinstance(accion, str) and accion else None,
-            escenario=escenario if isinstance(escenario, str) and escenario else None,
+            accion_id=_texto(form, "accion_id"),
+            escenario=_texto(form, "escenario"),
+            # AJ-004: sin id indicado, la evidencia se deriva del contenido de la foto (hash, no se guarda la imagen):
+            # la MISMA foto enviada a distintos modelos comparte evidencia; una foto nueva tiene otra.
+            evidencia_id=_texto(form, "evidencia_id") or "ev-" + info.sha256[:12],
+            rol=_texto(form, "rol") or "comparacion",
             imagenes=[ImagenEntrada(nombre=info.nombre, tipo_mime=mime, sha256=info.sha256)],
         )
     except ValueError as exc:  # ValueError de int() o pydantic.ValidationError (subclase de ValueError)
         detalle = f"{exc.error_count()} error(es)" if hasattr(exc, "error_count") else "valor no numérico"
         raise HTTPException(422, f"Datos de la solicitud inválidos: {detalle}.") from exc
 
-    response.headers["X-Simulado"] = "true"
-    resultado = agente.analizar(solicitud)
-    return RespuestaLab(**resultado.model_dump(), imagen=info)
+    # 3. Controles técnicos del modo real: tasa y concurrencia (la reserva de llamadas la hace el proveedor)
+    if real:
+        if not CONTROLES.tasa.intentar(cfg.max_solicitudes_por_minuto):
+            raise ErrorLab(429, "limite_de_uso", f"Máximo {cfg.max_solicitudes_por_minuto} análisis reales por minuto.")
+        if not CONTROLES.concurrencia.entrar(cfg.max_concurrentes):
+            raise ErrorLab(429, "ocupado", "Ya hay análisis reales en curso. Espera a que terminen.")
+    try:
+        procesada = await procesar_imagen_async(datos, lado_max=cfg.lado_max_px, calidad=cfg.calidad_jpeg)
+        if real:
+            proveedor = OpenRouterProvider(modelo, cfg, CONTROLES, request_id="lab-" + uuid.uuid4().hex[:16],
+                                           cliente=crear_cliente_http())
+            resultado = await AgenteAnalisis(proveedor, FakeBackendTools()).analizar_async(solicitud, procesada)
+        else:
+            resultado = AgenteAnalisis(MockProvider(), FakeBackendTools()).analizar(solicitud)
+    finally:
+        if real:
+            CONTROLES.concurrencia.salir()
+
+    response.headers["X-Simulado"] = "false" if real else "true"
+    return RespuestaLab(**resultado.model_dump(), imagen=info,
+                        procesamiento=InfoProcesamientoLab(**procesada.info.como_dict()), modelo_solicitado=modelo)

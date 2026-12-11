@@ -11,6 +11,7 @@ import tempfile
 import pytest
 import starlette.formparsers
 import starlette.requests
+import imagenes_prueba
 from asgi_client import ClienteASGI
 
 import server
@@ -24,7 +25,8 @@ MB = 1024 * 1024
 
 
 def jpeg(n: int) -> bytes:
-    return b"\xff\xd8\xff\xe0" + os.urandom(n - 4)
+    """JPEG válido de n bytes (relleno tras EOI): AI-004 decodifica la foto, ya no basta una cabecera."""
+    return imagenes_prueba.jpeg_con_relleno(n)
 
 
 def multipart(extra_data=None, archivos=1, tam=2 * KB, nombre="foto.jpg"):

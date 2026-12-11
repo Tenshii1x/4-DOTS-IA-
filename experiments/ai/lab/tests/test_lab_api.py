@@ -12,9 +12,10 @@ from server import app
 TOKEN = "token-de-prueba-0123456789"
 H = {"X-Lab-Token": TOKEN}
 FORM = {"cotizacion_id": "COT-001", "grupo_id": "sala-01"}
-JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
-WEBP = b"RIFF\x24\x00\x00\x00WEBPVP8 " + b"\x00" * 32
+import imagenes_prueba as img
+
+# AI-004: la foto ahora se DECODIFICA con Pillow, así que los fixtures son imágenes reales (antes, cabeceras mínimas).
+JPEG, PNG, WEBP = img.jpeg(), img.png(), img.webp()
 client = ClienteASGI(app)  # sin TestClient: ver asgi_client.py
 
 
@@ -122,7 +123,7 @@ def test_swagger_accesible_con_boton_authorize():
 
 def test_config():
     j = client.get("/config", headers=H).json()
-    assert "sala_cajas" in j["escenarios"] and j["max_imagen_mb"] == 10 and j["simulado"] is True
+    assert "sala_cajas" in j["escenarios"] and j["max_imagen_mb"] == 10 and j["proveedor_defecto"] == "mock"  # AI-004: sustituye al antiguo "simulado": true fijo
 
 
 # --- multipart --------------------------------------------------------------------------------------------

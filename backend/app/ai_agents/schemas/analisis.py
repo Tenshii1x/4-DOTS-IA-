@@ -8,9 +8,15 @@ sigue siendo el origen y se copia al contrato.
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, model_validator
 
 from app.ai_agents.schemas.contrato import Calidad, Dinero, ResultadoAnalisis
+
+# Importes reales (costo reportado por el proveedor): Decimal exacto, serializado como texto en JSON.
+DineroExacto = Annotated[Decimal, PlainSerializer(lambda d: format(d, "f"), return_type=str, when_used="json")]
+
+RolLlamada = Literal["primario", "revision", "comparacion"]
+"""Propósito de una llamada. El reintento técnico NO es un rol: se marca con `reintento_tecnico` en el evento."""
 
 
 class ModeloInterno(BaseModel):
@@ -36,6 +42,8 @@ class SolicitudAnalisis(ModeloInterno):
     escenario: str | None = Field(
         default=None, max_length=60, description="Solo MockProvider: escenario simulado a devolver."
     )
+    evidencia_id: str | None = Field(default=None, max_length=60, description="Evidencia (foto) que se analiza.")
+    rol: RolLlamada = Field(default="comparacion", description="Para qué se hace la llamada (trazabilidad).")
 
 
 class Deteccion(ModeloInterno):
@@ -61,7 +69,23 @@ class ConsumoProveedor(ModeloInterno):
     tokens_salida: int | None = Field(default=None, ge=0)
     tokens_razonamiento: int | None = Field(default=None, ge=0)
     imagenes: int = Field(default=0, ge=0)
-    costo_estimado_usd: Dinero | None = Field(default=None, ge=0)
+    costo_estimado_usd: Dinero | None = Field(
+        default=None, ge=0, description="Estimación con tarifas públicas; solo si el proveedor no reportó costo."
+    )
+    costo_reportado_usd: DineroExacto | None = Field(
+        default=None, ge=0, description="Costo devuelto por el proveedor (usage.cost). Prevalece sobre la estimación."
+    )
+    costo_fuente: Literal["reportado", "estimado"] | None = None
+    tarifas_fuente: str | None = Field(default=None, max_length=100)
+    tarifas_version: str | None = Field(default=None, max_length=40)
+    tokens_total: int | None = Field(default=None, ge=0)
+    proveedor_inferencia: str | None = Field(default=None, max_length=100)
+    modelo_devuelto: str | None = Field(default=None, max_length=120)
+    generation_id: str | None = Field(default=None, max_length=120)
+    evidencia_id: str | None = Field(default=None, max_length=60)
+    misma_imagen_ya_analizada: bool = Field(default=False, description="True = revisión de una imagen ya analizada.")
+    razonamiento_solicitado: str | None = Field(default=None, max_length=20)
+    intento_llamada: int = Field(default=1, ge=1, le=2, description="1 = llamada original, 2 = reintento técnico.")
     latencia_ms: int | None = Field(default=None, ge=0)
     estado: Estado_operacion = "ok"
     simulado: bool
@@ -69,8 +93,10 @@ class ConsumoProveedor(ModeloInterno):
     @model_validator(mode="after")
     def _simulado_sin_consumo_real(self) -> "ConsumoProveedor":
         if self.simulado:
-            numericos = (self.tokens_entrada, self.tokens_salida, self.tokens_razonamiento, self.imagenes)
-            if any(n not in (None, 0) for n in numericos) or self.costo_estimado_usd not in (None, Decimal(0)):
+            numericos = (self.tokens_entrada, self.tokens_salida, self.tokens_razonamiento, self.imagenes,
+                         self.tokens_total)
+            costos = (self.costo_estimado_usd, self.costo_reportado_usd)
+            if any(n not in (None, 0) for n in numericos) or any(c not in (None, Decimal(0)) for c in costos):
                 raise ValueError("un consumo simulado debe tener consumo real igual a cero")
         return self
 
@@ -81,6 +107,7 @@ class MetaEjecucion(ModeloInterno):
     modelo: str
     escenario: str | None = None
     request_id: str
+    prompt_version: str | None = None
 
 
 class RespuestaProvider(ModeloInterno):
@@ -89,6 +116,7 @@ class RespuestaProvider(ModeloInterno):
     detecciones: list[Deteccion] = Field(max_length=200)
     calidad: Calidad = Calidad.OK
     motivo: str = Field(default="", max_length=500)
+    incertidumbres: list[str] = Field(default_factory=list, max_length=40)
     consumo: ConsumoProveedor
     meta: MetaEjecucion
 
@@ -99,6 +127,7 @@ class RespuestaAgente(ModeloInterno):
     resultado: ResultadoAnalisis
     meta: MetaEjecucion
     consumo: ConsumoProveedor
+    incertidumbres: list[str] = Field(default_factory=list, description="Dudas declaradas por el modelo.")
 
     @model_validator(mode="after")
     def _coherente(self) -> "RespuestaAgente":
@@ -107,4 +136,8 @@ class RespuestaAgente(ModeloInterno):
         return self
 
 
-ErrorTipo = Literal["conexion", "autenticacion", "cuota", "respuesta_invalida", "escenario_desconocido"]
+ErrorTipo = Literal[
+    "conexion", "autenticacion", "cuota", "respuesta_invalida", "escenario_desconocido",
+    "timeout", "solicitud_invalida", "servidor", "limite_llamadas", "modelo_no_autorizado", "credenciales_ausentes",
+    "registro_no_confiable",
+]
