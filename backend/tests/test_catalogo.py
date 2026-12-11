@@ -108,6 +108,35 @@ def test_enriquecer_caja_cerrada_no_inventa_el_peso(db_session):
     assert objeto.requiere_revision is True
 
 
+def test_enriquecer_caja_cerrada_descarta_el_peso_de_la_ia(db_session):
+    con_peso_ia = ObjetoInventario(
+        nombre="caja mediana",
+        cantidad=5,
+        peso_unitario_kg={"estimado": 12},
+        origen_peso="estimacion_ia",
+    )
+
+    objeto = enriquecer_objeto(db_session, con_peso_ia)
+
+    assert objeto.peso_unitario_kg is None
+    assert objeto.origen_peso is OrigenDato.DESCONOCIDO
+    assert objeto.requiere_revision is True
+
+
+def test_enriquecer_caja_cerrada_conserva_el_peso_del_usuario(db_session):
+    pesada_por_el_usuario = ObjetoInventario(
+        nombre="caja mediana",
+        cantidad=5,
+        peso_unitario_kg={"estimado": 14},
+        origen_peso="usuario",
+    )
+
+    objeto = enriquecer_objeto(db_session, pesada_por_el_usuario)
+
+    assert objeto.peso_unitario_kg.estimado == 14
+    assert objeto.origen_peso is OrigenDato.USUARIO
+
+
 def test_enriquecer_sin_coincidencia_pide_revision(db_session):
     objeto = enriquecer_objeto(db_session, ObjetoInventario(nombre="piano de cola"))
 

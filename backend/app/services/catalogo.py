@@ -153,6 +153,10 @@ def enriquecer_objeto(
     caja_sin_contenido = encontrado.categoria == "cajas" and encontrado.contenido is None
     if caja_sin_contenido:
         cambios["requiere_revision"] = True
+        if objeto.origen_peso is not OrigenDato.USUARIO:
+            # Sin saber qué contiene, un peso de la IA (o de otra fuente) no tiene fundamento.
+            cambios["peso_unitario_kg"] = None
+            cambios["origen_peso"] = OrigenDato.DESCONOCIDO
     elif objeto.origen_peso is not OrigenDato.USUARIO:
         cambios["peso_unitario_kg"] = encontrado.peso_unitario_kg
         cambios["origen_peso"] = OrigenDato.CATALOGO
