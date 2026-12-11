@@ -2,7 +2,8 @@
 
 Es idempotente (upsert por código): corre en cada arranque del backend, así
 P4 cambia medidas o precios en los JSON y basta con reiniciar. Nunca borra filas,
-para no romper casos ya registrados que apunten a un objeto del catálogo.
+para no romper casos ya registrados que apunten a un objeto del catálogo: lo que P4
+quita de un JSON queda con activo=false y deja de usarse (si vuelve, se reactiva).
 
 Uso manual: docker compose exec backend python -m app.seed
 """
@@ -14,7 +15,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -59,6 +60,7 @@ class SeedVehiculo(SeedModel):
             "largo_interior_cm": largo,
             "ancho_interior_cm": ancho,
             "alto_interior_cm": alto,
+            "activo": True,
         }
 
 
@@ -139,6 +141,7 @@ class SeedItem(SeedModel):
             "peso_max_kg": self.peso_unitario_kg.max,
             "requiere_2_personas": self.requiere_2_personas,
             "fuente": self.fuente or fuente_archivo,
+            "activo": True,
         }
 
 
@@ -177,10 +180,16 @@ def _upsert(db: Session, modelo, filas: list[dict], claves: list[str]) -> None:
     db.execute(sentencia.on_conflict_do_update(index_elements=claves, set_=columnas))
 
 
+def _retirar(db: Session, modelo, *condiciones) -> None:
+    """Desactiva lo que ya no está en el JSON (no lo borra)."""
+    db.execute(update(modelo).where(*condiciones, modelo.activo).values(activo=False))
+
+
 def cargar(db: Session, carpeta: Path) -> dict[str, int]:
     """Carga todos los seeds de la carpeta. No hace commit: lo decide quien llama."""
     tipos: list[SeedTipoServicio] = _leer(carpeta / "tipos_servicio.json", SeedTipoServicio)
     _upsert(db, TipoServicio, [t.model_dump() for t in tipos], ["codigo"])
+    _retirar(db, TipoServicio, TipoServicio.codigo.not_in([t.codigo for t in tipos]))
 
     ids_tipo = {codigo: id_ for codigo, id_ in db.execute(select(TipoServicio.codigo, TipoServicio.id))}
 
@@ -191,6 +200,7 @@ def cargar(db: Session, carpeta: Path) -> dict[str, int]:
 
     vehiculos: list[SeedVehiculo] = _leer(carpeta / "vehiculos.json", SeedVehiculo)
     _upsert(db, Vehiculo, [v.fila() for v in vehiculos], ["codigo"])
+    _retirar(db, Vehiculo, Vehiculo.codigo.not_in([v.codigo for v in vehiculos]))
 
     tarifas: list[SeedTarifa] = _leer(carpeta / "tarifas.json", SeedTarifa)
     filas_tarifa = [t.fila(id_tipo(t.tipo_servicio, "tarifas.json")) for t in tarifas]
@@ -202,6 +212,12 @@ def cargar(db: Session, carpeta: Path) -> dict[str, int]:
         tipo_id = id_tipo(catalogo.tipo_servicio, archivo.name)
         filas_item = [item.fila(tipo_id, catalogo.fuente) for item in catalogo.items]
         _upsert(db, CatalogoItem, filas_item, ["tipo_servicio_id", "codigo"])
+        _retirar(
+            db,
+            CatalogoItem,
+            CatalogoItem.tipo_servicio_id == tipo_id,
+            CatalogoItem.codigo.not_in([f["codigo"] for f in filas_item]),
+        )
         total_items += len(filas_item)
 
     db.flush()

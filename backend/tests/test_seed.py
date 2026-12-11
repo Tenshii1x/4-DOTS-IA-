@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from app.config import get_settings
 from app.models import CatalogoItem, Vehiculo
 from app.seed import SeedItem, cargar
+from app.services.catalogo import listar_catalogo
 
 SEEDS = Path(get_settings().seeds_dir)
 
@@ -70,3 +71,28 @@ def test_peso_fuera_de_rango_falla(peso):
         SeedItem.model_validate(
             {"codigo": "x", "nombre": "X", "categoria": "otros", "medidas_cm": [1, 1, 1], "peso_unitario_kg": peso}
         )
+
+
+def test_lo_que_p4_quita_del_json_queda_inactivo_y_vuelve_si_lo_regresa(db_session, tmp_path):
+    carpeta = tmp_path / "seeds"
+    shutil.copytree(SEEDS, carpeta)
+    vehiculos = carpeta / "vehiculos.json"
+    catalogo = carpeta / "catalogo_mudanza.json"
+    originales_v, originales_c = vehiculos.read_text(encoding="utf-8"), catalogo.read_text(encoding="utf-8")
+    lista_v, datos_c = json.loads(originales_v), json.loads(originales_c)
+    retirado_v, retirado_c = lista_v[-1]["codigo"], datos_c["items"][0]["codigo"]
+    vehiculos.write_text(json.dumps(lista_v[:-1], ensure_ascii=False), encoding="utf-8")
+    catalogo.write_text(json.dumps({**datos_c, "items": datos_c["items"][1:]}, ensure_ascii=False), encoding="utf-8")
+
+    cargar(db_session, carpeta)
+    activo_v = db_session.scalar(select(Vehiculo.activo).where(Vehiculo.codigo == retirado_v))
+    activo_c = db_session.scalar(select(CatalogoItem.activo).where(CatalogoItem.codigo == retirado_c))
+    assert (activo_v, activo_c) == (False, False)
+    assert retirado_c not in [i.id for i in listar_catalogo(db_session, limite=500)]
+
+    vehiculos.write_text(originales_v, encoding="utf-8")
+    catalogo.write_text(originales_c, encoding="utf-8")
+    cargar(db_session, carpeta)
+    activo_v = db_session.scalar(select(Vehiculo.activo).where(Vehiculo.codigo == retirado_v))
+    activo_c = db_session.scalar(select(CatalogoItem.activo).where(CatalogoItem.codigo == retirado_c))
+    assert (activo_v, activo_c) == (True, True)

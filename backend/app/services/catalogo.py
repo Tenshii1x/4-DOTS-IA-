@@ -36,7 +36,7 @@ SELECT ci.id,
          + CASE WHEN lower(ci.categoria) = CAST(:categoria AS text) THEN 0.05 ELSE 0 END AS puntaje,
        m.similitud
 FROM catalogo_items ci
-JOIN tipos_servicio ts ON ts.id = ci.tipo_servicio_id AND ts.activo AND ts.codigo = CAST(:tipo AS text)
+JOIN tipos_servicio ts ON ts.id = ci.tipo_servicio_id AND ci.activo AND ts.activo AND ts.codigo = CAST(:tipo AS text)
 CROSS JOIN LATERAL (
     SELECT max(greatest(similarity(s, CAST(:q AS text)),
                         word_similarity(s, CAST(:q AS text)),
@@ -115,7 +115,7 @@ def listar_catalogo(
     consulta = (
         select(CatalogoItem)
         .join(TipoServicio)
-        .where(TipoServicio.codigo == tipo_servicio)
+        .where(TipoServicio.codigo == tipo_servicio, CatalogoItem.activo)
         .order_by(CatalogoItem.categoria, CatalogoItem.nombre)
         .limit(limite)
     )
