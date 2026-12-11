@@ -7,6 +7,7 @@ opacas; los asigna el servidor. obj-/act- solo valen dentro de su cotización.
 
 from datetime import datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import (
     Boolean,
@@ -25,6 +26,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 from app.models.catalogo import TipoServicio
+
+if TYPE_CHECKING:
+    from app.models.caso import Caso
 
 ESTADOS = (
     "awaiting_images",
@@ -92,6 +96,8 @@ class Cotizacion(Base):
     acciones: Mapped[list["Accion"]] = relationship(
         back_populates="cotizacion", cascade="all, delete-orphan", order_by="Accion.id"
     )
+    # Se registra al completar (app.services.casos); None mientras tanto.
+    caso: Mapped[Optional["Caso"]] = relationship(back_populates="cotizacion")
 
     @property
     def folio(self) -> str:
