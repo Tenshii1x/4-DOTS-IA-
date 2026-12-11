@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "duracion_total_s": 120,
+  "frase_pitch": "Sube fotos de lo que quieres mover y recibe una cotización revisable, un PDF y un código de seguimiento.",
+  "bloques": [
+    { "id": "problema", "inicio_s": 0, "fin_s": 18, "titulo": "Cotizar a ojo deja dudas", "subtitulo": "Fotos incompletas generan preguntas y demoras.", "pasos": ["Información incompleta", "Camión difícil de calcular", "Más intercambios"] },
+    { "id": "solucion", "inicio_s": 18, "fin_s": 35, "titulo": "Cotiza Carga", "subtitulo": "Un agente revisa las fotos, pregunta y calcula contigo.", "pasos": ["Recibe fotos", "Comprueba su calidad", "Identifica objetos", "Consulta referencias", "Calcula vehículo y ayudantes", "Genera PDF y seguimiento"] },
+    { "id": "recorrido", "inicio_s": 35, "fin_s": 95, "titulo": "Así trabaja el agente", "subtitulo": "Tres casos, de la foto a la cotización." },
+    { "id": "impacto", "inicio_s": 95, "fin_s": 110, "titulo": "Un proceso, tres servicios", "subtitulo": "Una cotización más clara para cada necesidad.", "productos": [
+      { "nombre": "Cotiza Mudanza", "quien_paga": "La empresa de mudanzas, por cotización" },
+      { "nombre": "Flete para emprendedores", "quien_paga": "El emprendedor, por envío" },
+      { "nombre": "Espacio de retorno", "quien_paga": "El transportista, por viaje de vuelta con carga" }
+    ] },
+    { "id": "cierre", "inicio_s": 110, "fin_s": 120, "titulo": "Cotiza Carga", "subtitulo": "Sube fotos, responde y sigue tu caso.", "equipo": "4 DOTS IA" }
+  ],
+  "rotulos_recorrido": [
+    { "inicio_s": 1, "fin_s": 10, "texto": "Sala: cinco objetos; segundo ángulo sin duplicados; cocina: dos refrigeradoras y una cocina", "tipo": "paso" },
+    { "inicio_s": 11, "fin_s": 23, "texto": "Foto oscura y borrosa: no distingue la mesa lateral; pide otra toma", "tipo": "decision" },
+    { "inicio_s": 24, "fin_s": 34, "texto": "Con más luz y enfoque confirma cama y mesa lateral", "tipo": "paso" },
+    { "inicio_s": 35, "fin_s": 43, "texto": "Seis cajas cerradas: pregunta qué contiene cada una", "tipo": "decision" },
+    { "inicio_s": 44, "fin_s": 49, "texto": "Confirma ropa, libros, utensilios y varios; consolida ocho objetos", "tipo": "decision" },
+    { "inicio_s": 50, "fin_s": 55, "texto": "Calcula carga, elige camión y ayudantes; estima rango USD", "tipo": "decision" },
+    { "inicio_s": 56, "fin_s": 60, "texto": "Genera PDF y registra código de seguimiento", "tipo": "paso" }
+  ],
+  "subtitulos_voz": [
+    { "inicio_s": 0, "fin_s": 18, "texto": "Cotizar un traslado suele empezar con fotos y una lista incompleta. Si algo no se ve, llegan más preguntas; un cálculo a ojo puede dejar corto el camión." },
+    { "inicio_s": 18, "fin_s": 35, "texto": "Cotiza Carga convierte fotos en una cotización revisable. El agente comprueba imágenes, identifica objetos y consulta medidas y pesos de referencia. Si falta información, pregunta. Después estima volumen, vehículo y ayudantes, y prepara un PDF con código." },
+    { "inicio_s": 35, "fin_s": 50, "texto": "En el primer caso, identifica sofá, televisor, mueble, escritorio y silla. La segunda toma es otro ángulo: no duplica objetos. En la cocina registra dos refrigeradoras y una cocina." },
+    { "inicio_s": 50, "fin_s": 68, "texto": "En el segundo caso, la foto del dormitorio está oscura y borrosa. La mesa lateral no se distingue. El agente explica el problema y pide otra foto con más luz y enfoque. Con la nueva toma completa el inventario de cama y mesa lateral." },
+    { "inicio_s": 68, "fin_s": 95, "texto": "En el tercero, ve un sofá, una lámpara de pie y seis cajas cerradas. Pregunta qué contiene cada caja; no lo supone. La persona confirma dos cajas de ropa, dos de libros, una de utensilios y una de cosas varias. El agente consolida ocho objetos, calcula volumen y peso, recomienda uno de tres camiones y estima ayudantes. Con tarifas de ejemplo, muestra un rango en USD, genera el PDF y registra un código de seguimiento del caso." },
+    { "inicio_s": 95, "fin_s": 110, "texto": "El proceso sirve a Cotiza Mudanza, Flete para emprendedores y Espacio de retorno, que aprovecha camiones que vuelven vacíos." },
+    { "inicio_s": 110, "fin_s": 120, "texto": "Cotiza Carga: sube fotos, responde lo que falta y sigue tu caso. Somos 4 DOTS IA." }
+  ]
+}

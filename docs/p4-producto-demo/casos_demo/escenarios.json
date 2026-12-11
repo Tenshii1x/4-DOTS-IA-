@@ -1,58 +1,59 @@
 {
   "version": 1,
-  "nota": "Qué debe responder el agente en cada toma (CT-002). Los objetos de cada toma salen de inventario_referencia.csv. Estado de la foto mala: awaiting_information + otra_fotografia (por confirmar con P1).",
+  "nota": "QuÃ© debe responder el agente en cada toma (CT-002). Los objetos de cada toma salen de inventario_referencia.csv. Estado de la foto mala: awaiting_information + otra_fotografia (por confirmar con P1).",
   "cotizacion_prefijo": "COT-DEMO",
   "escenarios": [
     {
       "caso": "c1", "grupo_id": "sala-01", "intento": 1,
-      "descripcion": "Sala con buena luz, foto frontal.",
+      "descripcion": "Sala clara: sofÃ¡, TV, mueble de TV, escritorio y silla de oficina.",
       "calidad": "ok", "motivo": "", "estado": "awaiting_confirmation", "acciones": []
     },
     {
       "caso": "c1", "grupo_id": "sala-01", "intento": 2,
-      "descripcion": "La MISMA sala desde otro ángulo. El agente no debe duplicar objetos (no se suman cantidades entre fotos del mismo grupo).",
+      "descripcion": "Recorte simulado con otro encuadre de la misma sala; el agente no debe duplicar objetos.",
       "calidad": "ok", "motivo": "", "estado": "awaiting_confirmation", "acciones": []
     },
     {
       "caso": "c1", "grupo_id": "cocina-01", "intento": 1,
-      "descripcion": "Cocina con electrodomésticos, buena luz.",
+      "descripcion": "Cocina clara con dos refrigeradoras y una cocina.",
       "calidad": "ok", "motivo": "", "estado": "awaiting_confirmation", "acciones": []
     },
     {
       "caso": "c2", "grupo_id": "dormitorio-01", "intento": 1,
-      "descripcion": "Foto MALA a propósito: luz apagada o contraluz, algo movida, y la puerta tapa la mitad del ropero.",
+      "descripcion": "Foto MALA simulada: muy oscura, desenfocada y recortada; deja fuera la mesa lateral derecha que aparece en i2.",
       "calidad": "repetir",
-      "motivo": "La foto está oscura y la puerta tapa el ropero. Tómala desde la entrada, con la luz encendida.",
+      "motivo": "La foto estÃ¡ oscura y borrosa; una mesa lateral queda parcialmente oculta. Toma otra foto con mÃ¡s luz y enfoque.",
       "estado": "awaiting_information",
       "acciones": [
         {
           "tipo": "otra_fotografia", "objeto_ref": null,
-          "pregunta": "No alcanzo a ver bien el ropero. ¿Puedes tomar otra foto desde la entrada, con la luz encendida?",
+          "pregunta": "No alcanzo a distinguir bien la mesa lateral junto a la cama. Â¿Puedes tomar otra foto con mÃ¡s luz y enfoque?",
           "metodos_permitidos": ["fotografia", "descripcion"], "bloquea_cotizacion": true
         }
       ]
     },
     {
       "caso": "c2", "grupo_id": "dormitorio-01", "intento": 2,
-      "descripcion": "Segunda toma buena: se ve todo el ropero y aparece la cómoda que antes estaba tapada.",
+      "descripcion": "Segunda toma nÃ­tida de la habitaciÃ³n: se distinguen la cama y la mesa lateral.",
       "calidad": "ok", "motivo": "", "estado": "awaiting_confirmation", "acciones": []
     },
     {
       "caso": "c3", "grupo_id": "sala-cajas-01", "intento": 1,
-      "descripcion": "Sala con sofá, mesa, televisor y 5 cajas CERRADAS. Foto nítida: la calidad es ok, pero falta saber qué tienen las cajas (mismo escenario que la prueba sala_cajas_dos_tomas de P1).",
+      "descripcion": "Foto nÃ­tida de seis cajas cerradas junto a un sofÃ¡ y una lÃ¡mpara; falta confirmar el contenido.",
       "calidad": "ok", "motivo": "", "estado": "awaiting_information",
       "acciones": [
         {
           "tipo": "confirmar_contenido", "objeto_ref": "C3-CAJAS",
-          "pregunta": "Veo 5 cajas cerradas. ¿Qué tiene cada una? Puedes describirlo, mandar una foto con las cajas abiertas o rotuladas, o decir que no sabes.",
+          "pregunta": "Veo seis cajas cerradas. Â¿QuÃ© tiene cada una? Puedes describirlo o decir que no sabes.",
           "metodos_permitidos": ["descripcion", "fotografia", "desconocido"], "bloquea_cotizacion": true
         }
       ]
     },
     {
       "caso": "c3", "grupo_id": "sala-cajas-01", "intento": 2,
-      "descripcion": "Las mismas 5 cajas abiertas o rotuladas: 2 de ropa, 2 de libros y 1 de cocina. Resultado esperado: 8 objetos, no 13.",
+      "descripcion": "Misma toma reencuadrada tras la respuesta: 2 cajas de ropa, 2 de libros, 1 de cocina y 1 de contenido variado, mÃ¡s el sofÃ¡ y la lÃ¡mpara. Total esperado: 8 objetos.",
       "calidad": "ok", "motivo": "", "estado": "awaiting_confirmation", "acciones": []
     }
   ]
 }
+

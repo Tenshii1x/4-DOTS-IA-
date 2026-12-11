@@ -1,6 +1,6 @@
 {
-  "_nota": "Respuesta esperada del agente (CT-002). Comparar: catalogo_id y cantidad exactos; medidas ±15 %; peso dentro de [min, max]; calidad, estado y tipo de acción exactos. Las medidas y pesos son la referencia de P4 (ver tipo_dato en inventario_referencia.csv).",
-  "_escenario": "La MISMA sala desde otro ángulo. El agente no debe duplicar objetos (no se suman cantidades entre fotos del mismo grupo).",
+  "_nota": "Respuesta esperada del agente (CT-002). Comparar: catalogo_id y cantidad exactos; medidas Â±15 %; peso dentro de [min, max]; calidad, estado y tipo de acciÃ³n exactos. Las medidas y pesos son la referencia de P4 (ver tipo_dato en inventario_referencia.csv).",
+  "_escenario": "Recorte simulado con otro encuadre de la misma sala; el agente no debe duplicar objetos.",
   "cotizacion_id": "COT-DEMO-C1",
   "grupo_id": "sala-01",
   "intento": 2,
@@ -26,28 +26,6 @@
         "min": 45,
         "estimado": 70,
         "max": 110
-      },
-      "origen_peso": "catalogo",
-      "requiere_revision": false
-    },
-    {
-      "id": "obj-c1-mesa",
-      "grupo_id": "sala-01",
-      "catalogo_id": "mesa-centro",
-      "nombre": "Mesa de centro",
-      "categoria": "sala",
-      "cantidad": 1,
-      "medidas_cm": [
-        90,
-        90,
-        46
-      ],
-      "origen_medidas": "catalogo",
-      "contenido": null,
-      "peso_unitario_kg": {
-        "min": 12,
-        "estimado": 18.5,
-        "max": 25
       },
       "origen_peso": "catalogo",
       "requiere_revision": false
@@ -92,6 +70,50 @@
         "min": 24.5,
         "estimado": 35,
         "max": 45.5
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c1-escritorio",
+      "grupo_id": "sala-01",
+      "catalogo_id": "escritorio",
+      "nombre": "Escritorio",
+      "categoria": "dormitorio",
+      "cantidad": 1,
+      "medidas_cm": [
+        105,
+        50,
+        75
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 20,
+        "estimado": 28,
+        "max": 38
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c1-silla",
+      "grupo_id": "sala-01",
+      "catalogo_id": "silla-oficina",
+      "nombre": "Silla de oficina",
+      "categoria": "dormitorio",
+      "cantidad": 1,
+      "medidas_cm": [
+        65,
+        65,
+        110
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 8.4,
+        "estimado": 12,
+        "max": 15.6
       },
       "origen_peso": "catalogo",
       "requiere_revision": false

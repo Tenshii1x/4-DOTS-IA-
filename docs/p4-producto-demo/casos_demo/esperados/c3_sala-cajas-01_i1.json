@@ -1,6 +1,6 @@
 {
-  "_nota": "Respuesta esperada del agente (CT-002). Comparar: catalogo_id y cantidad exactos; medidas ±15 %; peso dentro de [min, max]; calidad, estado y tipo de acción exactos. Las medidas y pesos son la referencia de P4 (ver tipo_dato en inventario_referencia.csv).",
-  "_escenario": "Sala con sofá, mesa, televisor y 5 cajas CERRADAS. Foto nítida: la calidad es ok, pero falta saber qué tienen las cajas (mismo escenario que la prueba sala_cajas_dos_tomas de P1).",
+  "_nota": "Respuesta esperada del agente (CT-002). Comparar: catalogo_id y cantidad exactos; medidas Â±15 %; peso dentro de [min, max]; calidad, estado y tipo de acciÃ³n exactos. Las medidas y pesos son la referencia de P4 (ver tipo_dato en inventario_referencia.csv).",
+  "_escenario": "Foto nÃ­tida de seis cajas cerradas junto a un sofÃ¡ y una lÃ¡mpara; falta confirmar el contenido.",
   "cotizacion_id": "COT-DEMO-C3",
   "grupo_id": "sala-cajas-01",
   "intento": 1,
@@ -12,7 +12,7 @@
       "id": "obj-c3-sofa",
       "grupo_id": "sala-cajas-01",
       "catalogo_id": "sofa-3-plazas",
-      "nombre": "Sofá 3 plazas",
+      "nombre": "Sofá",
       "categoria": "sala",
       "cantidad": 1,
       "medidas_cm": [
@@ -31,45 +31,23 @@
       "requiere_revision": false
     },
     {
-      "id": "obj-c3-mesa",
+      "id": "obj-c3-lampara",
       "grupo_id": "sala-cajas-01",
-      "catalogo_id": "mesa-centro",
-      "nombre": "Mesa de centro",
+      "catalogo_id": "lampara-pie",
+      "nombre": "Lámpara de pie",
       "categoria": "sala",
       "cantidad": 1,
       "medidas_cm": [
-        90,
-        90,
-        46
+        40,
+        40,
+        160
       ],
       "origen_medidas": "catalogo",
       "contenido": null,
       "peso_unitario_kg": {
-        "min": 12,
-        "estimado": 18.5,
-        "max": 25
-      },
-      "origen_peso": "catalogo",
-      "requiere_revision": false
-    },
-    {
-      "id": "obj-c3-tv",
-      "grupo_id": "sala-cajas-01",
-      "catalogo_id": "television",
-      "nombre": "Televisor",
-      "categoria": "sala",
-      "cantidad": 1,
-      "medidas_cm": [
-        123,
-        25,
-        77
-      ],
-      "origen_medidas": "catalogo",
-      "contenido": null,
-      "peso_unitario_kg": {
-        "min": 11.5,
-        "estimado": 16,
-        "max": 22
+        "min": 3.5,
+        "estimado": 5,
+        "max": 6.5
       },
       "origen_peso": "catalogo",
       "requiere_revision": false
@@ -80,7 +58,7 @@
       "catalogo_id": "caja-mediana",
       "nombre": "Caja mediana cerrada",
       "categoria": "cajas",
-      "cantidad": 5,
+      "cantidad": 6,
       "medidas_cm": [
         50,
         40,
@@ -99,7 +77,7 @@
       "objeto_id": "obj-c3-cajas",
       "grupo_id": "sala-cajas-01",
       "tipo": "confirmar_contenido",
-      "pregunta": "Veo 5 cajas cerradas. ¿Qué tiene cada una? Puedes describirlo, mandar una foto con las cajas abiertas o rotuladas, o decir que no sabes.",
+      "pregunta": "Veo seis cajas cerradas. Â¿QuÃ© tiene cada una? Puedes describirlo o decir que no sabes.",
       "metodos_permitidos": [
         "descripcion",
         "fotografia",
