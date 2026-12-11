@@ -4,19 +4,19 @@ P1 llama a estas funciones directo en Python desde sus rutas /api/ai/...:
 
     from app.services import cotizaciones as cot
 
-    intento = cot.registrar_intento(db, "COT-7KQ2M9XH4PRT", "sala-01")      # 1 o 2; la 3.ª da 409
+    intento = cot.registrar_intento(db, "COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E", "sala-01")      # 1 o 2; la 3.ª da 409
     ...                                                                 # analizar la foto
     guardado = cot.guardar_analisis(db, resultado)                     # ResultadoAnalisis con IDs del servidor
     db.commit()
 
     # si el proveedor de IA falla, la toma no cuenta:
-    cot.anular_intento_por_fallo(db, "COT-7KQ2M9XH4PRT", "sala-01"); db.commit()
+    cot.anular_intento_por_fallo(db, "COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E", "sala-01"); db.commit()
 
     # CT-004
-    cot.registrar_respuesta(db, "COT-7KQ2M9XH4PRT", respuesta)                # valida la acción y el método
-    cot.guardar_estado(db, "COT-7KQ2M9XH4PRT", "awaiting_confirmation",
+    cot.registrar_respuesta(db, "COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E", respuesta)                # valida la acción y el método
+    cot.guardar_estado(db, "COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E", "awaiting_confirmation",
                        inventario=objetos_del_grupo, acciones=[], grupo_id="sala-01")
-    cot.confirmar_inventario(db, "COT-7KQ2M9XH4PRT", inventario_editado)      # -> calculating o manual_review
+    cot.confirmar_inventario(db, "COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E", inventario_editado)      # -> calculating o manual_review
     db.commit()
 
 Las funciones hacen flush, no commit: quien llama hace db.commit() al final de su ruta,
@@ -55,7 +55,7 @@ from app.services.catalogo import obtener_tipo_servicio
 # MVP: empresa fija. Nunca se toma un empresa_id del cliente.
 EMPRESA_DEMO = "demo"
 ALFABETO_CODIGO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # sin 0, 1, I, L, O
-LARGO_CODIGO = 12
+LARGO_CODIGO = 26  # 31^26 ≈ 2^128
 MAX_REINTENTOS_TECNICOS = 3
 
 # Estados que el agente no puede asignar con guardar_estado: los pone el cálculo.
@@ -377,9 +377,9 @@ def _ahora() -> datetime:
 
 
 def _nuevo_codigo_publico(db: Session) -> str:
-    """COT- + 12 caracteres al azar (60 bits): quien no recibió el ID no lo puede adivinar.
+    """COT- + 26 caracteres al azar (≈128 bits): es la llave de acceso a la cotización.
 
-    Sin 0/O ni 1/I/L para que se pueda dictar por teléfono sin confusiones.
+    Sin 0/O ni 1/I/L para que no se confunda al copiarlo. Para mostrar a humanos está el folio.
     """
     for _ in range(5):
         codigo = "COT-" + "".join(secrets.choice(ALFABETO_CODIGO) for _ in range(LARGO_CODIGO))

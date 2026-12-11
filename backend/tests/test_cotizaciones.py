@@ -108,7 +108,7 @@ def test_el_id_publico_es_aleatorio_y_no_consecutivo(db_session):
     solicitud = SolicitudCotizacion(traslado=Traslado(**TRASLADO))
     ids = [servicio.crear_cotizacion(db_session, solicitud).cotizacion_id for _ in range(5)]
 
-    assert all(re.fullmatch(r"COT-[2-9A-HJKMNP-Z]{12}", i) for i in ids)
+    assert all(re.fullmatch(r"COT-[2-9A-HJKMNP-Z]{26}", i) for i in ids)
     assert len(set(ids)) == 5
     assert not any(re.fullmatch(r"COT-\d+", i) for i in ids)
 

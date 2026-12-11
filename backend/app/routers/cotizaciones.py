@@ -24,7 +24,7 @@ from app.services import cotizaciones as servicio
 
 router = APIRouter(prefix="/cotizaciones", tags=["cotizaciones"])
 
-CotizacionId = Path(min_length=1, max_length=20, examples=["COT-7KQ2M9XH4PRT"])
+CotizacionId = Path(min_length=1, max_length=40, examples=["COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E"])
 
 
 @router.post(
