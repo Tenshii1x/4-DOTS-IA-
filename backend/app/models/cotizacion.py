@@ -41,7 +41,13 @@ ESTADOS = (
     "failed",
 )
 ORIGENES = ("catalogo", "estimacion_ia", "usuario", "desconocido")
-TIPOS_ACCION = ("otra_fotografia", "confirmar_contenido", "confirmar_peso", "confirmar_medidas")
+TIPOS_ACCION = (
+    "otra_fotografia",
+    "confirmar_contenido",
+    "confirmar_peso",
+    "confirmar_medidas",
+    "confirmar_cantidad",
+)
 MAX_INTENTOS_USUARIO = 2
 
 

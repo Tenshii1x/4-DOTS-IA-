@@ -765,16 +765,19 @@ def _resolver_acciones_huerfanas(cotizacion: Cotizacion) -> None:
 
 
 def _resolver_acciones_atendidas(cotizacion: Cotizacion) -> None:
-    """Una pregunta queda atendida si su objeto ya tiene medidas y peso y no pide revisión."""
+    """Al confirmar, una pregunta queda atendida si el usuario ya la resolvió al editar.
+
+    - confirmar_cantidad: el usuario aprobó la línea (con la cantidad corregida) y ya no
+      pide revisión; sus medidas o su peso tienen sus propias preguntas.
+    - Las demás: el objeto ya tiene medidas y peso y no pide revisión.
+    """
     items = {item.codigo: item for item in cotizacion.items}
     for accion in cotizacion.acciones:
         item = items.get(accion.objeto_id) if accion.objeto_id else None
-        if (
-            not accion.resuelta
-            and item is not None
-            and item.largo_cm is not None
-            and item.peso_estimado_kg is not None
-            and not item.requiere_revision
+        if accion.resuelta or item is None or item.requiere_revision:
+            continue
+        if accion.tipo == TipoAccion.CONFIRMAR_CANTIDAD or (
+            item.largo_cm is not None and item.peso_estimado_kg is not None
         ):
             _resolver(accion, "inventario_editado")
 

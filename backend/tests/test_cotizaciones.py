@@ -370,6 +370,41 @@ def test_borrar_una_linea_resuelve_su_pregunta(db_session, cotizacion_id):
     assert [o.id for o in estado.inventario] == [sofa.id]
 
 
+def _foto_con_duda_de_cantidad(db, cotizacion_id) -> ResultadoAnalisis:
+    """Segunda vista de la sala: ¿el sofá es otro o el mismo de antes?"""
+    sofas = {**SOFA, "cantidad": 2, "requiere_revision": True}
+    duda = {
+        "id": "act-001",
+        "objeto_id": "obj-001",
+        "grupo_id": "sala-01",
+        "tipo": "confirmar_cantidad",
+        "pregunta": "¿Son dos sofás o es el mismo visto de otro ángulo?",
+        "metodos_permitidos": ["descripcion", "desconocido"],
+    }
+    servicio.registrar_intento(db, cotizacion_id, "sala-01")
+    return servicio.guardar_analisis(db, _analisis(cotizacion_id, [sofas], [duda]))
+
+
+def test_confirmar_cantidad_se_resuelve_al_corregir_la_linea(db_session, cotizacion_id):
+    sofas = _foto_con_duda_de_cantidad(db_session, cotizacion_id).objetos[0]
+    corregido = sofas.model_copy(update={"cantidad": 1, "requiere_revision": False})
+
+    estado = servicio.confirmar_inventario(db_session, cotizacion_id, [corregido])
+
+    assert estado.acciones_pendientes == []
+    assert estado.estado == "completed"
+    assert estado.inventario[0].cantidad == 1
+
+
+def test_confirmar_cantidad_sin_revisar_queda_en_revision_manual(db_session, cotizacion_id):
+    sofas = _foto_con_duda_de_cantidad(db_session, cotizacion_id).objetos[0]
+
+    estado = servicio.confirmar_inventario(db_session, cotizacion_id, [sofas])
+
+    assert estado.estado == "manual_review"
+    assert "¿Son dos sofás" in estado.motivo
+
+
 def test_cambiar_el_traslado_invalida_la_confirmacion(db_session, cotizacion_id):
     primera = _primera_foto(db_session, cotizacion_id)
     confirmado = servicio.confirmar_inventario(db_session, cotizacion_id, primera.objetos)

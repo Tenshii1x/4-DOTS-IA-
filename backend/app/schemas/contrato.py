@@ -58,6 +58,9 @@ class TipoAccion(StrEnum):
     CONFIRMAR_CONTENIDO = "confirmar_contenido"
     CONFIRMAR_PESO = "confirmar_peso"
     CONFIRMAR_MEDIDAS = "confirmar_medidas"
+    # ¿Es un objeto nuevo o el mismo de otra foto? Lo resuelve el usuario al confirmar
+    # el inventario (corrige la cantidad) o con una descripción.
+    CONFIRMAR_CANTIDAD = "confirmar_cantidad"
 
 
 class MetodoRespuesta(StrEnum):
