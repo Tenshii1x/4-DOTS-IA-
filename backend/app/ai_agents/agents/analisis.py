@@ -9,7 +9,7 @@ de inventario y registra qué falta.
 from typing import Any
 
 from app.ai_agents.clasificacion import pregunta_contenido_procede
-from app.ai_agents import reconocimiento
+from app.ai_agents import enriquecimiento, reconocimiento
 from app.ai_agents.imagenes import ImagenProcesada
 from app.ai_agents.schemas.analisis import RespuestaAgente, RespuestaProvider, SolicitudAnalisis
 from app.ai_agents.schemas.contrato import (
@@ -40,16 +40,15 @@ class AgenteAnalisis:
         objetos: list[ObjetoInventario] = []
         acciones: list[AccionRequerida] = []
         reco = reconocimiento.procesar(respuesta.detecciones)
-        for deteccion in reco.detecciones:
-            linea = ObjetoInventario(
-                id=f"obj-{len(objetos) + 1:03d}",
-                grupo_id=solicitud.grupo_id,
-                nombre=deteccion.nombre,
-                categoria=deteccion.categoria,
-                cantidad=deteccion.cantidad,
-                contenido=deteccion.contenido,
-            )
-            linea = self._herramientas.enriquecer_objeto(linea)
+        lineas = [
+            ObjetoInventario(id=f"obj-{n:03d}", grupo_id=solicitud.grupo_id, nombre=d.nombre, categoria=d.categoria, cantidad=d.cantidad,
+                             contenido=d.contenido)
+            for n, d in enumerate(reco.detecciones, start=1)
+        ]
+        # AI-008: el catálogo se consulta DESPUÉS de la llamada de IA y en un solo lote (una sesión de P2, sin transacción abierta
+        # durante el proveedor). Si el catálogo falla, los datos quedan desconocidos y a revisión: no se usa otro catálogo.
+        lineas, coincidencias, catalogo_ok = enriquecimiento.enriquecer_lote(lineas, self._herramientas)
+        for deteccion, linea in zip(reco.detecciones, lineas):
             # AJ-003: la pregunta de contenido solo procede para cajas de mudanza, decida lo que decida el modelo.
             # Un archivador, una torre de PC o una maleta marcados como «cerrados» NO generan `confirmar_contenido`.
             if deteccion.cerrada and linea.contenido is None and pregunta_contenido_procede(deteccion.nombre, deteccion.categoria):
@@ -73,6 +72,8 @@ class AgenteAnalisis:
         locales = [f"{d.objeto}: {d.texto}" for d in reco.incertidumbres if d.origen == "regla_local" and d.tipo != "contenido"]
         return RespuestaAgente(resultado=resultado, meta=respuesta.meta, consumo=respuesta.consumo,
                                incertidumbres=[*respuesta.incertidumbres, *locales][:40],
+                               coincidencias=coincidencias, catalogo_fuente=getattr(self._herramientas, "ORIGEN", "desconocido"),
+                               catalogo_disponible=catalogo_ok,
                                incertidumbres_detalle=reco.incertidumbres[:100], descartados=reco.descartes)
 
     @staticmethod

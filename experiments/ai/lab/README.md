@@ -180,6 +180,9 @@ y analiza con `sala_cajas_toma2` (contador 2 de 2, «Analizar» se deshabilita y
 **«Probar el rechazo de una 3.ª foto (Mock)»** → error 409 `limite_de_fotos` sin llamar a ningún proveedor; la misma imagen que la 1.ª da 409 `foto_ya_analizada`.
 Para empezar de nuevo, «Nuevo grupo».
 
+### Catálogo en el laboratorio (AI-008)
+El laboratorio usa el catálogo **ficticio** (`FakeBackendTools`, siempre SIMULADO), con la misma política de coincidencia que el agente real: «Sofá» sin variante aparece como `variante_ambigua` (sin datos y con pregunta de peso/variante) y «Sofá de dos plazas» o «de tres plazas» se resuelven. La integración con PostgreSQL de P2 NO se prueba aquí: se comprueba con `docker compose exec backend python -m app.ai_agents.verificar_catalogo` (ver `docs/ai/ARCHITECTURE.md` §13.10).
+
 ### Por curl (opcional)
 ```bash
 curl -s -H "X-Lab-Token: $AI_LAB_TOKEN" -F cotizacion_id=COT-1 -F grupo_id=g-1 -F escenario=sala_cajas -F imagen=@foto1.jpg \

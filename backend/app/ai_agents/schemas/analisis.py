@@ -146,6 +146,23 @@ class RespuestaProvider(ModeloInterno):
     meta: MetaEjecucion
 
 
+TipoCoincidencia = Literal["exacta", "sinonimo", "aproximada", "variante_ambigua", "incompatible", "sin_coincidencia", "catalogo_no_disponible"]
+
+
+class Coincidencia(ModeloInterno):
+    """Cómo se relacionó un objeto reconocido con el catálogo (AI-008). Interno: no forma parte del contrato público."""
+
+    objeto_id: str | None = Field(default=None, max_length=40)
+    nombre: str = Field(max_length=120, description="Nombre original reconocido (nunca se reemplaza).")
+    tipo: TipoCoincidencia
+    catalogo_id: str | None = Field(default=None, max_length=80, description="Solo si la coincidencia se aceptó.")
+    nombre_catalogo: str | None = Field(default=None, max_length=160)
+    puntaje: float | None = Field(default=None, ge=0, le=1, description="Puntaje de P2 (0–1) del mejor candidato, aceptado o no.")
+    motivo: str = Field(default="", max_length=500)
+    candidatos: list[str] = Field(default_factory=list, max_length=20, description="Nombres posibles cuando la variante es ambigua.")
+    fuente_catalogo: str = Field(default="desconocido", max_length=40, description="postgresql | simulado")
+
+
 class RespuestaAgente(ModeloInterno):
     """Lo que devuelve el agente: contrato público + metadatos internos + consumo."""
 
@@ -155,6 +172,9 @@ class RespuestaAgente(ModeloInterno):
     incertidumbres: list[str] = Field(default_factory=list, description="Dudas declaradas por el modelo y por las reglas locales.")
     incertidumbres_detalle: list[IncertidumbreObjeto] = Field(default_factory=list, max_length=100)
     descartados: list[Descarte] = Field(default_factory=list, max_length=200)
+    coincidencias: list[Coincidencia] = Field(default_factory=list, max_length=200, description="Resultado del enriquecimiento con el catálogo (AI-008).")
+    catalogo_fuente: str = Field(default="desconocido", max_length=40, description="postgresql (real, P2) | simulado (FakeBackendTools).")
+    catalogo_disponible: bool = Field(default=True, description="False: el catálogo falló; los datos quedaron desconocidos (no se sustituyó por otro).")
 
     @model_validator(mode="after")
     def _coherente(self) -> "RespuestaAgente":

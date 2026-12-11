@@ -20,6 +20,8 @@ _SEMILLA = [
     ("sofa-3-plazas", "Sofá 3 plazas", "sala", None, (210, 90, 85), (31.5, 45, 58.5), True,
      ["sofa", "sofa grande", "sillon 3 plazas", "sillon grande", "sofa de 3 plazas", "couch", "tres plazas",
       "sofa de tres plazas", "sillon de tres plazas"]),
+    ("sofa-2-plazas", "Sofá 2 plazas", "sala", None, (190, 95, 83), (35, 61, 90), True,
+     ["loveseat", "sillon 2 plazas", "sofa de 2 plazas", "sofa chico", "dos plazas", "sofa de dos plazas", "sillon de dos plazas"]),
     ("mesa-comedor-4", "Mesa de comedor 4 personas", "comedor", None, (120, 80, 76), (21.0, 30, 39.0), True,
      ["mesa", "mesa de comedor", "mesa comedor", "comedor", "mesa comedor 4"]),
     ("television", "Televisión 55 pulgadas", "sala", None, (125, 10, 75), (12.6, 18, 23.4), False,
@@ -61,6 +63,31 @@ def _item(fila: tuple) -> ItemCatalogo:
 
 
 class FakeBackendTools:
+    """Catálogo FICTICIO para pruebas aisladas y para el laboratorio. SIMULADO: nunca es el catálogo real de P2 (`AdaptadorCatalogoP2`)."""
+
+    SIMULADO = True
+    ORIGEN = "simulado"
+
+    def buscar_candidatos(self, nombre: str, categoria: str | None = None, tipo_servicio: str = "mudanza") -> list[ItemCatalogo]:
+        """Variantes del mismo tipo (el nombre buscado está contenido en el del catálogo o en un sinónimo); sirve a la política de AI-008."""
+        if tipo_servicio != "mudanza":
+            return []
+        buscado = set(_normalizar(nombre).split())
+        if not buscado:
+            return []
+        return [_item(f) for f in _SEMILLA if buscado <= set(_normalizar(f[1]).split())
+                or any(buscado <= set(_normalizar(s).split()) for s in f[7])]
+
+    def indice_catalogo(self, tipo_servicio: str = "mudanza"):
+        from app.ai_agents.enriquecimiento import EntradaCatalogo
+
+        if tipo_servicio != "mudanza":
+            return []
+        return [EntradaCatalogo(id=f[0], nombre=f[1], categoria=f[2], contenido=f[3], sinonimos=list(f[7]), datos=_item(f)) for f in _SEMILLA]
+
+    def sinonimos_de(self, catalogo_id: str, tipo_servicio: str = "mudanza") -> list[str]:
+        return next((list(f[7]) for f in _SEMILLA if f[0] == catalogo_id), [])
+
     def buscar_objeto(
         self,
         nombre: str,

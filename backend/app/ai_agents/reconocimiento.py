@@ -92,6 +92,8 @@ def analizar_nombre(nombre: str) -> InfoObjeto:
             return InfoObjeto("sofa", "en_u", False)
         if re.search(r"\b(?:en l|forma de l|esquinero|l)\b|\bchaise\b", n):
             return InfoObjeto("sofa", "en_l", False)
+        if re.search(r"\bloveseat\b", n):  # «loveseat» = sofá de dos plazas
+            return InfoObjeto("sofa", "dos_plazas", False, 2)
         m = re.search(r"\b(una|un|uno|dos|tres|cuatro|cinco|seis)\s+plazas?\b|\bde\s+(una|dos|tres)\b", n)
         if m:
             k = _NUMERO_PLAZAS[m.group(1) or m.group(2)]

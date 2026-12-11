@@ -26,9 +26,11 @@ from typing import Literal
 
 from pydantic import Field, ValidationError
 
+from app.ai_agents import enriquecimiento
 from app.ai_agents.evaluacion import clave
 from app.ai_agents.reconocimiento import analizar_nombre
-from app.ai_agents.schemas.analisis import ModeloInterno, RespuestaAgente, SolicitudAnalisis
+from app.ai_agents.schemas.analisis import Coincidencia, ModeloInterno, RespuestaAgente, SolicitudAnalisis
+from app.ai_agents.tools.base import BackendTools
 from app.ai_agents.schemas.contrato import (
     AccionRequerida,
     Calidad,
@@ -113,6 +115,9 @@ class EstadoGrupo(ModeloInterno):
     reintentos_tecnicos: int = Field(default=0, ge=0, description="Fallos técnicos ACUMULADOS del grupo (no consumen fotografía); como en P2, no se reinician.")
     fallo_reciente: bool = Field(default=False, description="El último análisis falló (estado `failed`) y aún no hubo una toma buena.")
     motivo_fallo: str = Field(default="", max_length=500)
+    coincidencias: dict[str, Coincidencia] = Field(default_factory=dict, description="AI-008: objeto_id → cómo se relacionó con el catálogo.")
+    catalogo_fuente: str = Field(default="desconocido", max_length=40, description="postgresql (real) | simulado (FakeBackendTools).")
+    catalogo_disponible: bool = Field(default=True, description="False: la última consulta al catálogo falló; los datos quedaron pendientes.")
 
 
 class ResultadoGrupo(ModeloInterno):
@@ -220,17 +225,43 @@ def _plural(n: int, uno: str, varios: str) -> str:
     return uno if n == 1 else varios
 
 
+def _pregunta_peso(e: EstadoGrupo, o: ObjetoInventario) -> str:
+    c = e.coincidencias.get(o.id or "")
+    if c is not None and c.tipo == "variante_ambigua" and c.candidatos:
+        return (f"«{o.nombre}» puede ser {', '.join(c.candidatos[:5])}. Descríbelo (por ejemplo, «de tres plazas») o indica cuánto pesa aproximadamente; "
+                "si no lo sabes, indícalo.")
+    return f"¿Cuánto pesa aproximadamente «{o.nombre}»? Si no lo sabes, indícalo."
+
+
 def _acciones_de_datos_faltantes(e: EstadoGrupo, ac: _Acciones) -> None:
-    """Peso/medidas solo de objetos SIN datos de catálogo (los de catálogo ya los traen). Una pregunta por objeto, no bloquea."""
+    """Peso/medidas solo de objetos a los que el catálogo no pudo completar. Una pregunta por objeto, no bloquea.
+
+    Una caja de contenido desconocido NO genera pregunta de peso (la de contenido ya admite peso manual); una caja con contenido
+    sin referencia en el catálogo sí.
+    """
     for o in e.inventario:
-        if o.catalogo_id is not None or _obj_con_contenido_pendiente(e, o):
+        if _obj_con_contenido_pendiente(e, o) or (_es_caja_sin_contenido(o) and o.peso_unitario_kg is None):
             continue
         if o.peso_unitario_kg is None:
-            ac.agregar(TipoAccion.CONFIRMAR_PESO, o.id, f"¿Cuánto pesa aproximadamente «{o.nombre}»? Si no lo sabes, indícalo.",
+            ac.agregar(TipoAccion.CONFIRMAR_PESO, o.id, _pregunta_peso(e, o),
                        [MetodoRespuesta.PESO_MANUAL, MetodoRespuesta.DESCRIPCION, MetodoRespuesta.DESCONOCIDO], False)
         elif o.medidas_cm is None:
             ac.agregar(TipoAccion.CONFIRMAR_MEDIDAS, o.id, f"¿Cuáles son las medidas aproximadas de «{o.nombre}» (largo, ancho y alto en cm)?",
                        [MetodoRespuesta.DESCRIPCION, MetodoRespuesta.DESCONOCIDO], False)
+
+
+def _depurar_acciones(e: EstadoGrupo) -> None:
+    """Tras enriquecer: se retiran SOLO las preguntas de peso/medidas que el catálogo o la persona ya resolvieron. Las demás se conservan."""
+    def vigente(a: AccionRequerida) -> bool:
+        o = _obj(e, a.objeto_id)
+        if o is None:
+            return a.objeto_id is None or a.tipo is not TipoAccion.CONFIRMAR_PESO  # el objeto ya no existe: la pregunta no tiene sentido
+        if a.tipo is TipoAccion.CONFIRMAR_PESO:
+            return o.peso_unitario_kg is None
+        if a.tipo is TipoAccion.CONFIRMAR_MEDIDAS:
+            return o.medidas_cm is None
+        return True
+    e.acciones = [a for a in e.acciones if vigente(a)]
 
 
 def _contenido_de(o: ObjetoInventario) -> str | None:
@@ -266,8 +297,10 @@ def _relacion(a: str, b: str) -> Literal["igual", "posible"] | None:
     return None
 
 
-def _integrar_segunda(e: EstadoGrupo, nuevos: list[ObjetoInventario], contenido_nuevos: set[str], ac: _Acciones) -> None:
+def _integrar_segunda(e: EstadoGrupo, nuevos: list[ObjetoInventario], contenido_nuevos: set[str], ac: _Acciones,
+                      coin: dict[str, Coincidencia] | None = None) -> None:
     """Fusiona los objetos de la 2.ª foto con el inventario previo: NUNCA suma; conserva; pregunta lo dudoso."""
+    coin = coin or {}
     previos = {o.id for o in e.inventario}  # solo se emparejan con objetos de la primera foto
     usados: set[str] = set()
     comparacion: list[ComparacionObjeto] = []
@@ -291,6 +324,8 @@ def _integrar_segunda(e: EstadoGrupo, nuevos: list[ObjetoInventario], contenido_
             nuevo = _con(n, id=f"obj-{e.siguiente_objeto:03d}", grupo_id=e.grupo_id)
             e.siguiente_objeto += 1
             e.inventario.append(nuevo)
+            if n.id in coin:
+                e.coincidencias[nuevo.id] = coin[n.id].model_copy(update={"objeto_id": nuevo.id})
             usados.add(nuevo.id)
             comparacion.append(ComparacionObjeto(objeto=nuevo.nombre, segunda=n.cantidad, consolidado=n.cantidad, resultado="solo_segunda"))
             if n.id in contenido_nuevos and _es_caja_sin_contenido(nuevo):
@@ -316,6 +351,8 @@ def _integrar_segunda(e: EstadoGrupo, nuevos: list[ObjetoInventario], contenido_
                              f"En la primera foto aparece «{previo.nombre}» y en la segunda «{n.nombre}». ¿Es el mismo objeto o hay otro distinto?",
                              _METODOS_CANTIDAD, False)
             cambios["requiere_revision"] = True
+            if "catalogo_id" in cambios and n.id in coin:  # el nombre más específico trae también su coincidencia con el catálogo
+                e.coincidencias[previo.id] = coin[n.id].model_copy(update={"objeto_id": previo.id})
         elif n.cantidad != previo.cantidad:
             resultado = "cantidad_distinta"
             aid = ac.agregar(TipoAccion.CONFIRMAR_CANTIDAD, previo.id,
@@ -418,6 +455,10 @@ def incorporar_toma(estado: EstadoGrupo | None, respuesta: RespuestaAgente, *, s
             raise ErrorEvidencia("metodo_no_permitido", "Esa acción no admite una fotografía como respuesta.")
 
     ac = _Acciones(e)
+    coin = {c.objeto_id: c for c in respuesta.coincidencias if c.objeto_id}
+    e.catalogo_fuente, e.catalogo_disponible = respuesta.catalogo_fuente, respuesta.catalogo_disponible
+    if not respuesta.catalogo_disponible and r.objetos:
+        e.notas.append("El catálogo no estaba disponible: dimensiones y pesos quedaron pendientes (no se usó otro catálogo).")
     contenido_base = {a.objeto_id for a in r.acciones_requeridas if a.tipo is TipoAccion.CONFIRMAR_CONTENIDO}
     nivel = _nivel(respuesta, bool(contenido_base))
     insuficiente = nivel in (NivelEvidencia.INSUFICIENTE_VISUAL, NivelEvidencia.INSUFICIENTE_SEMANTICA)
@@ -437,6 +478,7 @@ def incorporar_toma(estado: EstadoGrupo | None, respuesta: RespuestaAgente, *, s
     if toma.numero == 1:
         e.inventario = [o.model_copy() for o in r.objetos]
         e.siguiente_objeto = len(e.inventario) + 1
+        e.coincidencias = dict(coin)
         if suficiente or e.inventario:
             for o in e.inventario:
                 if o.id in contenido_base and o.contenido is None:
@@ -456,11 +498,12 @@ def incorporar_toma(estado: EstadoGrupo | None, respuesta: RespuestaAgente, *, s
             else:
                 e.notas.append(f"La segunda fotografía no fue suficiente: {motivo} Se conserva el inventario de la primera.")
         else:
-            _integrar_segunda(e, list(r.objetos), contenido_base, ac)
+            _integrar_segunda(e, list(r.objetos), contenido_base, ac, coin)
             _acciones_de_cantidad(e, respuesta, ac, solo_nuevos=True)
             if not e.inventario:
                 _pedir_revision(e, "No se pudo construir un inventario con las dos fotografías.")
     _ajustar_metodos_sin_fotos(e)
+    _depurar_acciones(e)
     if suficiente and not e.revision_humana:
         _acciones_de_datos_faltantes(e, ac)
     return _resultado(e, ac.nuevas)
@@ -513,9 +556,136 @@ def _marcar_dato_usuario(e: EstadoGrupo, objeto_id: str, campo: str) -> None:
         campos.append(campo)
 
 
+def _dimension_aproximada(e: EstadoGrupo, o: ObjetoInventario) -> bool:
+    """Las medidas/peso del catálogo son de un artículo aproximado (tamaño o variante asumidos): resolver otro dato (el peso, la cantidad)
+    NO quita esa incertidumbre."""
+    c = e.coincidencias.get(o.id or "")
+    return c is not None and c.tipo == "aproximada"
+
+
+def _enriquecer_en_estado(e: EstadoGrupo, o: ObjetoInventario, herramientas: BackendTools | None) -> ObjetoInventario:
+    """Vuelve a consultar el catálogo (AI-008) tras un dato nuevo de la persona. Sin herramientas no hace nada; si el catálogo falla, el
+    objeto conserva lo que tenía y queda a revisión (no se usa otro catálogo). Nunca pisa datos con `origen = usuario` (lo garantiza P2)."""
+    if herramientas is None:
+        return o
+    try:
+        nuevo, c = enriquecimiento.enriquecer(o, herramientas)
+    except enriquecimiento.CatalogoNoDisponible:
+        e.catalogo_disponible = False
+        e.notas.append(f"El catálogo no estaba disponible al consultar «{o.nombre}»: dimensiones y peso quedan pendientes.")
+        return _con(o, requiere_revision=True)
+    e.catalogo_disponible, e.catalogo_fuente = True, c.fuente_catalogo
+    e.coincidencias[o.id] = c
+    return nuevo
+
+
+_CIFRA = r"\d{1,3}|" + "|".join(sorted(_NUMEROS, key=len, reverse=True))
+
+
+def _reparto_cajas(texto: str, cantidad: int) -> list[tuple[int, str]] | None:
+    """Reparto EXPLÍCITO del contenido de varias cajas («2 de ropa, 2 de libros y 1 de utensilios»).
+
+    None si la persona no indicó cuántas cajas tienen cada contenido (entonces NO se reparte nada). Con cifras, la suma debe ser
+    exactamente `cantidad` y todos los tramos deben llevar cifra; si no, `respuesta_invalida` (la acción sigue pendiente).
+    """
+    tramos = [t.strip() for t in re.split(r"\s*(?:,|;|\by\b|\be\b)\s*", texto.lower()) if t.strip()]
+    patron = re.compile(rf"^(?P<n>{_CIFRA})\s*(?:cajas?\s*)?(?:de|con)?\s*(?P<c>[^\d].*)$")
+    pares = [(patron.match(t)) for t in tramos]
+    con_cifra = [m for m in pares if m]
+    if not con_cifra:
+        return None
+    if len(con_cifra) != len(tramos):
+        raise ErrorEvidencia("respuesta_invalida", "Indica cuántas cajas tiene cada contenido (por ejemplo «2 de ropa, 2 de libros y 1 de utensilios»).")
+    grupos = [(int(m["n"]) if m["n"].isdigit() else _NUMEROS[m["n"]], m["c"].strip()) for m in con_cifra]
+    if any(n < 1 for n, _ in grupos) or any(not c for _, c in grupos):
+        raise ErrorEvidencia("respuesta_invalida", "Cada contenido necesita una cantidad de cajas mayor que cero.")
+    total = sum(n for n, _ in grupos)
+    if total != cantidad:
+        raise ErrorEvidencia("respuesta_invalida", f"El reparto suma {total} cajas y hay {cantidad}. Debe sumar exactamente {cantidad}; no se reparte nada por tu cuenta.")
+    if len(grupos) == 1:
+        return None  # «5 cajas de ropa»: todas llevan lo mismo, no hay nada que separar
+    return grupos
+
+
+def _separar_cajas(e: EstadoGrupo, o: ObjetoInventario, grupos: list[tuple[int, str]], herramientas: BackendTools | None) -> str:
+    """Divide una línea de cajas en una línea por contenido (reparto indicado por la persona). La suma de cajas se conserva."""
+    if len(e.inventario) + len(grupos) - 1 > MAX_OBJETOS:
+        raise ErrorEvidencia("respuesta_invalida", f"El inventario superaría {MAX_OBJETOS} objetos.")
+    campos_base = [c for c in e.datos_usuario.get(o.id, []) if c != "contenido"]
+    ids: list[str] = []
+    posicion = e.inventario.index(o)
+    for k, (n, contenido) in enumerate(grupos):
+        if k == 0:
+            nuevo_id = o.id
+        else:
+            nuevo_id = f"obj-{e.siguiente_objeto:03d}"
+            e.siguiente_objeto += 1
+        linea = _con(o, id=nuevo_id, cantidad=n, contenido=contenido[:200], requiere_revision=False)
+        linea = _enriquecer_en_estado(e, linea, herramientas)
+        if k == 0:
+            e.inventario[posicion] = linea
+        else:
+            e.inventario.insert(posicion + k, linea)
+        e.datos_usuario[nuevo_id] = [*dict.fromkeys([*campos_base, "contenido", "cantidad"])]
+        ids.append(nuevo_id)
+    return ", ".join(f"{n} de {c}" for n, c in grupos)
+
+
+def _resolver_variante(e: EstadoGrupo, o: ObjetoInventario, texto: str, herramientas: BackendTools) -> bool:
+    """La persona aclaró la variante de un objeto sin datos de catálogo («de tres plazas»): se vuelve a buscar con ese nombre.
+    Solo se acepta una coincidencia exacta o por sinónimo (nunca una aproximada ni ambigua). Devuelve si se aplicó."""
+    familia = analizar_nombre(o.nombre).familia
+    texto = texto.strip()
+    propuestas = [texto] if texto else []
+    combinada = f"{o.nombre} {texto}".strip()
+    if combinada not in propuestas and not (familia and analizar_nombre(texto).familia == familia):
+        propuestas.append(combinada)
+    for propuesto in propuestas:
+        try:
+            nuevo, c = enriquecimiento.enriquecer(_con(o, nombre=propuesto[:120]), herramientas)
+        except enriquecimiento.CatalogoNoDisponible:
+            e.catalogo_disponible = False
+            e.notas.append(f"El catálogo no estaba disponible al aclarar «{o.nombre}».")
+            return False
+        if c.tipo in ("exacta", "sinonimo"):  # nunca una aproximada ni una ambigua
+            e.coincidencias[o.id] = c.model_copy(update={"nombre": propuesto[:120]})
+            e.catalogo_disponible = True
+            _reemplazar(e, o, nuevo.model_dump())
+            _marcar_dato_usuario(e, o.id, "nombre")
+            return True
+        e.coincidencias[o.id] = c.model_copy(update={"nombre": o.nombre})
+    return False
+
+
+def reenriquecer(estado: EstadoGrupo, herramientas: BackendTools) -> ResultadoGrupo:
+    """Reintenta el catálogo para los objetos que quedaron sin enriquecer porque no estaba disponible. No muta `estado`.
+
+    Solo toca esos objetos; no cambia cantidades, nombres, ids ni datos de la persona."""
+    e = estado.model_copy(deep=True)
+    pendientes = [o for o in e.inventario if (e.coincidencias.get(o.id or "") or Coincidencia(nombre="", tipo="exacta")).tipo == "catalogo_no_disponible"]
+    if pendientes:
+        nuevos, coins, ok = enriquecimiento.enriquecer_lote(pendientes, herramientas)
+        e.catalogo_disponible = ok
+        if ok:
+            for viejo, nuevo, c in zip(pendientes, nuevos, coins):
+                e.inventario[e.inventario.index(viejo)] = nuevo
+                e.coincidencias[nuevo.id] = c
+                e.catalogo_fuente = c.fuente_catalogo
+            e.notas.append("El catálogo volvió a estar disponible: se completaron los datos pendientes.")
+    _depurar_acciones(e)
+    ac = _Acciones(e)
+    if not e.revision_humana:
+        _acciones_de_datos_faltantes(e, ac)
+    return _resultado(e, ac.nuevas)
+
+
 def responder(estado: EstadoGrupo, accion_id: str, metodo: MetodoRespuesta, descripcion: str | None = None,
-              peso_unitario_kg: float | None = None) -> ResultadoGrupo:
-    """Aplica la respuesta de la persona a una acción pendiente (sin fotografía: esa va por `incorporar_toma`). No muta `estado`."""
+              peso_unitario_kg: float | None = None, herramientas: BackendTools | None = None) -> ResultadoGrupo:
+    """Aplica la respuesta de la persona a una acción pendiente (sin fotografía: esa va por `incorporar_toma`). No muta `estado`.
+
+    Con `herramientas` (AI-008) el catálogo se consulta de nuevo cuando la respuesta cambia lo que se sabe del objeto (contenido de una
+    caja, variante aclarada) y las preguntas de peso/medidas que ya no hacen falta se retiran; sin ellas, el comportamiento es el de AI-007.
+    """
     e = estado.model_copy(deep=True)
     if e.reintentos_tecnicos >= MAX_FALLOS_TECNICOS:
         raise ErrorEvidencia("grupo_cerrado", "El grupo quedó en revisión manual por fallos técnicos repetidos; lo resuelve el equipo.")
@@ -545,6 +715,17 @@ def responder(estado: EstadoGrupo, accion_id: str, metodo: MetodoRespuesta, desc
         if metodo is MetodoRespuesta.DESCRIPCION:
             if len(descripcion) > 200:
                 raise ErrorEvidencia("respuesta_invalida", "El contenido admite hasta 200 caracteres.")
+            grupos = _reparto_cajas(descripcion, o.cantidad) if o.cantidad > 1 else None
+            if grupos:
+                efecto = f"Reparto indicado por la persona ({_separar_cajas(e, o, grupos, herramientas)}): {o.cantidad} cajas en {len(grupos)} líneas."
+                e.acciones = [a for a in e.acciones if a.id != accion_id]
+                e.respuestas.append(RespuestaUsuario(accion_id=accion_id, tipo=acc.tipo, objeto_id=acc.objeto_id, metodo=metodo, descripcion=descripcion,
+                                                     peso_unitario_kg=peso_unitario_kg, efecto=efecto))
+                _depurar_acciones(e)
+                _acciones_de_datos_faltantes(e, _Acciones(e))
+                return _resultado(e, [])
+            if o.cantidad > 1 and len(re.split(r"\s*(?:,|;|\by\b|\be\b)\s*", descripcion.lower())) > 1:
+                e.notas.append(f"Contenido de {o.cantidad} cajas descrito sin reparto: «{_recortar(descripcion, 150)}». No se distribuyen las cajas por tu cuenta.")
             cambios["contenido"] = descripcion
             _marcar_dato_usuario(e, o.id, "contenido")
             efecto = "Contenido registrado; no se crean objetos nuevos por él."
@@ -556,13 +737,16 @@ def responder(estado: EstadoGrupo, accion_id: str, metodo: MetodoRespuesta, desc
             efecto = "Contenido desconocido: no se inventa."
             if len(e.tomas) >= MAX_FOTOS and o.peso_unitario_kg is None:
                 _pedir_revision(e, f"El contenido y el peso de «{o.nombre}» siguen desconocidos tras las dos fotografías y la respuesta manual.")
-        cambios["requiere_revision"] = not (cambios.get("contenido") or cambios.get("peso_unitario_kg"))
+        cambios["requiere_revision"] = not (cambios.get("contenido") or cambios.get("peso_unitario_kg")) or _dimension_aproximada(e, o)
         _reemplazar(e, o, cambios)
+        if cambios.get("contenido") and herramientas is not None:  # el contenido es un dato nuevo: se consulta el catálogo otra vez
+            actual = _obj(e, o.id)
+            _reemplazar(e, actual, _enriquecer_en_estado(e, _con(actual, requiere_revision=False), herramientas).model_dump())
     elif acc.tipo is TipoAccion.CONFIRMAR_CANTIDAD:
         if metodo is MetodoRespuesta.DESCRIPCION:
             cantidad = _cantidad_de(descripcion)
             if cantidad is not None and o is not None:
-                _reemplazar(e, o, {"cantidad": cantidad, "requiere_revision": False})
+                _reemplazar(e, o, {"cantidad": cantidad, "requiere_revision": _dimension_aproximada(e, o)})
                 _marcar_dato_usuario(e, o.id, "cantidad")
                 efecto = f"Cantidad fijada en {cantidad} por la persona."
             else:
@@ -578,10 +762,12 @@ def responder(estado: EstadoGrupo, accion_id: str, metodo: MetodoRespuesta, desc
             _reemplazar(e, o, {"peso_unitario_kg": _peso(peso_unitario_kg), "origen_peso": OrigenDato.USUARIO})
             _marcar_dato_usuario(e, o.id, "peso")
             efecto = "Peso registrado."
+        elif metodo is MetodoRespuesta.DESCRIPCION and herramientas is not None and o.catalogo_id is None and _resolver_variante(e, o, descripcion or "", herramientas):
+            efecto = "Variante aclarada por la persona: se completaron las dimensiones y el peso desde el catálogo."
         else:
             if descripcion:
                 e.notas.append(f"Peso descrito para «{o.nombre}»: «{_recortar(descripcion, 200)}» (sin cifra; no se interpreta).")
-            efecto = "Peso desconocido: se estimará después (AI-008); no se inventa."
+            efecto = "Peso desconocido: se estimará después; no se inventa."
             if len(e.tomas) >= MAX_FOTOS:
                 _pedir_revision(e, f"El peso de «{o.nombre}» sigue desconocido tras las dos fotografías y la respuesta manual.")
             _reemplazar(e, o, {"requiere_revision": True})
@@ -593,6 +779,9 @@ def responder(estado: EstadoGrupo, accion_id: str, metodo: MetodoRespuesta, desc
     e.acciones = [a for a in e.acciones if a.id != accion_id]
     e.respuestas.append(RespuestaUsuario(accion_id=accion_id, tipo=acc.tipo, objeto_id=acc.objeto_id, metodo=metodo, descripcion=descripcion,
                                          peso_unitario_kg=peso_unitario_kg, efecto=efecto or "Respuesta registrada."))
+    if herramientas is not None:
+        _depurar_acciones(e)
+        _acciones_de_datos_faltantes(e, _Acciones(e))
     return _resultado(e, [])
 
 

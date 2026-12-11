@@ -746,7 +746,8 @@ class SolicitudFalloGrupo(BaseModel):
 @api.post("/grupo/responder", response_model=evid.ResultadoGrupo, summary="AI-007: responde una aclaración (sin fotografía)",
           dependencies=[Depends(exigir_autenticado)])
 async def responder_grupo(cuerpo: SolicitudResponderGrupo) -> evid.ResultadoGrupo:
-    return evid.responder(cuerpo.estado, cuerpo.accion_id, cuerpo.metodo, cuerpo.descripcion, cuerpo.peso_unitario_kg)
+    return evid.responder(cuerpo.estado, cuerpo.accion_id, cuerpo.metodo, cuerpo.descripcion, cuerpo.peso_unitario_kg,
+                          herramientas=FakeBackendTools())  # AI-008: catálogo FICTICIO (simulado); el real solo llega con AI-009
 
 
 @api.post("/grupo/fallo", response_model=evid.ResultadoGrupo, summary="AI-007: registra un fallo técnico (no consume fotografía)",

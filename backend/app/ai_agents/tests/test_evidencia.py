@@ -353,7 +353,9 @@ def test_cajas_cerradas_admiten_descripcion_foto_peso_o_desconocido_segun_el_con
 def test_contenido_descrito_no_crea_objetos_ni_cuenta_dos_veces():
     g = toma(nuevo(), "sala_cajas")
     r = ev.responder(g.estado_grupo, accion(g, TipoAccion.CONFIRMAR_CONTENIDO).id, D, "ropa y libros")
-    assert nombres(r) == nombres(g) and r.resultado.objetos[3].contenido == "ropa y libros" and not r.resultado.objetos[3].requiere_revision
+    assert nombres(r) == nombres(g) and r.resultado.objetos[3].contenido == "ropa y libros"
+    # COR-010: las medidas de la caja son las de la «mediana» asumida (aproximación): responder el contenido no quita esa revisión.
+    assert r.resultado.objetos[3].requiere_revision
     assert r.resultado.estado is Estado.AWAITING_CONFIRMATION and "obj-004" in r.estado_grupo.datos_usuario
 
 
