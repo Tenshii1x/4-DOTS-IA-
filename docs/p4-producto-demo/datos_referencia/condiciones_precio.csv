@@ -27,3 +27,5 @@ mudanza,tarifa_base_camion-3-5,250,USD,Monto fijo del vehículo elegido (camión
 mudanza,tarifa_km_camion-3-5,1.5,USD por km,Se multiplica por la distancia del recorrido.,simulado,ref-uhaul-precios
 mudanza,tarifa_base_rabon,400,USD,Monto fijo del vehículo elegido (camión + chofer).,simulado,ref-uhaul-precios
 mudanza,tarifa_km_rabon,2.2,USD por km,Se multiplica por la distancia del recorrido.,simulado,ref-uhaul-precios
+mudanza,tarifa_base_camion-plataforma,550,USD,Monto fijo del vehículo elegido (camión + chofer).,simulado,ref-uhaul-precios
+mudanza,tarifa_km_camion-plataforma,2.8,USD por km,Se multiplica por la distancia del recorrido.,simulado,ref-uhaul-precios

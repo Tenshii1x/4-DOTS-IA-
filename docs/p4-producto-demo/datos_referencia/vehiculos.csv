@@ -2,3 +2,4 @@
 camioneta,Camioneta de caja 10 pies (1.3 t),302,190,185,10.62,10.6,1290,1,1,150,1.1,USD,medido,simulado,uhaul-10ft,https://www.uhaul.com/Truck-Rentals/10ft-Moving-Truck/
 camion-3-5,Camión de caja 15 pies (2.9 t),457,234,218,23.31,21.6,2895,2,2,250,1.5,USD,medido,simulado,uhaul-15ft,https://www.uhaul.com/Truck-Rentals/15ft-Moving-Truck/
 rabon,Camión rabón de caja 26 pies (5.8 t),798,246,251,49.27,47.6,5830,3,3,400,2.2,USD,medido,simulado,uhaul-26ft,https://www.uhaul.com/Trucks/26ft-Moving-Truck/FN
+camion-plataforma,Semirremolque plataforma 40 pies,1219,244,145,43.13,60,25000,2,4,550,2.8,USD,medido,simulado,flatbed-40-pies,https://palmerleasing.com/dimensions/ ; https://www.pandamech.com/product/3-axle-40-foot-flatbed-semi-trailer/

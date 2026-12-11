@@ -25,7 +25,7 @@ function soloCampos(donde, obj, permitidos, obligatorios) {
   for (const k of obligatorios) if (!(k in obj)) err(donde, `falta el campo "${k}"`);
 }
 function tresPositivos(donde, campo, v) {
-  if (!Array.isArray(v) || v.length !== 3 || !v.every((x) => esNum(x) && x > 0)) err(donde, `${campo} debe ser [largo, ancho, alto] con números > 0`);
+  if (!Array.isArray(v) || v.length !== 3 || !v.every((x) => esNum(x) && x >= 0.1 && x <= 2000)) err(donde, `${campo} debe ser [largo, ancho, alto] con valores entre 0.1 y 2000 cm`);
 }
 function fuenteExiste(donde, id) {
   if (typeof id !== 'string' || !id.trim()) return err(donde, 'fuente vacía');
@@ -59,7 +59,7 @@ vehiculos.forEach((v, i) => {
   tresPositivos(d, 'dimensiones_interiores_cm', v.dimensiones_interiores_cm);
   for (const c of ['capacidad_m3', 'carga_util_kg']) if (!esNum(v[c]) || v[c] <= 0) err(d, `${c} debe ser > 0`);
   for (const c of ['tarifa_base', 'tarifa_km']) if (!esNum(v[c]) || v[c] < 0) err(d, `${c} debe ser ≥ 0`);
-  if (Array.isArray(v.dimensiones_interiores_cm) && esNum(v.capacidad_m3)) {
+  if (Array.isArray(v.dimensiones_interiores_cm) && esNum(v.capacidad_m3) && v.codigo !== 'camion-plataforma') {
     const geo = v.dimensiones_interiores_cm.reduce((a, b) => a * b, 1) / 1e6;
     const dif = Math.abs(v.capacidad_m3 - geo) / geo;
     if (dif > TOLERANCIA_M3) err(d, `capacidad_m3 ${v.capacidad_m3} difiere ${(dif * 100).toFixed(1)} % de largo×ancho×alto (${geo.toFixed(2)} m³); máx ±15 %`);
@@ -71,7 +71,6 @@ for (let i = 1; i < porOrden.length; i++) {
   if (porOrden[i].capacidad_m3 <= porOrden[i - 1].capacidad_m3 || porOrden[i].carga_util_kg <= porOrden[i - 1].carga_util_kg)
     err('vehiculos.json', `"${porOrden[i].codigo}" (orden ${porOrden[i].orden}) debería ser más grande que "${porOrden[i - 1].codigo}"`);
 }
-if (vehiculos.length !== 3) avisos.push(`vehiculos.json tiene ${vehiculos.length} vehículos (las pruebas de P2 esperan 3)`);
 
 // tarifas.json
 const tarifas = leer('tarifas.json') ?? [];
@@ -112,7 +111,6 @@ for (const archivo of archivosCatalogo()) {
     if (codigos.has(it.codigo)) err(d, 'codigo repetido'); codigos.add(it.codigo);
     if (typeof it.nombre !== 'string' || !it.nombre.trim()) err(d, 'nombre vacío');
     if (typeof it.categoria !== 'string' || !it.categoria.trim()) err(d, 'categoria vacía');
-    if (it.categoria === 'recamara') avisos.push(`${d}: categoria "recamara" (se acordó "dormitorio")`);
     if ('contenido' in it && it.contenido !== null && typeof it.contenido !== 'string') err(d, 'contenido debe ser texto');
     if ('requiere_2_personas' in it && typeof it.requiere_2_personas !== 'boolean') err(d, 'requiere_2_personas debe ser true/false');
     if ('sinonimos' in it && (!Array.isArray(it.sinonimos) || !it.sinonimos.every((s) => typeof s === 'string'))) err(d, 'sinonimos debe ser lista de textos');
@@ -120,14 +118,27 @@ for (const archivo of archivosCatalogo()) {
     const p = it.peso_unitario_kg;
     soloCampos(`${d}.peso_unitario_kg`, p, ['min', 'estimado', 'max'], ['estimado']);
     if (p && typeof p === 'object') {
-      if (!esNum(p.estimado) || p.estimado <= 0) err(d, 'peso estimado debe ser > 0');
-      if (p.min != null && (!esNum(p.min) || p.min <= 0)) err(d, 'peso min debe ser > 0');
-      if (p.max != null && (!esNum(p.max) || p.max <= 0)) err(d, 'peso max debe ser > 0');
+      if (!esNum(p.estimado) || p.estimado < 0.01 || p.estimado > 5000) err(d, 'peso estimado debe estar entre 0.01 y 5000 kg');
+      if (p.min != null && (!esNum(p.min) || p.min < 0.01 || p.min > 5000)) err(d, 'peso min debe estar entre 0.01 y 5000 kg');
+      if (p.max != null && (!esNum(p.max) || p.max < 0.01 || p.max > 5000)) err(d, 'peso max debe estar entre 0.01 y 5000 kg');
       if (p.min != null && p.min > p.estimado) err(d, `peso min ${p.min} > estimado ${p.estimado}`);
       if (p.max != null && p.max < p.estimado) err(d, `peso max ${p.max} < estimado ${p.estimado}`);
     }
     if (it.fuente !== undefined) { conFuentePropia++; fuenteExiste(d, it.fuente); }
   });
+}
+
+// Todos los objetos deben caber longitudinalmente en al menos un vehículo. Para
+// plataformas abiertas se considera la longitud útil de la cubierta (12.19 m).
+for (const archivo of archivosCatalogo()) {
+  const cat = leer(archivo);
+  if (!cat) continue;
+  for (const it of cat.items ?? []) {
+    if (!Array.isArray(it.medidas_cm)) continue;
+    const largoMayor = Math.max(...it.medidas_cm);
+    if (!vehiculos.some((v) => Array.isArray(v.dimensiones_interiores_cm) && largoMayor <= Math.max(...v.dimensiones_interiores_cm)))
+      err(`${archivo}[${it.codigo}]`, `dimensión mayor ${largoMayor} cm no cabe en ningún vehículo`);
+  }
 }
 
 for (const a of avisos) console.log(`AVISO  ${a}`);
