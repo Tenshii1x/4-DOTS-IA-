@@ -644,3 +644,27 @@ def test_grupo_id_demasiado_largo_da_422(db_session, cotizacion_id):
         servicio.registrar_intento(db_session, cotizacion_id, "g" * 61)
 
     assert _codigo(error) == (422, "grupo_invalido")
+
+
+def test_segunda_foto_fallida_pasa_a_revision_manual_y_no_queda_trabada(db_session, cotizacion_id):
+    _primera_foto(db_session, cotizacion_id)
+    servicio.registrar_intento(db_session, cotizacion_id, "sala-01")
+    fallida = ResultadoAnalisis.model_validate({**_analisis(cotizacion_id, [SOFA], intento=2).model_dump(), "estado": "failed"})
+
+    guardado = servicio.guardar_analisis(db_session, fallida)
+    estado = servicio.recuperar_estado(db_session, cotizacion_id)
+    confirmado = servicio.confirmar_inventario(db_session, cotizacion_id, estado.inventario)
+
+    assert guardado.estado == "manual_review"
+    assert estado.grupos[0].estado == "manual_review"
+    assert confirmado.estado == "manual_review"  # no 409: la cotización sigue su camino
+
+
+def test_un_grupo_sin_preguntas_pendientes_no_tapa_el_estado(db_session, cotizacion_id):
+    _primera_foto(db_session, cotizacion_id)  # sala queda esperando información (act-001)
+
+    estado = servicio.guardar_estado(db_session, cotizacion_id, "awaiting_confirmation", acciones=[])
+
+    assert estado.acciones_pendientes == []
+    assert estado.estado == "awaiting_confirmation"
+    assert estado.grupos[0].estado == "awaiting_confirmation"

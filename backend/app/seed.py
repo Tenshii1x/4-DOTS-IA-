@@ -39,12 +39,15 @@ class SeedTipoServicio(SeedModel):
 
 
 Positivo = Annotated[Decimal, Field(gt=0)]
+# Mismos rangos que schemas/contrato.py (Longitud y Kilos): lo que entra al catálogo se puede devolver.
+Medida = Annotated[Decimal, Field(ge=Decimal("0.1"), le=2000)]
+Peso = Annotated[Decimal, Field(ge=Decimal("0.01"), le=5000)]
 
 
 class SeedVehiculo(SeedModel):
     codigo: str = Field(pattern=r"^[a-z0-9-]+$")
     nombre: str
-    dimensiones_interiores_cm: tuple[Positivo, Positivo, Positivo]
+    dimensiones_interiores_cm: tuple[Medida, Medida, Medida]
     capacidad_m3: Decimal = Field(gt=0)
     carga_util_kg: Decimal = Field(gt=0)
     tarifa_base: Decimal = Field(ge=0)
@@ -91,9 +94,9 @@ class SeedTarifa(SeedModel):
 
 
 class SeedPeso(SeedModel):
-    min: Positivo | None = None
-    estimado: Positivo
-    max: Positivo | None = None
+    min: Peso | None = None
+    estimado: Peso
+    max: Peso | None = None
 
     @model_validator(mode="after")
     def _orden(self) -> "SeedPeso":
@@ -109,7 +112,7 @@ class SeedItem(SeedModel):
     nombre: str
     categoria: str
     contenido: str | None = None
-    medidas_cm: tuple[Positivo, Positivo, Positivo]
+    medidas_cm: tuple[Medida, Medida, Medida]
     peso_unitario_kg: SeedPeso
     requiere_2_personas: bool = False
     sinonimos: list[str] = Field(default_factory=list)

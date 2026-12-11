@@ -96,3 +96,11 @@ def test_lo_que_p4_quita_del_json_queda_inactivo_y_vuelve_si_lo_regresa(db_sessi
     activo_v = db_session.scalar(select(Vehiculo.activo).where(Vehiculo.codigo == retirado_v))
     activo_c = db_session.scalar(select(CatalogoItem.activo).where(CatalogoItem.codigo == retirado_c))
     assert (activo_v, activo_c) == (True, True)
+
+
+@pytest.mark.parametrize("peso", [{"estimado": 5500}, {"estimado": 0.004}])
+def test_seed_rechaza_pesos_que_el_contrato_no_puede_devolver(peso):
+    with pytest.raises(ValueError):
+        SeedItem.model_validate(
+            {"codigo": "x", "nombre": "X", "categoria": "c", "medidas_cm": [10, 10, 10], "peso_unitario_kg": peso}
+        )

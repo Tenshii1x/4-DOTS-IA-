@@ -158,6 +158,9 @@ P1 registra cada intento real al proveedor (también los fallidos o reintentos q
 | Textos largos o pesos/medidas fuera de rango daban 500 | Límites en `schemas/contrato.py` iguales a las columnas (422) y red de seguridad: `DataError` → 422 `dato_fuera_de_rango` |
 | Tras 3 fallos técnicos el grupo quedaba trabado para siempre | El grupo pasa a `manual_review` |
 | El seed no podía retirar vehículos ni objetos | Lo que P4 quita del JSON queda `activo=false` (no se borra); si vuelve, se reactiva |
+| (2.ª auditoría) Un grupo `failed` sin fotos restantes no tenía salida | Pasa a `manual_review` |
+| (2.ª auditoría) Un grupo en `awaiting_information` sin preguntas tapaba el estado | Pasa a `awaiting_confirmation` al recalcular el estado |
+| (2.ª auditoría) El seed aceptaba pesos que el contrato no puede devolver | Mismos rangos en el seed que en el contrato |
 
 Pendiente de decidir con el equipo: el cálculo usa la cota del catálogo aunque el objeto tenga `requiere_revision` (p. ej. caja con contenido "desconocido").
 

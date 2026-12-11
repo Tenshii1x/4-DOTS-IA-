@@ -21,7 +21,8 @@ Las cajas se distinguen por `contenido`: `caja-mediana` (contenido desconocido, 
 Reglas:
 - `codigo` identifica al objeto: minúsculas, números y guiones (`sofa-3-plazas`). Si cambias el código se crea un objeto nuevo.
 - `sinonimos`: cómo puede llamarlo la visión o la persona ("refri", "nevera"). Ayudan a que el match encuentre el objeto. No hace falta poner acentos.
-- Borrar un objeto del JSON **no** lo borra de la BD (para no romper casos ya registrados). Para quitarlo, avisa a P2.
+- Quitar un objeto, vehículo o tipo de servicio del JSON **no** lo borra de la BD (para no romper casos ya registrados): al reiniciar queda inactivo y deja de usarse. Si lo vuelves a poner, se reactiva.
+- Medidas entre 0.1 y 2000 cm y pesos entre 0.01 y 5000 kg (los mismos límites del contrato).
 - Si un archivo tiene un error, el backend no arranca y el log dice qué campo falla: `docker compose logs backend`.
 
 Los valores actuales son **de muestra** (precios en MXN).

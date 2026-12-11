@@ -301,7 +301,7 @@ def guardar_analisis(db: Session, resultado: ResultadoAnalisis) -> ResultadoAnal
     pide_otra_foto = resultado.calidad is Calidad.REPETIR or any(
         a.tipo is TipoAccion.OTRA_FOTOGRAFIA for a in resultado.acciones_requeridas
     )
-    if intento >= MAX_INTENTOS_USUARIO and pide_otra_foto:
+    if intento >= MAX_INTENTOS_USUARIO and (pide_otra_foto or estado == Estado.FAILED):
         estado = Estado.MANUAL_REVIEW
         motivo = motivo or f"Se usaron las {MAX_INTENTOS_USUARIO} fotos del grupo y aún falta evidencia"
 
@@ -640,13 +640,26 @@ def _motivo_grupo(grupo: Grupo) -> str:
 
 
 def _fijar_estado_grupo(cotizacion: Cotizacion, grupo: Grupo, estado: Estado, motivo: str | None) -> None:
+    if estado == Estado.FAILED and grupo.intentos_usuario >= MAX_INTENTOS_USUARIO:
+        # Sin fotos restantes, un grupo fallido no tendría salida: lo revisa el negocio.
+        estado = Estado.MANUAL_REVIEW
+        motivo = motivo or f"Se usaron las {MAX_INTENTOS_USUARIO} fotos del grupo y el análisis falló"
     grupo.estado = estado.value
     grupo.motivo = motivo
     _fijar_estado(cotizacion, estado, motivo)
 
 
 def _fijar_estado(cotizacion: Cotizacion, propuesto: Estado, motivo: str | None) -> None:
-    """Pone el estado propuesto, salvo que un grupo esté en uno más urgente."""
+    """Pone el estado propuesto, salvo que un grupo esté en uno más urgente.
+
+    Un grupo que esperaba información y ya no tiene preguntas que bloqueen (se
+    resolvieron al editar o confirmar) pasa a awaiting_confirmation y no cuenta.
+    """
+    con_bloqueos = {a.grupo_id for a in _bloqueos(cotizacion)}
+    for grupo in _grupos_en(cotizacion, Estado.AWAITING_INFORMATION):
+        if grupo.grupo_id not in con_bloqueos:
+            grupo.estado = Estado.AWAITING_CONFIRMATION.value
+            grupo.motivo = None
     for urgente in PRIORIDAD_GRUPOS:
         if propuesto is urgente:
             break
