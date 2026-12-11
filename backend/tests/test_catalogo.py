@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -6,6 +7,18 @@ from app.config import get_settings
 from app.schemas.contrato import ObjetoInventario, OrigenDato
 from app.seed import cargar
 from app.services.catalogo import buscar_objeto, enriquecer_objeto
+
+
+SEEDS = Path(get_settings().seeds_dir)
+
+
+def _seed(archivo: str):
+    """Lo que dice el JSON del seed: las pruebas no fijan datos que P4 puede cambiar."""
+    return json.loads((SEEDS / archivo).read_text(encoding="utf-8"))
+
+
+def _item_seed(codigo: str) -> dict:
+    return next(i for i in _seed("catalogo_mudanza.json")["items"] if i["codigo"] == codigo)
 
 
 @pytest.fixture(autouse=True)
@@ -63,12 +76,22 @@ def test_buscar_objeto_respeta_el_tipo_de_servicio(db_session):
 
 
 def test_item_tiene_formato_ct003(db_session):
-    item = buscar_objeto(db_session, "sofá").model_dump()
+    item = buscar_objeto(db_session, "sofá 3 plazas").model_dump()
+    seed = _item_seed("sofa-3-plazas")
+    largo, ancho, alto = seed["medidas_cm"]
 
-    assert item["medidas_cm"] == (210, 90, 85)
-    assert item["peso_unitario_kg"] == {"min": 31.5, "estimado": 45, "max": 58.5}
-    assert item["fuente"] == "dato de ejemplo"
-    assert item["volumen_m3"] == pytest.approx(1.6065, abs=1e-4)
+    assert item["id"] == "sofa-3-plazas"
+    assert item["medidas_cm"] == tuple(seed["medidas_cm"])
+    assert item["peso_unitario_kg"] == seed["peso_unitario_kg"]
+    assert item["fuente"] == seed["fuente"]
+    assert item["volumen_m3"] == pytest.approx(largo * ancho * alto / 1_000_000, abs=1e-4)
+
+
+def test_cada_objeto_se_encuentra_por_su_nombre(db_session):
+    for tipo, archivo in (("mudanza", "catalogo_mudanza.json"), ("materiales", "catalogo_materiales.json")):
+        for seed in _seed(archivo)["items"]:
+            item = buscar_objeto(db_session, seed["nombre"], contenido=seed.get("contenido"), tipo_servicio=tipo)
+            assert item is not None and item.id == seed["codigo"], (seed["nombre"], item and item.id)
 
 
 # --- enriquecer_objeto --------------------------------------------------------
@@ -77,10 +100,10 @@ def test_item_tiene_formato_ct003(db_session):
 def test_enriquecer_completa_desde_el_catalogo(db_session):
     objeto = enriquecer_objeto(db_session, ObjetoInventario(nombre="refri", cantidad=1))
 
-    assert objeto.catalogo_id == "refrigerador-1-puerta"
+    assert objeto.catalogo_id.startswith("refrigerador")
     assert objeto.origen_medidas is OrigenDato.CATALOGO
     assert objeto.origen_peso is OrigenDato.CATALOGO
-    assert objeto.medidas_cm == (65, 60, 150)
+    assert objeto.medidas_cm == tuple(_item_seed(objeto.catalogo_id)["medidas_cm"])
     assert objeto.requiere_revision is False
 
 
@@ -200,6 +223,9 @@ def test_enriquecer_por_http(client):
 def test_vehiculos_ordenados_por_tamano(client):
     vehiculos = client.get("/api/vehiculos").json()
 
-    assert [v["id"] for v in vehiculos] == ["camioneta", "camion-3-5", "rabon"]
-    assert vehiculos[0]["dimensiones_interiores_cm"] == [302, 190, 185]
+    seed = sorted(_seed("vehiculos.json"), key=lambda v: v["orden"])
+
+    assert [v["id"] for v in vehiculos] == [v["codigo"] for v in seed]
+    assert [v["capacidad_m3"] for v in vehiculos] == sorted(v["capacidad_m3"] for v in vehiculos)
+    assert vehiculos[0]["dimensiones_interiores_cm"] == seed[0]["dimensiones_interiores_cm"]
     assert isinstance(vehiculos[0]["tarifa_base"], float)

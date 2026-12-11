@@ -189,6 +189,15 @@ El agente dentro de Docker (variables, volumen del JSONL, dependencias): [`docs/
 
 Pendiente de decidir con el equipo: el cálculo usa la cota del catálogo aunque el objeto tenga `requiere_revision` (p. ej. caja con contenido "desconocido").
 
+### Revisión de la integración (`feature/backendRevision`, desde `feature/frontend`)
+
+| Hallazgo de la prueba integrada | Corrección |
+|---|---|
+| "piano de cola" coincidía con la credenza (sinónimo "consola de comedor": compartían "de co") | La búsqueda ignora palabras vacías (`de`, `con`, `la`…) en la consulta y en los sinónimos (`clave_busqueda`) y compara palabras completas (`strict_word_similarity`). Un nombre ambiguo ("compu", "tele") ya no se asocia a un objeto equivocado: queda sin coincidencia y el agente lo marca para revisión |
+| 8 pruebas fallaban con los seeds nuevos de P4 (4 vehículos, medidas reales) | Las pruebas leen lo esperado de los JSON del seed; P4 puede cambiar datos sin romperlas. Nueva prueba: cada objeto del catálogo se encuentra por su propio nombre |
+| La API mostraba 3 vehículos y el seed tiene 4 | No era un error: el seed se aplica al arrancar el backend. Tras actualizar la rama: `docker compose up -d --build backend` |
+| El panel responde 503 | Falta `PANEL_TOKEN` en el `.env` de quien lo prueba (es a propósito: sin token el panel queda cerrado) |
+
 ## 7. Reglas para trabajar 4 personas a la vez
 
 - Cada persona toca sus carpetas: P2 `backend/app` (salvo la carpeta del agente), `database/`, `docker-compose.yml`; P1 la carpeta del agente y `requirements-ai.txt`; P3 `frontend/`; P4 `docs/` y `database/seeds/`.
