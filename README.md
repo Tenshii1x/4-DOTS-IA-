@@ -28,7 +28,7 @@ docker compose --profile tools up -d  # opcional: Adminer
 | Estado de API/BD | http://localhost:8000/health |
 | Adminer opcional | http://localhost:8080 |
 
-El frontend inicia en modo demostración. Para conectar el API, configura `VITE_API_MODE=api` y `VITE_API_BASE_URL=http://localhost:8000/api` en `.env` o en el entorno. Contrato frontend: [frontend/API_INTEGRATION.md](frontend/API_INTEGRATION.md).
+El frontend inicia en modo API con `VITE_API_BASE_URL=http://localhost:8000/api`. El catálogo y los servicios vienen de la base del backend, no de listas locales. Contrato y rutas pendientes: [frontend/API_INTEGRATION.md](frontend/API_INTEGRATION.md).
 
 Las migraciones y los datos base se aplican al iniciar el backend. El panel del negocio requiere `PANEL_TOKEN`; si no se define, permanece cerrado. La llave `OPENROUTER_API_KEY` es solo para el backend y solo debe guardarse en `.env`. Los eventos de consumo de IA se guardan en el volumen `ai_usage`.
 
@@ -40,4 +40,4 @@ Las ramas de trabajo se integran mediante pull requests a `develop`. Usa commits
 
 ## Estado
 
-El frontend y las ramas de IA y backend están disponibles en el proyecto. Las rutas de IA están en `docs/contracts/API_CONTRACTS.md`; rutas de cálculo, PDF y panel se detallan en el contrato correspondiente. Confirma con el equipo los contratos activos al completar la integración.
+El frontend consulta servicios, catálogo, solicitudes, consumo, cálculo, PDF y registro de caso reales. Las rutas HTTP de análisis, respuesta y confirmación con IA aún no están registradas en FastAPI; por ello el tramo de fotografías a cálculo sigue pendiente de esa integración.

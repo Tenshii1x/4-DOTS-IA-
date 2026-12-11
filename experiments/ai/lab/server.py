@@ -111,7 +111,8 @@ def _token() -> str:
 
 
 def _mb(variable: str, defecto: float) -> float:
-    return float(os.environ.get(variable, defecto))
+    bruto = os.environ.get(variable, "").strip()  # vacía (p. ej. `AI_MAX_BODY_MB=` en un .env de Docker) = valor por defecto
+    return float(bruto) if bruto else float(defecto)
 
 
 def max_imagen_bytes() -> int:

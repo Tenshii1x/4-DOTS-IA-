@@ -100,3 +100,9 @@ def test_cor_interfaz_dice_intentos_registrados_y_la_proyeccion_expone_el_detall
     d = client.get("/consumo/proyeccion?cotizaciones=10&fotos_por_cotizacion=2&modelo=m1", headers=H).json()
     assert d["modelos"]["m1"]["cobertura_costos_pct"] == 100.0 and "supuesto" in d
     assert "costo_promedio_por_llamada_exitosa_usd" in d["proyeccion"]
+
+
+def test_limites_de_cuerpo_con_variables_vacias_usan_el_valor_por_defecto(monkeypatch):
+    monkeypatch.setenv("AI_MAX_IMAGE_MB", "")
+    monkeypatch.setenv("AI_MAX_BODY_MB", "  ")
+    assert server.max_imagen_bytes() == 10 * 1024 * 1024 and server.max_cuerpo_bytes() > server.max_imagen_bytes()

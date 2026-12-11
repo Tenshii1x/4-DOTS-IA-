@@ -239,7 +239,7 @@ curl -s -X POST http://127.0.0.1:7860/analizar-simulado -H "X-Lab-Token: $T" -H 
 timeout 120s backend/.venv/bin/python -m pytest -c experiments/ai/pytest.ini -v
 ```
 
-**Las pruebas ignoran tu entorno:** `lab/tests/aislamiento_ai.py` borra todas las variables `AI_*` y `OPENROUTER_*` (también
+**Las pruebas ignoran tu entorno:** `backend/app/ai_agents/tests/aislamiento_ai.py` borra todas las variables `AI_*` y `OPENROUTER_*` (también
 las que exportaste para las pruebas reales), usa un registro de consumo temporal, prohíbe conexiones de red y no carga
 `.env`. Puedes ejecutarlas en la misma terminal donde tienes la clave real exportada; no la usan (aun así, `unset
 OPENROUTER_API_KEY` al terminar sigue siendo buena práctica).

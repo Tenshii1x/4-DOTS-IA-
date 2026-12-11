@@ -63,6 +63,8 @@ Total: **570 min + 30 min de contingencia** (10 h). Una rama (`feature/ai-agent`
 - **Commit sugerido**: `feat(ai): estadísticas de consumo y adaptador preliminar CT-006 (AI-005)`
 
 ## AI-006 — Reconocimiento y conteo (60 min)
+- **Referencias de evaluación (preparación; sin implementar):** escenarios y esperados de `origin/feature/productodemo` @ `6c507bf` (`docs/p4-producto-demo/casos_demo/`: `escenarios.json`, `esperados/*.json`, `inventario_referencia.csv`, fotos de licencia libre) y catálogo de `origin/feature/p4-seeds` @ `41e1927` (66 objetos). Objetos nuevos de P4 que el reconocimiento debe distinguir: `sofa-seccional-l`, `sofa-seccional-u`, `lampara-mesa` (vs `lampara-pie`), `credenza`, `cesta-almacenamiento`, `torre-computadora` (no confundirla con caja ni monitor), `planta-pequena-maceta`/`planta-mediana-maceta`/`planta-grande`, y cajas por tamaño × contenido (18, con `-varios`). Categoría `recamara` (ya no `dormitorio`).
+- **Diferencias a resolver al preparar los escenarios:** el caso 3 de P4 son **6 cajas** (2 ropa, 2 libros, 1 cocina, 1 varios) → «8 unidades en 6 filas» (sofá + lámpara + cajas agrupadas por contenido); nuestro Mock `sala_cajas` usa 5 cajas (8 objetos). El caso 2 pide `calidad="repetir"` → `awaiting_information` + acción `otra_fotografia` (aún no generada por el agente: AI-007). `esperados/*.json` usan el formato CT-002 con `catalogo_id`/IDs de P4.
 - **Objetivo**: detectar objetos visibles y cantidades por grupo.
 - **Alcance**: `recognition.py`, prompt versionado, salida JSON estructurada, normalización de nombres hacia el vocabulario del catálogo, tratamiento de texto del usuario como dato.
 - **Dependencias**: AI-004.

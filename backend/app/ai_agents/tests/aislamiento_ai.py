@@ -1,4 +1,6 @@
 """Aislamiento común de TODAS las pruebas de IA (COR-003): `backend/app/ai_agents/tests` y `experiments/ai/lab/tests`.
+Vive dentro de `backend/` (no depende de `experiments/`, que no existe en la imagen de Docker): las pruebas del laboratorio lo
+reutilizan porque `experiments/ai/pytest.ini` añade esta carpeta al `pythonpath`.
 
 Por qué: las pruebas leen la configuración del entorno (`AI_*`, `OPENROUTER_*`). Variables heredadas de la terminal usada
 para las pruebas reales (modo real, esfuerzo de razonamiento, límites…) cambiaban los valores predeterminados y hacían

@@ -374,6 +374,17 @@ textarea { display: block; min-height: 95px; resize: vertical; line-height: 1.5;
 .modal-close { position: absolute; top: 15px; right: 15px; width: 31px; height: 31px; display: grid; place-items: center; border: 1px solid #e1e8f0; border-radius: 8px; background: #fff; color: #58718b; }
 .request-modal h2 { margin: 0; color: #173657; font: 800 18px Manrope, sans-serif; }
 .request-modal > p { margin: 5px 0 14px; color: #8492a3; font-size: 10px; }
+.panel-access-modal { display: grid; gap: 10px; }
+.panel-access-modal input { width: 100%; border: 1px solid #dce5ef; border-radius: 9px; outline: 0; padding: 12px; color: #243d58; }
+.panel-access-modal > small { color: #8390a1; font-size: 10px; line-height: 1.5; }
+.panel-access-modal .field-grid { margin-top: 5px; }
+.evidence-area { display: block; padding: 15px; border-bottom: 1px solid #e4ebf3; }
+.evidence-area:last-child { border-bottom: 0; }
+.evidence-area > select { width: 100%; height: 43px; margin-bottom: 3px; border: 1px solid #dce5ef; border-radius: 9px; background: #fff; padding: 0 12px; color: #243d58; font-size: 12px; }
+.evidence-area-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 13px; }
+.evidence-area-head > div { display: grid; gap: 3px; }
+.evidence-area-head b { color: #173657; font-size: 12px; }
+.evidence-area-head small { color: #8390a1; font-size: 10px; }
 .modal-data { display: grid; gap: 7px; }
 .modal-data .info-cell { padding: 9px; }
 .modal-done { width: 100%; margin-top: 14px; }
