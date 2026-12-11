@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.errors import register_error_handlers
-from app.routers import casos, catalogo, contrato, cotizaciones, health
+from app.routers import casos, catalogo, consumo_ia, contrato, cotizaciones, health
 
 settings = get_settings()
 
@@ -31,4 +31,5 @@ api.include_router(contrato.router)
 api.include_router(catalogo.router)
 api.include_router(cotizaciones.router)
 api.include_router(casos.router)
+api.include_router(consumo_ia.router)
 app.include_router(api)
