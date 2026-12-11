@@ -23,11 +23,15 @@ P1 llama a estas funciones directo en Python desde sus rutas /api/ai/...:
     # completed, también el caso con su PDF y su enlace de seguimiento (app.services.casos)
     cot.obtener_resultado(db, "COT-7KQ2M9XH4PRTWB5NC8DJ3FGA6E")   # caso_id, pdf_url, seguimiento_url
 
+    # manual_review la resuelve el negocio desde el panel: POST /api/cotizaciones/{id}/revision
+    # (resolver_revision: recalcular con datos corregidos o fijar un precio manual)
+
 Las funciones hacen flush, no commit: quien llama hace db.commit() al final de su ruta,
 así varias operaciones quedan en una sola transacción. Los errores son AppError con el
 formato común (404 no existe, 409 estado incompatible, 422 dato inválido, 429 límite).
 """
 
+import dataclasses
 import secrets
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -54,7 +58,15 @@ from app.schemas.contrato import (
     TipoAccion,
     Traslado,
 )
-from app.schemas.cotizacion import EstadoCotizacion, GrupoEstado, ResumenCotizacion
+from app.schemas.cotizacion import (
+    DecisionRevision,
+    EstadoCotizacion,
+    GrupoEstado,
+    PrecioManual,
+    ResolucionRevision,
+    ResumenCotizacion,
+    RevisionResuelta,
+)
 from app.services import calculo
 from app.services.catalogo import obtener_tipo_servicio
 
@@ -468,8 +480,136 @@ def calcular_cotizacion(db: Session, cotizacion_id: str) -> ResultadoCotizacion:
     return obtener_resultado(db, cotizacion_id)
 
 
-def _calcular(db: Session, cotizacion: Cotizacion) -> None:
+# --- Revisión manual (panel del negocio) ----------------------------------------
+
+
+def resolver_revision(db: Session, cotizacion_id: str, resolucion: ResolucionRevision) -> RevisionResuelta:
+    """El negocio saca una cotización de manual_review (ver ResolucionRevision).
+
+    Solo aplica a una cotización en manual_review (si no, 409). Aplica las correcciones, da
+    por resueltas las preguntas pendientes y los grupos que esperaban revisión, confirma la
+    versión resultante y luego:
+    - recalcular: corre las reglas → completed (caso y PDF) o sigue en manual_review.
+    - precio_manual: guarda el resultado con el vehículo, ayudantes y precio del negocio
+      (volumen y peso, los de las reglas si se pueden calcular) → completed (caso y PDF).
+    La decisión, la nota y el motivo anterior quedan en el resultado guardado.
+    """
+    cotizacion = _obtener(db, cotizacion_id, bloquear=True)
+    if cotizacion.estado != Estado.MANUAL_REVIEW.value:
+        raise AppError(
+            409,
+            "estado_incompatible",
+            "Solo se resuelve una cotización en revisión manual",
+            {"estado": cotizacion.estado},
+        )
+    if _grupos_en(cotizacion, Estado.ANALYZING):
+        raise AppError(409, "estado_incompatible", "Espera a que termine el análisis de la foto")
+    # Se valida antes de tocar nada: un error no deja la cotización a medio cambiar.
+    manual = _datos_precio_manual(db, cotizacion, resolucion) if resolucion.precio_manual else None
+
+    motivo_previo = cotizacion.motivo
+    revisado_en = _ahora()
+    huella = _huella(cotizacion)
+    if resolucion.inventario is not None:
+        _reemplazar_inventario(cotizacion, resolucion.inventario, grupo_id=None)
+        _resolver_acciones_huerfanas(cotizacion)
+    cambio = _huella(cotizacion) != huella
+    if resolucion.traslado is not None:
+        nuevo = resolucion.traslado.model_dump(mode="json")
+        if nuevo != cotizacion.traslado:
+            cotizacion.traslado = nuevo
+            cambio = True
+    if cambio:
+        cotizacion.version += 1
+
+    for accion in cotizacion.acciones:
+        if not accion.resuelta:
+            _resolver(accion, "revision_manual")
+    for grupo in cotizacion.grupos:
+        if grupo.estado in (Estado.MANUAL_REVIEW.value, Estado.FAILED.value, Estado.AWAITING_INFORMATION.value):
+            grupo.estado = Estado.AWAITING_CONFIRMATION.value
+            grupo.motivo = "Resuelto en revisión manual"
+    cotizacion.confirmado_version = cotizacion.version
+    cotizacion.confirmado_en = revisado_en
+
+    revision = {
+        "decision": resolucion.decision.value,
+        "nota": resolucion.nota,
+        "en": revisado_en.isoformat(),
+        "motivo_previo": motivo_previo,
+    }
+    if resolucion.decision == DecisionRevision.RECALCULAR:
+        cotizacion.estado = Estado.CALCULATING.value
+        _calcular(db, cotizacion, revision)
+    else:
+        _fijar_precio_manual(db, cotizacion, *manual, revision)
+    db.flush()
+    return RevisionResuelta(
+        decision=resolucion.decision,
+        nota=resolucion.nota,
+        revisado_en=revisado_en,
+        motivo_previo=motivo_previo,
+        resultado=armar_resultado(cotizacion),
+    )
+
+
+def _datos_precio_manual(
+    db: Session, cotizacion: Cotizacion, resolucion: ResolucionRevision
+) -> tuple[PrecioManual, Vehiculo, str]:
+    manual = resolucion.precio_manual
+    vehiculo = db.scalar(select(Vehiculo).where(Vehiculo.codigo == manual.vehiculo_id))
+    if vehiculo is None or not vehiculo.activo:
+        raise AppError(422, "vehiculo_invalido", f"No hay un vehículo activo '{manual.vehiculo_id}'")
+    tarifa = db.scalar(select(Tarifa).where(Tarifa.tipo_servicio_id == cotizacion.tipo_servicio_id))
+    moneda = manual.moneda or (tarifa.moneda if tarifa is not None else None)
+    if not moneda:
+        raise AppError(422, "moneda_requerida", "El servicio no tiene tarifa: indica la moneda del precio")
+    return manual, vehiculo, moneda
+
+
+def _fijar_precio_manual(
+    db: Session, cotizacion: Cotizacion, manual: PrecioManual, vehiculo: Vehiculo, moneda: str, revision: dict
+) -> None:
+    reglas = _correr_reglas(db, cotizacion)
+    resultado = dataclasses.replace(
+        reglas,
+        moneda=moneda,
+        vehiculo=_vehiculo_datos(vehiculo),
+        ayudantes=manual.ayudantes,
+        precio_min=manual.precio_min,
+        precio_max=manual.precio_max,
+        desglose={},
+        motivos=[],
+    )
+    cotizacion.resultado = {**_resultado_json(resultado, cotizacion.version), "revision": revision}
+    cotizacion.estado = Estado.COMPLETED.value
+    cotizacion.motivo = None
+    _registrar_caso(db, cotizacion)
+
+
+def _calcular(db: Session, cotizacion: Cotizacion, revision: dict | None = None) -> None:
     """Corre las reglas de app.services.calculo y guarda el resultado con su versión."""
+    resultado = _correr_reglas(db, cotizacion)
+    cotizacion.resultado = _resultado_json(resultado, cotizacion.version)
+    if revision is not None:
+        cotizacion.resultado["revision"] = revision
+    if resultado.requiere_revision:
+        cotizacion.estado = Estado.MANUAL_REVIEW.value
+        cotizacion.motivo = "; ".join(resultado.motivos)
+    else:
+        cotizacion.estado = Estado.COMPLETED.value
+        cotizacion.motivo = None
+        _registrar_caso(db, cotizacion)
+
+
+def _registrar_caso(db: Session, cotizacion: Cotizacion) -> None:
+    # Importación tardía: app.services.casos usa este módulo.
+    from app.services import casos
+
+    casos.registrar_para(db, cotizacion)
+
+
+def _correr_reglas(db: Session, cotizacion: Cotizacion) -> calculo.Calculo:
     db.flush()
     for item in cotizacion.items:
         db.refresh(item)  # calcula con lo que quedó guardado (redondeos de NUMERIC incluidos)
@@ -491,18 +631,7 @@ def _calcular(db: Session, cotizacion: Cotizacion) -> None:
             _tarifa_datos(tarifa),
             _referencias_catalogo(db, tipo.id, inventario),
         )
-
-    cotizacion.resultado = _resultado_json(resultado, cotizacion.version)
-    if resultado.requiere_revision:
-        cotizacion.estado = Estado.MANUAL_REVIEW.value
-        cotizacion.motivo = "; ".join(resultado.motivos)
-    else:
-        cotizacion.estado = Estado.COMPLETED.value
-        cotizacion.motivo = None
-        # Importación tardía: app.services.casos usa este módulo.
-        from app.services import casos
-
-        casos.registrar_para(db, cotizacion)
+    return resultado
 
 
 def _vehiculo_datos(vehiculo: Vehiculo) -> calculo.VehiculoDatos:

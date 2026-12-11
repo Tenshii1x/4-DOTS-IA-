@@ -19,7 +19,7 @@ from app.schemas.contrato import (
     Traslado,
 )
 from app.schemas.caso import CasoRegistrado
-from app.schemas.cotizacion import EstadoCotizacion, ResumenCotizacion
+from app.schemas.cotizacion import EstadoCotizacion, ResolucionRevision, ResumenCotizacion, RevisionResuelta
 from app.seguridad import exigir_token_panel
 from app.services import casos
 from app.services import cotizaciones as servicio
@@ -120,3 +120,24 @@ def registrar_caso(cotizacion_id: str = CotizacionId, db: Session = Depends(get_
     caso = casos.registrar_caso(db, cotizacion_id)
     db.commit()
     return caso
+
+
+@router.post(
+    "/{cotizacion_id}/revision",
+    response_model=RevisionResuelta,
+    summary="Resolver una cotización en revisión manual (panel del negocio)",
+    description=(
+        "Requiere `X-Panel-Token`. Solo para cotizaciones en `manual_review` (si no, 409). "
+        "`recalcular`: aplica el inventario o traslado corregidos y las reglas; termina en "
+        "`completed` con caso y PDF, o sigue en `manual_review` con el motivo nuevo. "
+        "`precio_manual`: el negocio fija vehículo, ayudantes y precio; termina en `completed`. "
+        "Las preguntas pendientes quedan resueltas y la nota es interna (no va al cliente)."
+    ),
+    dependencies=[Depends(exigir_token_panel)],
+)
+def resolver_revision(
+    resolucion: ResolucionRevision, cotizacion_id: str = CotizacionId, db: Session = Depends(get_db)
+) -> RevisionResuelta:
+    resuelta = servicio.resolver_revision(db, cotizacion_id, resolucion)
+    db.commit()
+    return resuelta

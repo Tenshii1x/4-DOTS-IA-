@@ -219,6 +219,7 @@ def _datos_pdf(caso: Caso) -> documento.DatosPDF:
         tipo_servicio=cotizacion.tipo_servicio.nombre,
         traslado=Traslado.model_validate(cotizacion.traslado),
         resultado=cotizaciones.armar_resultado(cotizacion),
+        precio_manual=((cotizacion.resultado or {}).get("revision") or {}).get("decision") == "precio_manual",
     )
 
 

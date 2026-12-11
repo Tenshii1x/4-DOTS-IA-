@@ -97,7 +97,8 @@ Código: `app/services/calculo.py` (sin BD, con `Decimal`). Corre solo al confir
 | 4 | `feature/p2-pdf-casos` | `generar_pdf()`, `registrar_caso()` idempotente, `GET /pdf`, seguimiento | PR #5 |
 | 5 | `feature/p2-consumo-ia` | Tabla, `registrar_consumo_ia()` y resumen por cotización y acumulado | PR #7 |
 | — | `feature/p2-correcciones-auditoria` | Correcciones de la auditoría independiente (ver abajo) | PR #8 |
-| — | `feature/p2-integracion-p1` | CT-006 ampliado para el agente de P1 y variables de IA en Docker | Hecho, PR pendiente |
+| — | `feature/p2-integracion-p1` | CT-006 ampliado para el agente de P1 y variables de IA en Docker | PR #9 |
+| — | `feature/p2-revision-manual` | El negocio resuelve la revisión manual desde el panel | Hecho, PR pendiente |
 
 Meta: bloques 1–4 antes de la **hora 20** (foto → PDF → caso). Si falta tiempo se recorta primero el seguimiento; el PDF no se recorta.
 El alcance creció respecto a la tarjeta original (persistencia de estados y consumo de IA), por lo que el bloque 5 puede quedar mínimo.
@@ -136,6 +137,19 @@ Al quedar `completed`, `confirmar_inventario` registra el caso (`CASO-000123`, u
 Seguridad del PDF: el texto del inventario se escapa y WeasyPrint no descarga recursos externos (evita que un nombre con `<img src="http://...">` haga pedir URLs internas al servidor). PDF y seguimiento van con `Cache-Control: no-store`.
 
 **Aviso al equipo:** `ResultadoCotizacion` (en `schemas/contrato.py`) suma el campo opcional `seguimiento_url`.
+
+### Revisión manual desde el panel
+
+Una cotización en `manual_review` ya no depende de P1 para salir: el negocio la resuelve con `POST /api/cotizaciones/{id}/revision` (`X-Panel-Token`). Para encontrarlas: `GET /api/cotizaciones?estado=manual_review`.
+
+| `decision` | Cuándo | Resultado |
+|---|---|---|
+| `recalcular` | Faltaba un dato que el negocio puede corregir (distancia, medidas, peso, una pregunta sin responder) | Aplica `inventario` y/o `traslado` corregidos (opcionales) y corre las reglas: `completed` con caso y PDF, o sigue en `manual_review` con el motivo nuevo |
+| `precio_manual` | Las reglas no pueden dar precio (nada cabe, ningún vehículo alcanza, acceso sin tarifa) | El negocio fija `vehiculo_id` (activo), `ayudantes`, `precio_min`/`precio_max` y, si quiere, `moneda` (por defecto la de la tarifa): `completed` con caso y PDF. El PDF dice que el precio lo definió el negocio |
+
+- Siempre lleva `nota` (interna: no aparece en el PDF ni en las rutas públicas). La decisión, la nota, la fecha y el motivo anterior quedan en el resultado guardado; la respuesta los devuelve con el `ResultadoCotizacion`.
+- Las preguntas pendientes quedan resueltas (`revision_manual`) y los grupos en `manual_review`, `failed` o `awaiting_information` pasan a `awaiting_confirmation`.
+- 409 si la cotización no está en `manual_review` o tiene una foto en análisis; 422 `vehiculo_invalido` o `moneda_requerida` sin tocar la cotización.
 
 ### Consumo de IA (bloque 5, CT-006)
 

@@ -41,6 +41,7 @@ class DatosPDF:
     tipo_servicio: str
     traslado: Traslado
     resultado: ResultadoCotizacion
+    precio_manual: bool = False  # lo fijó el negocio en la revisión manual, no las reglas
 
 
 def construir_html(datos: DatosPDF) -> str:

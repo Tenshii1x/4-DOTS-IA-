@@ -1,10 +1,21 @@
 """Respuestas propias de P2 para pausar, reanudar y listar cotizaciones."""
 
 from datetime import datetime
+from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
-from app.schemas.contrato import AccionRequerida, Estado, ObjetoInventario, Traslado
+from app.schemas.contrato import (
+    AccionRequerida,
+    ContratoModel,
+    Dinero,
+    Estado,
+    ObjetoInventario,
+    ResultadoCotizacion,
+    Traslado,
+)
+
+PRECIO_MANUAL_MAX = 10_000_000
 
 
 class GrupoEstado(BaseModel):
@@ -44,3 +55,66 @@ class ResumenCotizacion(BaseModel):
     acciones_pendientes: int
     creado_en: datetime
     actualizado_en: datetime
+
+
+# --- Revisión manual (panel del negocio) ----------------------------------------
+
+
+class DecisionRevision(StrEnum):
+    RECALCULAR = "recalcular"
+    PRECIO_MANUAL = "precio_manual"
+
+
+class PrecioManual(ContratoModel):
+    """Lo que fija el negocio cuando las reglas no pueden dar un precio (p. ej. nada cabe)."""
+
+    vehiculo_id: str = Field(min_length=1, max_length=60, description="Código de un vehículo activo del catálogo")
+    ayudantes: int = Field(ge=0, le=20)
+    precio_min: Dinero = Field(gt=0, le=PRECIO_MANUAL_MAX)
+    precio_max: Dinero = Field(gt=0, le=PRECIO_MANUAL_MAX)
+    moneda: str | None = Field(
+        default=None, pattern=r"^[A-Z]{3}$", description="Por defecto, la de la tarifa del servicio"
+    )
+
+    @model_validator(mode="after")
+    def _rango_valido(self) -> "PrecioManual":
+        if self.precio_min > self.precio_max:
+            raise ValueError("precio_min no puede ser mayor que precio_max")
+        return self
+
+
+class ResolucionRevision(ContratoModel):
+    """POST /api/cotizaciones/{id}/revision: cómo resuelve el negocio una revisión manual.
+
+    - recalcular: corrige lo que haga falta (inventario o traslado) y vuelve a aplicar las
+      reglas. Si aún falta un dato, la cotización sigue en manual_review con el motivo nuevo.
+    - precio_manual: el negocio fija vehículo, ayudantes y precio; queda completed.
+    En ambos casos las preguntas pendientes se dan por resueltas y la nota queda registrada.
+    """
+
+    decision: DecisionRevision
+    nota: str = Field(
+        min_length=1, max_length=1000, description="Por qué se resolvió así (interna, no va al cliente)"
+    )
+    inventario: list[ObjetoInventario] | None = Field(
+        default=None, min_length=1, max_length=500, description="Inventario completo corregido; null = no cambia"
+    )
+    traslado: Traslado | None = Field(default=None, description="Traslado corregido; null = no cambia")
+    precio_manual: PrecioManual | None = None
+
+    @model_validator(mode="after")
+    def _precio_segun_decision(self) -> "ResolucionRevision":
+        manual = self.decision == DecisionRevision.PRECIO_MANUAL
+        if manual and self.precio_manual is None:
+            raise ValueError("precio_manual es obligatorio con decision='precio_manual'")
+        if not manual and self.precio_manual is not None:
+            raise ValueError("precio_manual solo va con decision='precio_manual'")
+        return self
+
+
+class RevisionResuelta(BaseModel):
+    decision: DecisionRevision
+    nota: str
+    revisado_en: datetime
+    motivo_previo: str | None = Field(description="Por qué estaba en revisión manual")
+    resultado: ResultadoCotizacion

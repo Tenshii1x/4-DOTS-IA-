@@ -78,7 +78,7 @@
 </table>
 
 <div class="precio">
-  Precio estimado<br>
+  {% if d.precio_manual %}Precio definido por el negocio tras revisar tu solicitud{% else %}Precio estimado{% endif %}<br>
   <span class="monto">{{ r.precio.min | dinero }} – {{ r.precio.max | dinero }} {{ r.precio.moneda }}</span>
 </div>
 
