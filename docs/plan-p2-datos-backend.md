@@ -142,7 +142,7 @@ Seguridad del PDF: el texto del inventario se escapa y WeasyPrint no descarga re
 P1 registra cada intento real al proveedor (también los fallidos o reintentos que consumieron) llamando en Python a `app.services.consumo_ia.registrar_consumo_ia(db, evento)` y luego `db.commit()`. No hay ruta HTTP para registrar.
 
 - `request_id` único (P1 usa su `intento_id` de 32 hex): reenviar el mismo evento no lo duplica; reenviarlo con otros datos da 409 `consumo_duplicado`. En `metadatos` cuenta también el tipo (`true` no es `1`).
-- **Reserva → resultado:** una reserva (`estado="resultado_desconocido"`, sin costos) se puede completar **una vez** con el mismo `request_id` y su resultado final. Después rige la idempotencia normal. Una reserva que nunca se completa cuenta como llamada fallida y sin costo.
+- **Reserva → resultado:** una reserva (`estado="resultado_desconocido"`, sin costos) se puede completar **una vez** con el mismo `request_id` y su resultado final, que debe conservar cotización, empresa, grupo, `simulado`, proveedor y modelo (si no, 409) y trae sus `metadatos` completos (reemplazan a los de la reserva). Después rige la idempotencia normal. Una reserva que nunca se completa cuenta como llamada fallida y sin costo.
 - **Dos costos:** `costo_reportado_usd` (lo informa OpenRouter) y `costo_estimado_usd` (lo calcula P1). El costo efectivo es el reportado si existe, si no el estimado; ninguno = desconocido. Ambos se guardan con 8 decimales (se redondean antes de comparar un reintento).
 - Opcionales: `grupo_id` y `metadatos` (hasta 30 claves `snake_case`, solo valores escalares, textos ≤ 300, números dentro de ±10^15).
 - Empresa fija `demo` (otra da 422); `cotizacion_id` puede ser `null` y, si viene, debe existir (404).
