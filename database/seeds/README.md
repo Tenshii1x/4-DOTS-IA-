@@ -16,7 +16,7 @@ Las cajas se distinguen por `contenido`: `caja-mediana` (contenido desconocido, 
 
 1. Cambia el JSON: por ejemplo, las medidas reales de un objeto.
 2. Reinicia el backend: `docker compose restart backend`.
-3. Revisa el resultado en http://localhost:8000/docs → `GET /api/v1/catalogo`.
+3. Revisa el resultado en http://localhost:8000/docs → `GET /api/catalogo`.
 
 Reglas:
 - `codigo` identifica al objeto: minúsculas, números y guiones (`sofa-3-plazas`). Si cambias el código se crea un objeto nuevo.

@@ -12,7 +12,7 @@ venv/
 __pycache__/
 
 # Build and test artifacts
- dist/
+dist/
 build/
 coverage/
 *.log
