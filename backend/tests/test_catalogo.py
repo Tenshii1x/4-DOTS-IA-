@@ -311,3 +311,29 @@ def test_vehiculos_ordenados_por_tamano(client):
     assert [v["capacidad_m3"] for v in vehiculos] == sorted(v["capacidad_m3"] for v in vehiculos)
     assert vehiculos[0]["dimensiones_interiores_cm"] == seed[0]["dimensiones_interiores_cm"]
     assert isinstance(vehiculos[0]["tarifa_base"], float)
+
+
+
+def test_enriquecer_con_coincidencia_parcial_pide_revision(db_session):
+    """AI-008: los datos de la cama matrimonial no se guardan como seguros para una cama de perro."""
+    objeto = ObjetoInventario(id="obj-001", grupo_id="recamara-1", nombre="Cama de perro", categoria="recamara", cantidad=1)
+    enriquecido = enriquecer_objeto(db_session, objeto)
+    assert enriquecido.catalogo_id == "cama-matrimonial"
+    assert enriquecido.requiere_revision is True
+
+
+def test_enriquecer_con_coincidencia_exacta_no_pide_revision(db_session):
+    objeto = ObjetoInventario(id="obj-001", grupo_id="sala-1", nombre="Sofá de cuero negro", cantidad=1)
+    assert enriquecer_objeto(db_session, objeto).requiere_revision is False
+
+
+@pytest.mark.parametrize("nombre", ["Mesa de herramientas", "Mueble de cocina", "Bolsa de ropa", "Cajonera de herramientas"])
+def test_el_contenido_solo_suma_si_el_nombre_es_una_caja(db_session, nombre):
+    encontrado = buscar_objeto(db_session, nombre)
+    assert encontrado is None or encontrado.categoria != "cajas"
+
+
+@pytest.mark.parametrize("nombre", ["Madera", "Tres", "55 pulgadas"])
+def test_un_nombre_sin_palabras_propias_no_es_coincidencia_exacta(db_session, nombre):
+    encontrado = buscar_objeto(db_session, nombre)
+    assert encontrado is None or encontrado.coincidencia < 1

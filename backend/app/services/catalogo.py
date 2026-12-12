@@ -37,7 +37,10 @@ SELECT ci.id,
        m.puntaje
          + CASE
              WHEN ci.contenido IS NULL THEN 0
-             WHEN ci.contenido = CAST(:contenido AS text) OR strpos(CAST(:q AS text), ci.contenido) > 0 THEN 0.3
+             WHEN ci.contenido = CAST(:contenido AS text) THEN 0.3
+             -- 'caja de libros' sí; 'mesa de herramientas' o 'mueble de cocina' no son cajas.
+             WHEN strpos(CAST(:q AS text), ci.contenido) > 0
+                  AND string_to_array(CAST(:q AS text), ' ') && ARRAY['caja', 'cajas'] THEN 0.3
              ELSE -0.3
            END
          + CASE WHEN lower(ci.categoria) = CAST(:categoria AS text) THEN 0.05 ELSE 0 END AS bruto,
@@ -60,7 +63,7 @@ CROSS JOIN LATERAL (
     SELECT coalesce(avg(CASE WHEN EXISTS (
                             SELECT 1 FROM unnest(ci.sinonimos) AS s2 WHERE strict_word_similarity(w, s2) >= 0.5
                         ) OR (ci.contenido IS NOT NULL AND strict_word_similarity(w, ci.contenido) >= 0.5)
-                        THEN 1.0 ELSE 0.0 END), 1.0) AS cobertura
+                        THEN 1.0 ELSE 0.0 END), 0.0) AS cobertura  -- solo números o neutras ('madera'): nada explicado
     FROM unnest(string_to_array(CAST(:q AS text), ' ')) AS w
     WHERE w <> ''
       AND w !~ '^[0-9][0-9a-z./x]*$'
@@ -218,6 +221,7 @@ def enriquecer_objeto(
     """Completa medidas y peso desde el catálogo sin pisar lo que corrigió el usuario.
 
     - Sin coincidencia: lo deja igual y marca requiere_revision si le faltan medidas o peso.
+    - Coincidencia parcial (< 1): completa los datos, pero marca requiere_revision.
     - Caja con contenido desconocido: completa medidas, pero el peso queda desconocido
       (no se inventa el peso de una caja cerrada) y requiere revisión.
     """
@@ -227,6 +231,10 @@ def enriquecer_objeto(
         return objeto.model_copy(update={"requiere_revision": objeto.requiere_revision or falta_dato})
 
     cambios: dict = {"catalogo_id": encontrado.id}
+    if encontrado.coincidencia is not None and encontrado.coincidencia < 1:
+        # Coincidencia parcial: el catálogo no explica todo el nombre ('cama de perro' frente a
+        # la cama). Se usan sus datos, pero el usuario los revisa antes de cotizar.
+        cambios["requiere_revision"] = True
     if objeto.categoria is None:
         cambios["categoria"] = encontrado.categoria
     if objeto.origen_medidas is not OrigenDato.USUARIO:
