@@ -4,6 +4,19 @@ Formato: más reciente primero. Cada feature agrega una entrada.
 
 ## [Sin publicar]
 
+### DOC-001 — Restauración de documentación histórica (2026-12-12)
+- **Causa**: un asistente de edición defectuoso escribió `AI-009A-VALIDACION.md` y `ARCHITECTURE.md` truncándolos antes de leerlos (COR-015.1 y COR-016); el commit `2177080` los publicó con 23 y 5 líneas. `FEATURES.md` y `CHANGELOG.md` no se vieron afectados (se editaban por sustitución).
+- **Recuperado desde Git** (`a85b9cf`): `AI-009A-VALIDACION.md` §1–7 (incl. COR-014) y `ARCHITECTURE.md` completo (secciones 1–13.11).
+- **Reconstruido literalmente desde el registro de la sesión** (nunca estuvo en Git): `AI-009A-VALIDACION.md` §8 (INT-002), §9 (COR-015), §10 (COR-015.1) y §11 (COR-016); `ARCHITECTURE.md` 13.12, 13.12.1, 13.12.2 y 13.12.3.
+- **Marcas históricas** en §1, §3, §5 y §7 de `AI-009A-VALIDACION.md` y en 13.11 de `ARCHITECTURE.md`; **regla**: las correcciones futuras preservan el histórico (se añade o actualiza solo la sección correspondiente). Sin cambios de código, pruebas ni contratos.
+
+### COR-016 — Recuperación de análisis vencidos coordinada P1/P2 (2026-12-12)
+- **Defecto**: `POST /api/cotizaciones/{id}/revision` solo ejecutaba `liberar_analisis_vencidos` de P2; una `AIOperacion` abandonada (`proveedor_en_curso`) de un grupo quedaba activa para siempre y P2 completaba la cotización.
+- **Corrección**: el router llama primero a `puente.recuperar_para_revision` (cotización `FOR UPDATE` → `liberar_vencidas_de_cotizacion` de P1, el mismo procedimiento de `/responder` y `/confirmar`: `resultado_desconocido`, foto devuelta y fallo técnico contados UNA vez, sin reenvío) y después `liberar_analisis_vencidos` de P2 (solo grupos heredados sin operación de P1: el grupo ya devuelto por P1 deja de estar `analyzing`). Se hace commit antes de resolver, así lo recuperado persiste aunque la resolución se rechace. Si una operación de P1 sigue vigente: 409 `estado_incompatible` («Espera a que termine el análisis de la foto», `detalles.grupos`). Plazos sin cambios (P1: `timeout + 30 s`; P2: 10 min).
+- **Revisión de invocaciones**: `liberar_analisis_vencidos` solo se llama desde esa ruta y desde `resolver_revision` (servicio); la ruta es el único punto de entrada HTTP de la revisión.
+- **Docstring** de `validar_confirmacion` actualizada a COR-015.1.
+- **Pruebas**: +6 (`test_cor016_*`; fallan sin la corrección). Resultados: aislada 1207 (+1 omitida), PostgreSQL P1 + P2 502, catálogo 13/13.
+
 ### COR-015.1 — Identificadores y eliminación explícita en `/confirmar` (2026-12-12)
 - **Defecto**: un id desconocido o ajeno se tomaba como alta y un objeto omitido se eliminaba en silencio; ambos permitían recrear un objeto protegido sin sus datos y eludir COR-015.
 - **Contrato** (`ConfirmacionInventario`): campo opcional `ids_eliminados: list[str]` (por defecto `[]`; entra en la huella idempotente). **Compatibilidad**: la eliminación por simple omisión deja de estar permitida; confirmar conservando todos los objetos funciona igual sin el campo.

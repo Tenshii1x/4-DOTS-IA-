@@ -39,6 +39,16 @@ def exigir_cotizacion_libre(db: Session, cot: Cotizacion, grupo_id: str | None =
                        {"grupos": ocupados})
 
 
+def recuperar_para_revision(db: Session, cotizacion_id: str) -> list[str]:
+    """COR-016: antes de resolver una revisión manual, cierra (sin reenviar nada) las operaciones de análisis de P1 que superaron su plazo, con el
+    mismo procedimiento de /responder y /confirmar (cotización `FOR UPDATE` → filas `ai_*`). Devuelve los grupos con una operación TODAVÍA vigente.
+    Debe ir ANTES de `cotizaciones.liberar_analisis_vencidos` (P2): así el grupo ya devuelto por P1 no se cuenta dos veces; P2 queda solo para los
+    grupos heredados sin operación de P1. No hace commit: lo hace el llamador (la recuperación debe persistir aunque la resolución se rechace)."""
+    cot = cotizaciones.cargar(db, cotizacion_id, bloquear=True)
+    Repositorio(lambda: db).liberar_vencidas_de_cotizacion(db, cot, _lease_s())
+    return estado_agente.grupos_con_operacion_activa(db, cot, None)
+
+
 def aplicar_respuesta(db: Session, cotizacion_id: str, respuesta: RespuestaAccion) -> EstadoCotizacion:
     """CT-004: aplica la respuesta de la persona a una acción con la lógica semántica de P1 y deja P2 y el agente coherentes. Sin llamadas a OpenRouter."""
     cot = cotizaciones.cargar(db, cotizacion_id, bloquear=True)
@@ -146,8 +156,9 @@ def validar_confirmacion(cot: Cotizacion, inventario: list, ids_eliminados: list
     """COR-015: compara el inventario recibido con el AUTORITATIVO (PostgreSQL) por `id` y rechaza (422 `confirmacion_degrada_datos`) lo que borraría o
     falsearía lo ya registrado. No adivina si un `null` es una eliminación deliberada o un defecto del cliente: se rechaza y se indica qué corregir.
 
-    Permitido (contrato existente): cambiar cantidades, editar peso o medidas con `origen = usuario`, cambiar el nombre, añadir objetos (sin `id` o con
-    uno desconocido) y quitar objetos. Rechazado, por objeto existente: cambiar `grupo_id`; dejar a `null` `categoria`, `contenido`, `medidas_cm`,
+    Permitido (contrato existente): cambiar cantidades, editar peso o medidas con `origen = usuario`, cambiar el nombre, añadir objetos (SIN `id`; uno
+    desconocido o ajeno se rechaza) y quitar objetos SOLO listándolos en `ids_eliminados` (COR-015.1: primero se validan los identificadores, 422
+    `identificadores_invalidos`, y la omisión sin listar da 422 `confirmacion_degrada_datos`). Rechazado, por objeto existente: cambiar `grupo_id`; dejar a `null` `categoria`, `contenido`, `medidas_cm`,
     `peso_unitario_kg` o (sin renombrar) `catalogo_id`; cambiar el valor de medidas o peso sin declarar `origen = usuario`; y bajar la procedencia
     (un dato `usuario` no puede pasar a `catalogo`/`desconocido`; uno de catálogo no puede pasar a `desconocido` con el mismo valor)."""
     _validar_identificadores(cot, inventario, ids_eliminados or [])

@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="SQLAlchemy no está instalado: ejecuta estas pruebas en el contenedor del backend")
 
-from sqlalchemy import select  # noqa: E402
+from sqlalchemy import func, select, text  # noqa: E402
 
 from app.ai_agents.persistencia.modelos import AIEstadoGrupo, AIOperacion  # noqa: E402
 from app.ai_agents.persistencia.repositorio import Repositorio  # noqa: E402
@@ -754,3 +754,130 @@ def test_cor151_ids_eliminados_forma_parte_de_la_identidad_de_la_solicitud(clien
     assert cliente.post(f"{base(cot)}/confirmar", json=_cuerpo(resto, [tele["id"]]), headers={"Idempotency-Key": "clave-cor151-ident"}).status_code == 200
     otra = cliente.post(f"{base(cot)}/confirmar", json=_cuerpo(resto, []), headers={"Idempotency-Key": "clave-cor151-ident"})
     assert otra.status_code == 422 and otra.json()["error"]["codigo"] == "idempotency_key_reutilizada", otra.text
+
+
+# ======================================================================================================================================
+# COR-016: la revisión manual recupera primero las operaciones vencidas de P1
+# ======================================================================================================================================
+
+
+def _panel(cliente):
+    from app.config import Settings, get_settings
+    from app.main import app
+
+    app.dependency_overrides[get_settings] = lambda: Settings(panel_token="token-de-prueba-cor016")
+    return {"X-Panel-Token": "token-de-prueba-cor016"}
+
+
+@pytest.fixture
+def panel(cliente):
+    from app.config import get_settings
+    from app.main import app
+
+    antes = app.dependency_overrides.get(get_settings)
+    cab = _panel(cliente)
+    yield cab
+    if antes is None:
+        app.dependency_overrides.pop(get_settings, None)
+    else:
+        app.dependency_overrides[get_settings] = antes
+
+
+def _grupo_a_revision_y_grupo_b_en_vuelo(cliente, cot, monkeypatch, minutos=15):
+    """Grupo `a` en manual_review (3 fallos técnicos) → la cotización está en manual_review; el grupo `b` queda con una operación P1 `proveedor_en_curso` abandonada."""
+    monkeypatch.setenv("AI_MOCK_SCENARIO", "error_conexion")
+    for i in range(3):
+        enviar(cliente, cot, "a", jpeg(950 + i), clave=f"clave-c16-a-{i}")
+    monkeypatch.delenv("AI_MOCK_SCENARIO")
+    assert estado_p2(cliente, cot)["estado"] == "manual_review"
+    _morir_en_curso(cot, "b", jpeg(960), "clave-c16-b-0001")
+    with SessionLocal() as db:
+        db.execute(text("update ai_operaciones set actualizado_en = now() - make_interval(mins => :m) where cotizacion_id=:c and grupo_id='b'"), {"m": minutos, "c": id_interno(cot)})
+        db.execute(text("update grupos set analizando_desde = now() - make_interval(mins => :m) where cotizacion_id=:c and grupo_id='b'"), {"m": minutos, "c": id_interno(cot)})
+        db.commit()
+
+
+def _estado_b(cliente, cot):
+    g = next(x for x in estado_p2(cliente, cot)["grupos"] if x["grupo_id"] == "b")
+    return g["estado"], g["intentos_usuario"], g["reintentos_tecnicos"]
+
+
+def _operaciones(cot, grupo="b"):
+    with SessionLocal() as db:
+        return [(o.estado, o.codigo_error, o.foto_contada) for o in db.scalars(select(AIOperacion).where(AIOperacion.cotizacion_id == id_interno(cot), AIOperacion.grupo_id == grupo))]
+
+
+RESOLUCION = {"decision": "precio_manual", "nota": "revisión de prueba COR-016",
+              "precio_manual": {"vehiculo_id": "camioneta", "ayudantes": 1, "precio_min": "100.00", "precio_max": "150.00"}}
+
+
+def _resolver(cliente, cot, panel, cuerpo=None):
+    return cliente.post(f"/api/cotizaciones/{cot}/revision", json=cuerpo or {"decision": "recalcular", "nota": "recalcular tras recuperar"}, headers=panel)
+
+
+def test_cor016_revision_recupera_primero_la_operacion_de_p1_vencida_una_sola_vez(cliente, cotizaciones_propias, monkeypatch, contador_proveedor, panel):
+    cot = cotizaciones_propias()
+    _grupo_a_revision_y_grupo_b_en_vuelo(cliente, cot, monkeypatch)
+    assert _estado_b(cliente, cot) == ("analyzing", 1, 0) and _operaciones(cot) == [("proveedor_en_curso", None, True)]
+    llamadas = len(contador_proveedor)
+    _resolver(cliente, cot, panel)  # puede terminar en 200/409/422 según el inventario: lo que importa es la recuperación
+    assert _operaciones(cot) == [("resultado_desconocido", "resultado_desconocido", False)]  # terminalizada como resultado desconocido
+    assert _estado_b(cliente, cot) == ("failed", 0, 1)  # foto devuelta UNA vez y UN fallo técnico (no dos: P2 ya no ve el grupo en analyzing)
+    assert len(contador_proveedor) == llamadas  # ninguna llamada nueva
+    # B. repetir la recuperación no vuelve a tocar los contadores
+    _resolver(cliente, cot, panel)
+    _resolver(cliente, cot, panel)
+    assert _estado_b(cliente, cot) == ("failed", 0, 1) and _operaciones(cot) == [("resultado_desconocido", "resultado_desconocido", False)]
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(AIOperacion).where(AIOperacion.cotizacion_id == id_interno(cot), AIOperacion.estado.in_(("reservada", "proveedor_en_curso")))) == 0
+
+
+def test_cor016_la_revision_completada_no_deja_operaciones_activas(cliente, cotizaciones_propias, monkeypatch, panel):
+    cot = cotizaciones_propias()
+    con_distancia(cliente, cot)
+    _grupo_a_revision_y_grupo_b_en_vuelo(cliente, cot, monkeypatch)
+    r = _resolver(cliente, cot, panel)
+    with SessionLocal() as db:
+        activas = db.scalar(select(func.count()).select_from(AIOperacion).where(AIOperacion.cotizacion_id == id_interno(cot), AIOperacion.estado.in_(("reservada", "proveedor_en_curso"))))
+    assert activas == 0, r.text
+
+
+def test_cor016_operacion_vigente_no_se_libera_ni_se_completa_la_revision(cliente, cotizaciones_propias, monkeypatch, panel):
+    cot = cotizaciones_propias()
+    _grupo_a_revision_y_grupo_b_en_vuelo(cliente, cot, monkeypatch, minutos=0)
+    antes = (_estado_b(cliente, cot), _operaciones(cot))
+    r = _resolver(cliente, cot, panel)
+    assert r.status_code == 409 and r.json()["error"]["codigo"] == "estado_incompatible", r.text
+    assert (_estado_b(cliente, cot), _operaciones(cot)) == antes == ((("analyzing", 1, 0)), [("proveedor_en_curso", None, True)])
+
+
+def test_cor016_un_grupo_heredado_de_p2_sin_operacion_de_p1_sigue_recuperandose_a_los_diez_minutos(cliente, cotizaciones_propias, monkeypatch, panel):
+    cot = cotizaciones_propias()
+    _grupo_a_revision_y_grupo_b_en_vuelo(cliente, cot, monkeypatch, minutos=15)
+    with SessionLocal() as db:  # lo que dejaría P2: el grupo en analyzing SIN fila de P1
+        db.execute(text("delete from ai_operaciones where cotizacion_id=:c and grupo_id='b'"), {"c": id_interno(cot)})
+        db.commit()
+    _resolver(cliente, cot, panel)
+    assert _estado_b(cliente, cot) == ("failed", 0, 1)  # lo liberó el mecanismo de P2, una vez
+    _resolver(cliente, cot, panel)
+    assert _estado_b(cliente, cot) == ("failed", 0, 1)
+
+
+def test_cor016_la_clave_de_una_operacion_desconocida_no_reenvia_la_llamada(cliente, cotizaciones_propias, monkeypatch, contador_proveedor, panel):
+    cot = cotizaciones_propias()
+    _grupo_a_revision_y_grupo_b_en_vuelo(cliente, cot, monkeypatch)
+    _resolver(cliente, cot, panel)  # recupera
+    llamadas = len(contador_proveedor)
+    r = enviar(cliente, cot, "b", jpeg(960), clave="clave-c16-b-0001")
+    assert r.status_code == 409 and r.json()["error"]["codigo"] == "resultado_desconocido"
+    assert len(contador_proveedor) == llamadas and _estado_b(cliente, cot) == ("failed", 0, 1)
+
+
+def test_cor016_una_resolucion_rechazada_deja_la_recuperacion_persistida_y_coherente(cliente, cotizaciones_propias, monkeypatch, panel):
+    cot = cotizaciones_propias()
+    _grupo_a_revision_y_grupo_b_en_vuelo(cliente, cot, monkeypatch)
+    r = _resolver(cliente, cot, panel)  # la cotización no tiene objetos: el servicio de P2 la rechaza DESPUÉS de la recuperación
+    assert r.status_code == 422 and r.json()["error"]["codigo"] == "inventario_vacio", r.text
+    assert _operaciones(cot) == [("resultado_desconocido", "resultado_desconocido", False)] and _estado_b(cliente, cot) == ("failed", 0, 1)
+    _resolver(cliente, cot, panel)
+    assert _estado_b(cliente, cot) == ("failed", 0, 1)

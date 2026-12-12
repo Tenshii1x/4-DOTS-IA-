@@ -10,7 +10,9 @@ quien creó la cotización; el listado del panel pide además X-Panel-Token.
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 from sqlalchemy.orm import Session
 
+from app.ai_agents.persistencia import puente
 from app.db import get_db
+from app.errors import AppError
 from app.schemas.contrato import (
     CotizacionCreada,
     Estado,
@@ -144,8 +146,12 @@ def registrar_caso(cotizacion_id: str = CotizacionId, db: Session = Depends(get_
 def resolver_revision(
     resolucion: ResolucionRevision, cotizacion_id: str = CotizacionId, db: Session = Depends(get_db)
 ) -> RevisionResuelta:
-    if servicio.liberar_analisis_vencidos(db, cotizacion_id):
-        db.commit()  # un análisis que nunca terminó queda liberado aunque la resolución falle
+    # COR-016: primero la recuperación de P1 (operaciones persistentes vencidas, sin reenviar), después la heredada de P2 (grupos sin operación de P1).
+    vigentes = puente.recuperar_para_revision(db, cotizacion_id)
+    servicio.liberar_analisis_vencidos(db, cotizacion_id)
+    db.commit()  # lo recuperado queda persistido aunque la resolución se rechace
+    if vigentes:  # una operación de P1 sigue dentro de su plazo: no se completa la revisión con un análisis activo
+        raise AppError(409, "estado_incompatible", "Espera a que termine el análisis de la foto", {"grupos": vigentes})
     resuelta = servicio.resolver_revision(db, cotizacion_id, resolucion)
     db.commit()
     return resuelta
