@@ -5,19 +5,25 @@ import { tiempoDelPlano } from "../three/escena_problema/linea";
 import { ProblemaHud } from "../three/escena_problema/Hud";
 import { COLOR } from "../tema";
 import { Escena } from "./comunes";
+import { bloque } from "../contenido";
+import { PROBLEMA as S } from "../contenido/sincronia";
 
 export const Problema: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
-  const t = tiempoDelPlano(frame / fps);
+  const segundo = frame / fps;
+  const fin = bloque("problema").fin_s;
+  const t = tiempoDelPlano(segundo, fin);
   return (
     <Escena fundido={fundido} fondo={COLOR.marinoProfundo}>
-      <Escena3D t={t} width={width} height={height} />
+      <Escena3D t={t} width={width} height={height}
+        huecos={segundo >= S.huecos}
+        celular={Math.max(0, Math.min(1, (segundo - S.levantaCelular) / (fin - S.levantaCelular) * 1.3))} />
       <AbsoluteFill style={{
         background: "radial-gradient(ellipse at 48% 44%, #080B1500 42%, #080B1566 100%)",
         boxShadow: "inset 0 35px #080B15, inset 0 -35px #080B15",
       }} />
-      <ProblemaHud t={t} />
+      <ProblemaHud segundo={segundo} />
     </Escena>
   );
 };

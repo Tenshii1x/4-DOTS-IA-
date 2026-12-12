@@ -1,0 +1,6 @@
+{
+  "name": "cotiza-carga-app-real-demo",
+  "private": true,
+  "type": "module",
+  "scripts": { "grabar": "node run.mjs" }
+}

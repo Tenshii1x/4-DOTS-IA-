@@ -3,6 +3,9 @@ import React, { useLayoutEffect } from "react";
 import { useThree } from "@react-three/fiber";
 import { AbsoluteFill, interpolate, spring, useVideoConfig } from "remotion";
 import { Luces } from "../../three/Piezas";
+import { Sombra } from "../../three/escena_problema/Personajes";
+import { CASO } from "../../contenido/casoSolucion";
+import { SOLUCION as S } from "../../contenido/sincronia";
 import { COLOR, FUENTE_TEXTO, FUENTE_TITULO } from "../../tema";
 import { MEDIDA, Mueble, Tipo } from "./Muebles";
 import { ip } from "./util";
@@ -10,7 +13,7 @@ import { ip } from "./util";
 type V3 = [number, number, number];
 
 // Interior del furgón (m): largo en x, ancho en z, alto en y. Origen = centro del piso.
-export const INT = { largo: 4.3, ancho: 2.2, alto: 2.1 };
+export const INT = { largo: 3.05, ancho: 1.9, alto: 1.85 };
 const X0 = -INT.largo / 2;
 const X1 = INT.largo / 2;
 const Z0 = -INT.ancho / 2;
@@ -26,19 +29,13 @@ const pon = (tipo: Tipo, x0: number, z0: number, y: number, t: number, giro: 0 |
   return { tipo, giro, size, x: x0 + size[0] / 2, z: z0 + size[2] / 2, y, t };
 };
 
-const FILAS_X = [-2.15, -1.57];
-const COLS_Z = [-1.06, -.35, .36];
+const FILAS_X = [-1.35, -.79, -.23];
 
 export const ITEMS: Item[] = [
-  pon("ropero", 1.31, -1.07, 0, 0, 1),
-  pon("refri", 1.31, .35, 0, 1, 1),
-  pon("sofa", -.99, -1.08, 0, 2),
-  pon("tele", .07, .69, 0, 3),
-  pon("escritorio", -.07, -.06, 0, 4),
-  pon("silla", -.74, -.06, 0, 5),
-  ...FILAS_X.flatMap((x, i) => COLS_Z.map((z, j) => pon("cajaGrande", x, z, 0, 6 + i * 3 + j, 1))),
-  ...FILAS_X.flatMap((x, i) => COLS_Z.map((z, j) => pon("cajaGrande", x, z, .562, 12 + i * 3 + j, 1))),
-  ...FILAS_X.flatMap((x, i) => COLS_Z.map((z, j) => pon("caja", x + .075, z + .1, 1.124, 18 + i * 3 + j, 1))),
+  pon("sofa", -1.39, -.90, 0, 0),
+  pon("lampara", 1.01, -.65, 0, 1),
+  ...FILAS_X.map((x, i) => pon("caja", x, .34, 0, 2 + i)),
+  ...FILAS_X.map((x, i) => pon("caja", x, .34, MEDIDA.caja[1], 5 + i)),
 ];
 
 // Verifica los límites del furgón y las intersecciones entre piezas.
@@ -47,6 +44,7 @@ const cruza = (a: Item, b: Item) =>
   Math.abs(a.z - b.z) < (a.size[2] + b.size[2]) / 2 - 1e-6 &&
   a.y < b.y + b.size[1] - 1e-6 &&
   b.y < a.y + a.size[1] - 1e-6;
+if (ITEMS.length !== CASO.piezas) throw new Error("El plan no coincide con el inventario confirmado");
 ITEMS.forEach((a, i) => {
   if (a.x - a.size[0] / 2 < X0 - 1e-6 || a.x + a.size[0] / 2 > X1 + 1e-6 || a.z - a.size[2] / 2 < Z0 - 1e-6 || a.z + a.size[2] / 2 > Z1 + 1e-6 || a.y + a.size[1] > INT.alto) {
     throw new Error(`Pieza ${i} (${a.tipo}) fuera del furgón`);
@@ -56,12 +54,13 @@ ITEMS.forEach((a, i) => {
   });
 });
 
-const T0 = 15.95;
-const PASO = .11;
-const ACOMODO = .28;
+const ACOMODO = .16;
+const PASO = (S.cargaLista - S.armado - ACOMODO) / (ITEMS.length - 1);
+const inicioPieza = (it: Item) => S.armado + it.t * PASO;
 
 const Rueda: React.FC<{ readonly p: V3 }> = ({ p }) => (
   <group position={p}>
+    <Sombra x={0} y={-.398} z={0} ancho={.39} fondo={.18} opacidad={.65} />
     <mesh rotation={[Math.PI / 2, 0, 0]}>
       <cylinderGeometry args={[0.4, 0.4, 0.3, 14]} />
       <meshStandardMaterial color="#0B1222" flatShading roughness={0.9} />
@@ -104,14 +103,12 @@ const CamionCorte: React.FC = () => (
     <Bloque s={[0.5, 0.62, 1.85]} p={[X1 + 1.25, 1.1, 0]} c="#2B3E66" />
     <Bloque s={[0.6, 0.5, 0.04]} p={[X1 + 0.75, 1.0, Z1 + 0.0]} c="#9DB7FF" />
     <Bloque s={[0.08, 0.22, 1.5]} p={[X1 + 1.45, 0.05, 0]} c="#FFD9A8" />
-    <Rueda p={[-1.45, -0.5, 1.0]} />
-    <Rueda p={[-1.45, -0.5, -1.0]} />
-    <Rueda p={[-0.45, -0.5, 1.0]} />
-    <Rueda p={[-0.45, -0.5, -1.0]} />
+    <Rueda p={[-.91, -0.5, 1.0]} />
+    <Rueda p={[-.91, -0.5, -1.0]} />
     <Rueda p={[X1 + 0.75, -0.5, 1.0]} />
     <Rueda p={[X1 + 0.75, -0.5, -1.0]} />
     {/* suelo */}
-    <mesh position={[0.5, -0.9, 0]}>
+    <mesh position={[0.5, -.95, 0]}>
       <cylinderGeometry args={[4.6, 4.6, 0.1, 64]} />
       <meshStandardMaterial color="#1B2D52" flatShading roughness={1} />
     </mesh>
@@ -119,25 +116,27 @@ const CamionCorte: React.FC = () => (
 );
 
 const Pieza: React.FC<{ readonly it: Item; readonly s: number }> = ({ it, s }) => {
-  const inicio = T0 + it.t * PASO;
+  const inicio = inicioPieza(it);
   if (s < inicio) return null;
   const escala = ip(s, [inicio, inicio + ACOMODO], [.70, 1]);
   // Cada pieza se acomoda dentro del volumen reservado para su posición final.
   return (
-    <group position={[it.x, it.y, it.z]} scale={[escala, it.y === 0 ? escala : 1, escala]} rotation={[0, it.giro ? -Math.PI / 2 : 0, 0]}>
-      <Mueble tipo={it.tipo} />
-    </group>
+    <>
+      {it.y === 0 && <Sombra x={it.x} y={.003} z={it.z} ancho={it.size[0] * .53} fondo={it.size[2] * .54} opacidad={.63} />}
+      <group position={[it.x, it.y, it.z]} scale={[escala, it.y === 0 ? escala : 1, escala]} rotation={[0, it.giro ? -Math.PI / 2 : 0, 0]}>
+        <Mueble tipo={it.tipo} />
+      </group>
+    </>
   );
 };
 
-export const Camion3D: React.FC<{ readonly local: number }> = ({ local: s }) => {
+export const Camion3D: React.FC<{ readonly segundo: number }> = ({ segundo: s }) => {
   const { fps, width, height } = useVideoConfig();
-  const orbita = ip(s, [15.6, 20], [0, 1]);
-  const camX = -4.9 + orbita * 2.4;
-  const camZ = 10.4 - orbita * .65;
-  const asentadas = ITEMS.filter((it) => s >= T0 + it.t * PASO + ACOMODO).length;
-  const ultima = T0 + (ITEMS.length - 1) * PASO + ACOMODO;
-  const sello = spring({ frame: Math.floor((s - ultima) * fps), fps, config: { damping: 16, mass: .9 } });
+  const orbita = ip(s, [S.armado, S.unViaje + 1.8], [0, 1]);
+  const camX = -4.45 + orbita * 1.6;
+  const camZ = 8.55 - orbita * .35;
+  const asentadas = s >= S.cargaLista ? ITEMS.length : ITEMS.filter((it) => s >= inicioPieza(it) + ACOMODO).length;
+  const sello = spring({ frame: Math.floor((s - S.cargaLista) * fps), fps, config: { damping: 16, mass: .9 } });
 
   return (
     <AbsoluteFill>
@@ -149,7 +148,7 @@ export const Camion3D: React.FC<{ readonly local: number }> = ({ local: s }) => 
       </ThreeCanvas>
       <div style={{ position: "absolute", left: 122, top: 108 }}>
         <div style={{ fontFamily: FUENTE_TEXTO, color: COLOR.naranja, fontSize: 23, fontWeight: 700, letterSpacing: ".16em" }}>PLAN DE CARGA</div>
-        <div style={{ fontFamily: FUENTE_TITULO, fontSize: 74, fontWeight: 700, marginTop: 12, color: COLOR.crema }}>{s >= ultima ? "1 solo viaje" : "Todo tiene su lugar"}</div>
+        <div style={{ fontFamily: FUENTE_TITULO, fontSize: 85, fontWeight: 700, marginTop: 12, color: COLOR.crema }}>{s >= S.unViaje ? "1 solo viaje" : "Camioneta 10 pies"}</div>
       </div>
       <div style={{ position: "absolute", left: 122, bottom: 89, width: 510, color: COLOR.crema, fontFamily: FUENTE_TEXTO }}>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 28, fontWeight: 600 }}>
@@ -159,7 +158,7 @@ export const Camion3D: React.FC<{ readonly local: number }> = ({ local: s }) => 
           <div style={{ width: `${100 * asentadas / ITEMS.length}%`, background: "#2EE6A6", height: 7, borderRadius: 5 }} />
         </div>
       </div>
-      {s >= ultima ? (
+      {s >= S.cargaLista ? (
         <div style={{
           position: "absolute", top: 124, right: 128, width: 92, height: 92, display: "grid", placeItems: "center",
           border: "2px solid #2EE6A6", borderRadius: 50, color: "#2EE6A6", background: "#13213C",

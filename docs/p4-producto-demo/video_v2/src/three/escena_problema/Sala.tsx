@@ -17,7 +17,21 @@ const Cuadro: React.FC<{ x: number; y: number; ancho: number; color: string }> =
   </group>
 );
 
-export const Sala: React.FC<{ despues: boolean }> = ({ despues }) => (
+export const LamparaSala: React.FC<{ position: [number, number, number] }> = ({ position }) => (
+  <group position={position}>
+    <mesh position={[0, .032, 0]}>
+      <cylinderGeometry args={[.18, .2, .064, 20]} />
+      <meshStandardMaterial color="#5B4B44" />
+    </mesh>
+    <Bloque size={[.032, 1.37, .032]} pos={[0, .72, 0]} color="#755C49" />
+    <mesh position={[0, 1.48, 0]}>
+      <cylinderGeometry args={[.175, .2, .24, 24]} />
+      <meshStandardMaterial color="#FFD49D" emissive="#FFA762" emissiveIntensity={.3} />
+    </mesh>
+  </group>
+);
+
+export const Sala: React.FC<{ despues: boolean; foto?: boolean }> = ({ despues, foto = false }) => (
   <group>
     <Bloque size={[7.6, .1, 5.35]} pos={[0, -.004, -.04]} color="#624437" />
     {Array.from({ length: 16 }, (_, i) => (
@@ -51,24 +65,24 @@ export const Sala: React.FC<{ despues: boolean }> = ({ despues }) => (
     <Cuadro x={2.1} y={1.74} ancho={.58} color="#A4624D" />
     {!despues && <Sombra x={-1.08} z={-1.83} y={.051} ancho={1.25} fondo={.45} />}
     {!despues && <Sofa position={[-1.08, PISO_Y, -1.86]} />}
+    {foto ? (
+      <>
+        <LamparaSala position={[-2.48, PISO_Y, -1.96]} />
+        {[.35, .9, 1.45].flatMap((x) => [0, 1].map((piso) => (
+          <Caja key={`${x}/${piso}`} position={[x, PISO_Y + .412 * piso, -1.33]}
+            tamano="mediana" etiqueta="mudanza" />
+        )))}
+      </>
+    ) : (
+      <>
     <group position={[-3.13, PISO_Y, -.99]} rotation={[0, .35, 0]}><Ropero /></group>
     <Comoda position={[1.77, PISO_Y, -2.135]} />
     {!despues && <Television position={[1.77, PISO_Y + .98, -2.1]} scale={.65} />}
     <Mesa position={[.85, .064, -.22]} scale={.82} rotation={[0, .12, 0]} />
     <Silla position={[1.55, PISO_Y, .1]} rotation={[0, -1.18, 0]} scale={.85} />
     <Planta position={[-2.92, PISO_Y, -2.16]} scale={.85} />
-    <group position={[3.04, PISO_Y, -2.05]}>
-      <mesh position={[0, .032, 0]}>
-        <cylinderGeometry args={[.18, .2, .064, 20]} />
-        <meshStandardMaterial color="#5B4B44" />
-      </mesh>
-      <Bloque size={[.032, 1.37, .032]} pos={[0, .72, 0]} color="#755C49" />
-      <mesh position={[0, 1.48, 0]}>
-        <cylinderGeometry args={[.175, .29, .29, 24]} />
-        <meshStandardMaterial color="#FFD49D" emissive="#FFA762" emissiveIntensity={.3} />
-      </mesh>
-      <pointLight color="#FFB879" position={[0, 1.32, .04]} distance={3.1} intensity={3.1} />
-    </group>
+    <LamparaSala position={[3.04, PISO_Y, -2.05]} />
+    <pointLight color="#FFB879" position={[3.04, 1.37, -2.01]} distance={3.1} intensity={3.1} />
     {[
       [-2.93, .3, .21], [-2.73, .99, -.28], [2.78, .81, -.15],
       [2.54, 1.5, .28], [3.23, 1.66, -.19], [1.58, 1.71, .24], [-1.63, 1.97, -.18],
@@ -79,5 +93,7 @@ export const Sala: React.FC<{ despues: boolean }> = ({ despues }) => (
       </React.Fragment>
     ))}
     {!despues && <Caja position={[2.78, PISO_Y + .41, .81]} rotation={[0, .07, 0]} tamano="chica" />}
+      </>
+    )}
   </group>
 );

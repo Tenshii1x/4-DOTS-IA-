@@ -1,5 +1,4 @@
 import React from "react";
-import { BoxGeometry } from "three";
 import { Easing } from "remotion";
 import { CamionCorte } from "./CamionCorte";
 import { Bloque } from "./Muebles";
@@ -57,24 +56,27 @@ const Carga: React.FC<{ t: number }> = ({ t }) => {
   );
 };
 
-const Vacio: React.FC<{ centro: V3; size: V3; a: number }> = ({ centro, size, a }) => (
+const Vacio: React.FC<{ centro: V3; size: V3 }> = ({ centro, size }) => (
   <group position={centro}>
-    <mesh>
-      <boxGeometry args={size} />
-      <meshBasicMaterial color="#F33847" transparent opacity={.37 * a} depthWrite={false} />
-    </mesh>
-    <lineSegments>
-      <edgesGeometry args={[new BoxGeometry(...size)]} />
-      <lineBasicMaterial color="#FF887E" transparent opacity={a} />
-    </lineSegments>
+    {size.flatMap((largo, eje) => [-1, 1].flatMap((a) => [-1, 1].map((b) => {
+      const pos: V3 = [0, 0, 0];
+      const grosor: V3 = [.013, .013, .013];
+      grosor[eje] = largo;
+      pos[(eje + 1) % 3] = a * size[(eje + 1) % 3] / 2;
+      pos[(eje + 2) % 3] = b * size[(eje + 2) % 3] / 2;
+      return <mesh key={`${eje}/${a}/${b}`} position={pos}>
+        <boxGeometry args={grosor} />
+        <meshBasicMaterial color="#FF887E" />
+      </mesh>;
+    })))}
   </group>
 );
 
-const Huecos: React.FC<{ t: number }> = ({ t }) => (
+// Dos prismas dentro de los claros de la primera carga. No tienen caras rellenas.
+const Huecos: React.FC = () => (
   <>
-    <Vacio centro={[-.57, P + .245, -.01]} size={[.31, .49, .43]} a={seg(t, 19.48, 20.09, suave)} />
-    <Vacio centro={[-.41, 1.458, .37]} size={[1.91, .79, .39]} a={seg(t, 19.74, 20.55, suave)} />
-    <Vacio centro={[.04, 1.8, -.27]} size={[1.32, .38, .52]} a={seg(t, 20.07, 20.92, suave)} />
+    <Vacio centro={[-.30, 1.37, -.37]} size={[.38, .55, .39]} />
+    <Vacio centro={[-.69, 1.47, .44]} size={[1.10, .40, .28]} />
   </>
 );
 
@@ -167,10 +169,10 @@ const Derrumbe: React.FC<{ t: number }> = ({ t }) => {
   );
 };
 
-export const Mundo: React.FC<{ t: number }> = ({ t }) => {
+export const Mundo: React.FC<{ t: number; huecos: boolean; celular: number }> = ({ t, huecos, celular }) => {
   const sala = t < CORTES.llegada || (t >= CORTES.reloj && t < CORTES.interior);
   const interior = t >= CORTES.interior;
-  const z = camionZ(t);
+  const z = interior ? 0 : camionZ(t);
   const puerta = t < CORTES.sofa
     ? 2.97 * seg(t, 4.92, CORTES.sofa, suave)
     : 2.97 * (1 - seg(t, 10.41, 10.75, suave)) + 2.97 * seg(t, 14.65, CORTES.ajuste, suave);
@@ -184,7 +186,7 @@ export const Mundo: React.FC<{ t: number }> = ({ t }) => {
       {sala ? (
         <>
           <Sala despues={t >= CORTES.reloj} />
-          <Personaje t={t} {...luciaEn(t)} />
+          <Personaje t={t} {...luciaEn(t)} celular={suave(celular)} />
         </>
       ) : (
         <>
@@ -192,9 +194,9 @@ export const Mundo: React.FC<{ t: number }> = ({ t }) => {
           <Sombra x={CAMION_X} z={z + .16} ancho={.99} fondo={2.18} opacidad={.76} />
           <group position={[CAMION_X, 0, z]} rotation={[0, Math.PI / 2, 0]}>
             {interior && <pointLight color="#FFDEAD" position={[-.97, 1.92, 0]} intensity={3.15} distance={3.1} />}
-            <CamionCorte puerta={puerta} rodar={z / .27} freno={(t > 4.69 && t < 5.15) || (t > 10.35 && t < 10.68)}>
-              <Carga t={t} />
-              {interior && <Huecos t={t} />}
+            <CamionCorte puerta={interior ? 2.97 : puerta} rodar={z / .27} freno={(t > 4.69 && t < 5.15) || (t > 10.35 && t < 10.68)}>
+              <Carga t={interior ? CORTES.partida : t} />
+              {interior && huecos && <Huecos />}
             </CamionCorte>
           </group>
           {t >= CORTES.sofa && t < CORTES.reloj && <ManiobraSofa t={t} />}
