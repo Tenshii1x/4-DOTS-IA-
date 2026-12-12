@@ -29,7 +29,7 @@ Aplicación web para solicitud y cotización de mudanzas/transporte, con anális
 
 ## Panel de Deska
 
-En `docs/p4-producto-demo/panel_deska/cotiza-carga/` hay un panel de Deska (permiso `agent`, sdk 8) con 4 acciones para el agente: `buscar_objeto`, `cotizar`, `guardar_cotizacion` (con código `CC-AAAAMMDD-NNN`) y `listar_cotizaciones`. Usa el mismo catálogo, los mismos vehículos y las mismas tarifas de `database/seeds/`, y funciona sin internet. Para cargarlo: Deska → Marketplace → Tuyos → Crear un panel → Cargar una carpeta ([LEEME](docs/p4-producto-demo/panel_deska/LEEME.md)).
+En `docs/p4-producto-demo/panel_deska/cotiza-carga/` hay un panel de Deska (permiso `agent`, sdk 8) con 5 acciones para el agente: `buscar_objeto`, `cotizar`, `guardar_cotizacion` (con código `CC-AAAAMMDD-NNN`), `ver_recorrido` (recorrido real de la app, caso CASO-000007) y `listar_cotizaciones`. Instalado y probado en Deska el 12/12/2026. Usa el mismo catálogo, los mismos vehículos y las mismas tarifas de `database/seeds/`, y funciona sin internet. Para cargarlo: Deska → Marketplace → Tuyos → Crear un panel → Cargar una carpeta ([LEEME](docs/p4-producto-demo/panel_deska/LEEME.md)).
 
 ## Qué es real y qué es ilustrativo
 
