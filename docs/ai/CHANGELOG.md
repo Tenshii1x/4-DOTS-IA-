@@ -4,6 +4,13 @@ Formato: más reciente primero. Cada feature agrega una entrada.
 
 ## [Sin publicar]
 
+### INT-003 — Validación del catálogo P4 antes de finalizar el merge (2026-12-12)
+- **Aceptados**: correcciones de tildes y nombres (solo documentación P4) y los sinónimos `love seat`, `love-seat` y `sofa loveseat` → `sofa-2-plazas` (el barrido los resuelve ahí; «love-seat» y «love seat» se normalizan igual) y `cocina con horno` → `estufa` (una cocina con horno es una estufa).
+- **Retirados** (`database/seeds/catalogo_mudanza.json`): los diez sinónimos de conjuntos de comedor (`comedor de 4/6 sillas`, `comedor 4/6 sillas`, `comedor para 4/6`, `juego de comedor de 4/6 sillas`, `comedor de cuatro/seis sillas`): un conjunto incluye sillas y se cotizaba como una sola mesa, sin su peso ni volumen y sin revisión; y `horno`, `horno de cocina`, `horno a gas`: un horno independiente no es una estufa (`horno` también puede ser microondas o eléctrico). Ahora esos nombres quedan `incompatible` → revisión, sin dimensiones ni peso.
+- **Pruebas** (+17 en `tests_postgres/test_catalogo_postgres.py`, `test_int003_*`): love seat, conjuntos de comedor, hornos, «cocina con horno» y «horno de microondas». Combinadas 559 (542 + 17); aisladas 1244 + 1 omitida; comprobador 13/13; barrido 346 nombres/alias, 0 incorrectas, 0 sin resolver.
+- **Observación preexistente (no cambiada)**: el alias antiguo `comedor` (y por similitud «comedor para 4») sigue resolviéndose a `mesa-comedor-4` con la nota de dimensiones aproximadas; retirarlo no lo evita (la búsqueda de P2 lo recupera por similitud) y corregirlo exige lógica nueva del agente, fuera del alcance de INT-003.
+- Sin cambios en tarifas, motor de cálculo, PDF, estados ni contratos.
+
 ### AI-010.B — Ajustes finales consolidados y cierre del backend (2026-12-12)
 - **Nombre tras aclarar una variante** (`evidencia._resolver_variante`): el objeto toma el nombre canónico del catálogo («Mesa de comedor 6 personas», «Sofá 3 plazas») y no la frase de la persona; un nombre propio ya fijado, el `id`, la cantidad, la categoría y los pesos/medidas manuales se conservan. Cierra el hallazgo de AI-010. +6 pruebas aisladas.
 - **Aviso del PDF** (`services/pdf.py`): precio automático → «Estimación preliminar basada en la información proporcionada y las referencias del catálogo…»; precio definido por el negocio → «Precio definido por el negocio después de revisar la solicitud.» +1 prueba y ajuste de `test_html_con_los_datos_de_la_cotizacion`.

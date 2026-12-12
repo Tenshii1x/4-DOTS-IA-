@@ -216,3 +216,32 @@ def test_una_base_inalcanzable_es_catalogo_no_disponible_y_no_se_sustituye(db):
             enr.AdaptadorCatalogoP2(sesion).buscar_objeto("Televisor")
         objetos, coincidencias, ok = enr.enriquecer_lote([linea("Televisor")], enr.AdaptadorCatalogoP2(sesion))
     assert ok is False and coincidencias[0].tipo == "catalogo_no_disponible" and objetos[0].catalogo_id is None
+
+
+# --- INT-003: sinónimos de P4 (love seat, conjuntos de comedor, hornos) ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("nombre", ["love seat", "love-seat", "sofa loveseat", "loveseat"])
+def test_int003_love_seat_es_el_sofa_de_dos_plazas(db, nombre):
+    o, c = enr.enriquecer(linea(nombre), enr.AdaptadorCatalogoP2(db))
+    assert (o.catalogo_id, c.tipo) == ("sofa-2-plazas", "sinonimo") and o.origen_peso is OrigenDato.CATALOGO
+
+
+@pytest.mark.parametrize("nombre", ["comedor de 4 sillas", "comedor 4 sillas", "juego de comedor de 4 sillas", "comedor de cuatro sillas",
+                                    "comedor de 6 sillas", "comedor 6 sillas", "juego de comedor de 6 sillas", "comedor de seis sillas"])
+def test_int003_un_conjunto_de_comedor_no_se_cuenta_como_una_mesa_ni_trae_su_peso(db, nombre):
+    o, c = enr.enriquecer(linea(nombre), enr.AdaptadorCatalogoP2(db))
+    assert o.catalogo_id not in ("mesa-comedor-4", "mesa-comedor-6") and c.tipo not in enr.ACEPTADAS and o.requiere_revision
+    assert o.peso_unitario_kg is None and o.medidas_cm is None  # nada de la mesa se aplica al conjunto: queda para aclaración/revisión
+
+
+@pytest.mark.parametrize("nombre", ["horno", "horno de cocina", "horno a gas", "estufa con horno"])
+def test_int003_un_horno_no_se_equipara_con_una_estufa(db, nombre):
+    o, c = enr.enriquecer(linea(nombre), enr.AdaptadorCatalogoP2(db))
+    assert o.catalogo_id != "estufa" and c.tipo not in enr.ACEPTADAS and o.requiere_revision and o.peso_unitario_kg is None
+
+
+def test_int003_cocina_con_horno_es_una_estufa_y_el_horno_de_microondas_sigue_siendo_microondas(db):
+    a = enr.AdaptadorCatalogoP2(db)
+    assert enr.enriquecer(linea("cocina con horno"), a)[0].catalogo_id == "estufa"
+    assert enr.enriquecer(linea("horno de microondas"), a)[0].catalogo_id == "microondas"

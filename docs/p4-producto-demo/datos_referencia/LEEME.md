@@ -13,7 +13,7 @@
 |---|---|
 | `catalogo_objetos.csv` | Cada objeto: medidas (cm), volumen (m³), peso mínimo / estimado / máximo (kg) |
 | `pesos_cajas.csv` | Cajas chica, mediana y grande con ropa, libros, cocina, herramientas o varios |
-| `vehiculos.csv` | Los 4 veh?culos: medidas interiores, m³, carga útil y tarifa de ejemplo |
+| `vehiculos.csv` | Los 4 vehículos: medidas interiores, m³, carga útil y tarifa de ejemplo |
 | `condiciones_precio.csv` | Lo que sube o baja el precio: ayudantes, pisos sin elevador, acceso, redondeo, rango |
 | `FUENTES.md` | De dónde sale cada dato y cómo se calcularon los pesos de las cajas |
 
@@ -28,5 +28,5 @@ node docs/p4-producto-demo/datos_referencia/exportar_csv.mjs    # vuelve a gener
 - El validador copia las reglas de `backend/app/seed.py` (campos permitidos, `min ≤ estimado ≤ max`, `normal` en
   `factores_acceso`) y suma las de P4: códigos kebab-case únicos, medidas > 0, `capacidad_m3` a ±15 % de
   largo × ancho × alto, vehículos crecientes según `orden` y que cada `fuente` exista en `FUENTES.md`.
-- La plataforma abierta se valida por longitud de cubierta; su `capacidad_m3` es una estimaci?n de carga abierta, no volumen geom?trico cerrado. Un objeto sin `fuente` propia hereda la del archivo (`dato de ejemplo`): todavía no lo verificó P4.
+- La plataforma abierta se valida por longitud de cubierta; su `capacidad_m3` es una estimación de carga abierta, no volumen geométrico cerrado. Un objeto sin `fuente` propia hereda la del archivo (`dato de ejemplo`): todavía no lo verificó P4.
 - Para agregar una fuente nueva: añade una fila a la tabla de `FUENTES.md` (`| \`id\` | medido/estimado/simulado | descripción | URL |`).
