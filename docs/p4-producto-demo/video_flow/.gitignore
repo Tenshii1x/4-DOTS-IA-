@@ -11,3 +11,7 @@ montaje/voz/guia_v2/
 montaje/voz/elevenlabs/
 
 montaje/voz/guia_v3/
+montaje/voz/*.mp3
+montaje/voz/guia_final/
+montaje/voz/guia_v3/
+montaje/voz/elevenlabs_final/
