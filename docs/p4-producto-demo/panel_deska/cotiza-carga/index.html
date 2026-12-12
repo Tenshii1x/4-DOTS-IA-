@@ -8,11 +8,26 @@
   <script src="/__deska/sdk.js"></script>
   <script src="datos.js"></script>
   <script src="calculo.js"></script>
+  <script src="recorrido.js"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <main>
     <header><img src="icon.svg" alt="" width="28" height="28"><h1>Cotiza Carga</h1></header>
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" id="tab-cotizar" aria-selected="true">Cotizar</button>
+      <button type="button" role="tab" id="tab-recorrido" aria-selected="false">Recorrido del sistema</button>
+    </nav>
+    <section id="vista-recorrido" hidden>
+      <p class="intro">Así funciona la app real publicada (<b>IA real</b>, caso <b>CASO-000007</b>):</p>
+      <figure class="paso">
+        <img id="r-img" alt="" width="360">
+        <figcaption><span id="r-num"></span><b id="r-titulo"></b><span id="r-texto"></span></figcaption>
+      </figure>
+      <div class="nav-pasos"><button type="button" id="r-ant">← Anterior</button><button type="button" id="r-sig">Siguiente →</button></div>
+      <p class="nota">Resultado real: <span id="r-res"></span>. App: cotiza-carga.onrender.com</p>
+    </section>
+    <div id="vista-cotizar">
     <form id="form">
       <label for="lista">¿Qué vas a mudar?</label>
       <textarea id="lista" rows="3" placeholder="1 sofá 3 plazas, 1 cama de 2 plazas, 10 cajas medianas"></textarea>
@@ -25,6 +40,7 @@
     <section id="resultado"></section>
     <h2>Cotizaciones guardadas</h2>
     <ul id="casos"></ul>
+    </div>
     <footer>Tarifas de ejemplo en US$ · Equipo 4dotsIA</footer>
   </main>
 </body>
