@@ -1,5 +1,7 @@
 # Cotiza Carga · Nueve tomas nuevas
 
+Primero prepara los [cuadros en Gemini](PROMPTS_NANOBANANA.md). Usa como primer fotograma la versión aprobada de Gemini o, como alternativa, el PNG local indicado en cada sección. Las vistas previas muestran las alternativas locales.
+
 Andy, empieza por **01 → 09 → 04 → 03 → 08 → 06 → 05 → 02 → 07**. Consulta el saldo antes de cada envío. Usa el PNG como fotograma inicial y pega el bloque completo, incluida la última línea. Si Flow ofrece un campo negativo separado, mueve allí la línea Avoid. Si produce más segundos, recorta en montaje sin acelerar la voz. La app y la placa final van en edición.
 
 ## 01 · F1 · La pregunta

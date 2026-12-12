@@ -1,5 +1,7 @@
 # 500 créditos · Orden de trabajo de Andy
 
+**Los 500 créditos de Flow se reservan exclusivamente para animar imágenes aprobadas (imagen → video).** Presupuesto de Flow para crear o corregir imágenes fijas, 0 créditos. Preparar el retrato R, la sala S y las nueve escenas en la app de Gemini con los [prompts de Nano Banana](PROMPTS_NANOBANANA.md). Comprobar el cupo incluido del plan de estudiante. Si se agota, usar los PNG locales. La tabla cuenta solo intentos de video.
+
 **Cuenta 1 y cuenta 2 tienen 250 créditos cada una.** Antes de enviar, comprobar en ambas cuentas cuánto cobra Flow por **una salida** en Calidad y Rápido con imagen inicial, duración y audio elegidos. Seleccionar una sola variante. Anotar coste y saldo tras cada envío. Los saldos son independientes.
 
 A es imprescindible, B deseable y C solo si sobra. Hacer primero una pasada en este orden. Los máximos incluyen el primer intento. Reservar el segundo para fallos visibles o de voz, dando prioridad a 01 y 09. Solo recurrir a los videos anteriores si se agotan los créditos utilizables para esa toma.

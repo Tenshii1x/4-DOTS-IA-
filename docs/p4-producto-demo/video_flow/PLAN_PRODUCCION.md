@@ -4,8 +4,8 @@
 
 | Hora | Trabajo de Andy |
 |---|---|
-| 08:20–08:35 | Verificar costes y lanzar 01 y 09. Preparar sesión de prueba y revisar la primera frase. |
-| 08:35–09:10 | Lanzar 04 y los planos B según PLAN_CREDITOS. Mientras se procesan, grabar la pantalla sin notificaciones, incluida una segunda pasada de resultados. |
+| 08:20–08:35 | Preparar R y S en la app de Gemini con [Nano Banana](PROMPTS_NANOBANANA.md). Generar 01 y 09, verificar costes y animarlas en Flow. Si hay demora, usar los PNG locales. |
+| 08:35–09:10 | Preparar los otros cuadros en Gemini siguiendo sus referencias. Animar 04 y los planos B según PLAN_CREDITOS. Durante las esperas, grabar la pantalla sin notificaciones, incluida una segunda pasada de resultados. |
 | 09:10–09:35 | Revisar con CHECKLIST, resolver fallos prioritarios y generar C si alcanza. Producir voz intermedia por bloques. |
 | 09:35–10:25 | Montar los 50 s de app, las nueve tomas y el logo. Si una cola se demora, montar primero su PNG. |
 | 10:25–10:50 | Sustituir imágenes provisionales por tomas aprobadas, ajustar audio y exportar borrador. |
