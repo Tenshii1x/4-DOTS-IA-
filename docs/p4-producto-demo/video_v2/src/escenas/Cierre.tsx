@@ -55,10 +55,10 @@ export const Cierre: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 })
             style={{
               fontFamily: FUENTE_TEXTO,
               fontWeight: 600,
-              fontSize: 26,
+              fontSize: 30,
               letterSpacing: "0.18em",
               textTransform: "uppercase",
-              color: COLOR.texto2,
+              color: COLOR.crema,
             }}
           >
             Un proyecto de

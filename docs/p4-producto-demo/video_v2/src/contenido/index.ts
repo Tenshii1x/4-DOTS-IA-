@@ -19,6 +19,7 @@ export type Bloque = {
 };
 
 export type Rotulo = {
+  etiqueta?: string;
   inicio_s: number;
   fin_s: number;
   texto: string;

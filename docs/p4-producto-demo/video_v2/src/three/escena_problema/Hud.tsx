@@ -45,14 +45,15 @@ export const ProblemaHud: React.FC<{ segundo: number }> = ({ segundo: t }) => {
   const golpe = [S.viajeUno, S.viajeDos, S.tresViajes][viaje - 1];
   const entrada = spring({ frame: Math.max(0, Math.round((t - golpe) * fps)), fps, config: { stiffness: 130, damping: 17, mass: .85 } });
 
+  if (t >= .45 && t < S.llegaCamion) return <Rotulo>Lucía cuenta con un solo viaje</Rotulo>;
   if (t >= S.sofaNoPasa && t < S.cajas) {
     return <Rotulo>El sofá no pasa</Rotulo>;
   }
   if (t >= S.cajas && t < S.viajeUno) {
-    return <Rotulo>{t >= S.caeCaja + .35 ? "La caja cae al suelo" : "Una caja queda al borde"}</Rotulo>;
+    return <Rotulo>La caja sobresale del camión</Rotulo>;
   }
   if (t >= S.huecosPlano && t < S.tresViajes) {
-    return t >= S.huecos ? <Rotulo>Espacio desperdiciado</Rotulo> : null;
+    return t >= S.huecos ? <Rotulo>Sale a media carga y deja huecos</Rotulo> : null;
   }
   if (t >= S.viajeUno && t < S.reloj) {
     return (
@@ -60,13 +61,13 @@ export const ProblemaHud: React.FC<{ segundo: number }> = ({ segundo: t }) => {
         border: "1px solid #A7B6C05C", borderRadius: 70, background: "#192639EA", color: viaje === 3 ? ALERTA : COLOR.naranja,
         padding: "6px 26px", transform: `translateY(${(1 - entrada) * -11}px)` }}>
         { [1, 2, 3].map((n) => <Viaje key={n} activo={n <= viaje} />) }
-        <span style={{ ...estiloTitulo, fontSize: 43, marginLeft: 7 }}>{viaje === 3 ? "3 viajes" : `Viaje ${viaje} de 3`}</span>
+        <span style={{ ...estiloTitulo, fontSize: 43, marginLeft: 7 }}>{viaje === 3 ? "3 viajes en total" : `Viaje ${viaje} de 3`}</span>
       </div>
     );
   }
 
   if (t < S.reloj) return null;
-  if (t >= S.levantaCelular) return <Rotulo>Lucía prepara una foto</Rotulo>;
+  if (t >= S.levantaCelular) return null;
   const avance = seg(t, S.subeCosto, S.costoIncierto, Easing.inOut(Easing.sin));
   const costo = Math.round(mezcla(120, 360, avance) / 5) * 5;
   const a = seg(t, S.reloj, S.reloj + .4, suave);

@@ -39,14 +39,14 @@ const PLANOS: Plano[] = [
   { desde: 0, pos: [3.65, 2.62, 6.2], fin: [3.0, 2.35, 5.55], mira: [-.22, 1.02, -.62], fov: 48 },
   { desde: CORTES.lucia, pos: [.42, 1.65, 3.55], fin: [.27, 1.61, 3.29], mira: [-.57, 1.31, .76], fov: 40 },
   { desde: CORTES.llegada, pos: [10.3, 2.7, -4.85], fin: [9.9, 2.45, -4.63], mira: [5.36, 1.07, -.43], fov: 46 },
-  { desde: CORTES.sofa, pos: [7.95, 1.86, 5.65], fin: [7.64, 1.76, 5.38], mira: [5.54, 1.05, 1.72], fov: 41 },
+  { desde: CORTES.sofa, pos: [7.77, 2.37, 5.98], fin: [7.55, 2.24, 5.81], mira: [5.54, 1.05, 1.72], fov: 41 },
   { desde: CORTES.caja, pos: [3.91, 1.34, 4.36], fin: [4.02, 1.25, 4.23], mira: [5.55, .68, 1.83], fov: 46 },
   { desde: CORTES.partida, pos: [9.2, 2.57, 5.67], fin: [9.03, 2.47, 5.43], mira: [4.75, .94, -.8], fov: 47 },
   { desde: CORTES.regreso, pos: [9.2, 2.48, -4.68], fin: [9.03, 2.38, -4.5], mira: [5.47, .94, -.37], fov: 43 },
   { desde: CORTES.tercero, pos: [9.2, 2.48, -4.68], fin: [9.03, 2.38, -4.5], mira: [5.47, .94, -.37], fov: 43 },
   { desde: CORTES.ajuste, pos: [7.83, 2.08, 4.37], fin: [7.53, 1.82, 4.19], mira: [5.74, .96, 1.65], fov: 40 },
   { desde: CORTES.reloj, pos: [.64, 1.56, 2.98], fin: [.47, 1.51, 2.75], mira: [.04, 1.25, .8], fov: 43 },
-  { desde: CORTES.interior, pos: [5.71, 1.98, 3.05], fin: [5.74, 1.91, 2.82], mira: [5.66, .84, -.42], fov: 55 },
+  { desde: CORTES.interior, pos: [5.94, 2.13, 2.95], fin: [5.85, 2.09, 2.75], mira: [5.66, .84, -.42], fov: 55 },
 ];
 
 export const camaraEn = (t: number) => {

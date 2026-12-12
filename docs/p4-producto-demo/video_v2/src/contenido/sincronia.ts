@@ -23,19 +23,19 @@ export const PROBLEMA = {
 export const SOLUCION = {
   fotografia: 23.96,
   reconoce: 26.42,
-  pregunta: 29.24,
-  respuesta: 29.96,
+  pregunta: 28.87,
+  respuesta: 29.68,
   calcula: 30.74,
   recomienda: 32.45,
   precio: 34.87,
   revisa: 37.40,
   pdf: 38.46,
   pdfListo: 38.91,
-  armado: 39.19,       // El corte del furgón entra junto al teléfono.
+  armado: 38.40,       // El corte del furgón entra junto al teléfono.
   pedido: 40.02,
   pedidoListo: 40.46,
-  cargaLista: 42.13,
-  unViaje: 42.26,
+  cargaLista: 41.96,
+  unViaje: 42.02,
 } as const;
 
 export const IMPACTO = { mudanza: 98.55, flete: 100.95, retorno: 103.0, conexion: 104.25 } as const;

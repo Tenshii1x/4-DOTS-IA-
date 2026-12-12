@@ -86,7 +86,7 @@ export const PasoDeEscena: React.FC<{ readonly corte: number }> = ({ corte }) =>
   const frame = useCurrentFrame();
   const f = frame - corte;
   if (f < -8 || f > 10) return null;
-  const opacity = interpolate(f, [-8, 0, 10], [0, 1, 0], { easing: Easing.inOut(Easing.sin) });
+  const opacity = interpolate(f, [-8, 0, 10], [0, .23, 0], { easing: Easing.inOut(Easing.sin) });
   return (
     <AbsoluteFill style={{ pointerEvents: "none", background: COLOR.marinoProfundo, opacity }} />
   );

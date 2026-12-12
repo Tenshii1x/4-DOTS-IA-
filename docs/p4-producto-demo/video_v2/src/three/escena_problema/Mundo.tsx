@@ -51,7 +51,7 @@ const Carga: React.FC<{ t: number }> = ({ t }) => {
       <Caja position={[-1.09, P, -.35]} tamano="grande" rotation={[0, .24, 0]} />
       {final && <Caja position={[-1.07, P + .562, -.34]} tamano="chica" rotation={[0, -.31, 0]} />}
       {t >= 15.225 && <Caja position={[-1.54, P, .38]} rotation={[0, .27, 0]} />}
-      {primerViaje && t > 9.19 && <Caja position={[-1.51, P, .36]} tamano="mediana" rotation={[0, .12, 0]} />}
+      {primerViaje && <Caja position={[-1.41, P, .36]} tamano="mediana" rotation={[0, .12, 0]} />}
     </>
   );
 };
@@ -60,12 +60,12 @@ const Vacio: React.FC<{ base: V3; size: V3; avance: number }> = ({ base, size, a
   <group position={base}>
     <mesh position={[0, .003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
       <planeGeometry args={[size[0], size[2]]} />
-      <meshBasicMaterial color="#FF887E" transparent opacity={.33 * avance} depthWrite={false} />
+      <meshBasicMaterial color="#FF887E" transparent opacity={.58 * avance} depthWrite={false} />
     </mesh>
     <group position={[0, size[1] * avance / 2, 0]} scale={[1, avance, 1]}>
     {size.flatMap((largo, eje) => [-1, 1].flatMap((a) => [-1, 1].map((b) => {
       const pos: V3 = [0, 0, 0];
-      const grosor: V3 = [.013, .013, .013];
+      const grosor: V3 = [.018, .018, .018];
       grosor[eje] = largo;
       pos[(eje + 1) % 3] = a * size[(eje + 1) % 3] / 2;
       pos[(eje + 2) % 3] = b * size[(eje + 2) % 3] / 2;
@@ -81,8 +81,8 @@ const Vacio: React.FC<{ base: V3; size: V3; avance: number }> = ({ base, size, a
 // Cada base coincide con una superficie que realmente puede recibir carga.
 const Huecos: React.FC<{ avance: number }> = ({ avance }) => (
   <>
-    <Vacio base={[-.74, P + .003, .035]} size={[.53, .44, .17]} avance={avance} />
-    <Vacio base={[-.44, P + .414, .39]} size={[.34, .41, .26]} avance={avance} />
+    <Vacio base={[-.96, P + .003, .37]} size={[.36, .32, .32]} avance={avance} />
+    <Vacio base={[-.44, P + .414, .39]} size={[.35, .32, .29]} avance={avance} />
   </>
 );
 
@@ -103,7 +103,7 @@ const ManiobraSofa: React.FC<{ t: number }> = ({ t }) => {
         const caminar = Math.sin(Math.PI * aparta) + .4 * Math.sin(Math.PI * empuja);
         return (
           <Personaje key={lado} t={t} pos={[x + lado * 1.39 * Math.cos(giro), x + lado * 1.39 * Math.cos(giro) < 4.4 ? .022 : 0, z + .13 - lado * 1.39 * Math.sin(giro)]}
-            giro={giro - lado * Math.PI / 2} tension={.6 + baja * .39} pasos={empuja * .75 + retira * .68 + aparta * 2.3} marcha={caminar * .82}
+            giro={giro - lado * Math.PI / 2} tension={.6 + baja * .39} pasos={empuja * .75 + retira * .68 + aparta * 2.3} marcha={caminar * .42}
             carga={[[-.18, 1.02 - .36 * baja, .25], [.18, 1.00 - .36 * baja, .25]]} oficio={lado > 0 ? "cargador" : "ayudante"} />
         );
       })}
@@ -115,16 +115,17 @@ const Entrega: React.FC<{ t: number }> = ({ t }) => {
   const avanza = seg(t, CORTES.caja, 8.55, suave);
   const deja = seg(t, 8.55, 9.08, suave);
   const repliega = seg(t, 9.08, 9.56, suave);
+  const suelta = seg(t, 9.08, 9.50, suave);
   const x = CAMION_X + .22;
-  const z = mezcla(3.37, 2.33, avanza) + .62 * repliega;
+  const z = mezcla(3.37, 2.39, avanza) + .62 * repliega;
   const altura = mezcla(.78, P, deja);
-  const cajaZ = mezcla(z - .46, TRASERA + .045, deja);
+  const cajaZ = mezcla(z - .46, TRASERA + .074, deja);
   return (
     <>
       <Personaje t={t} pos={[x + .32 * repliega, 0, z]} giro={Math.PI - .7 * repliega} oficio="cargador"
         marcha={Math.sin(avanza * Math.PI) * .9 + Math.sin(repliega * Math.PI) * .54} pasos={avanza * 2.6 + repliega * .7}
         mira={-.13} tension={.33 * deja * (1 - repliega)}
-        carga={repliega === 0 ? [[-.245, altura + .18, z - cajaZ], [.245, altura + .18, z - cajaZ]] : undefined} />
+        carga={[-1, 1].map(lado => [lado * (.245 + .06 * Math.sin(Math.PI * suelta)), mezcla(altura + .18, .704, suelta), mezcla(z - cajaZ, 0, suelta)]) as [V3, V3]} />
       {t < CORTES.caida && <Caja position={[x, altura, cajaZ]} />}
     </>
   );
@@ -160,11 +161,11 @@ const Derrumbe: React.FC<{ t: number }> = ({ t }) => {
   const apoyo = P + .2 + .015 * punta;
   const y = dt > 0 ? altoInicial - g * aire * aire / 2 + rebote : apoyo;
   const x = CAMION_X + .22;
-  const z = TRASERA + .045 + .15 * punta + 1.01 * aire + .135 * seg(despues, 0, .27, Easing.out(Easing.quad));
+  const z = TRASERA + .074 + .15 * punta + 1.01 * aire + .135 * seg(despues, 0, .27, Easing.out(Easing.quad));
   return (
     <>
       <Sombra x={x} z={z} ancho={.35 + y * .19} fondo={.285 + y * .12} opacidad={.44 - y * .25} />
-      <group position={[x, y, z]} rotation={[angulo, -.18, 0]}>
+      <group position={[x, y, z]} rotation={[angulo, -.12 * punta, 0]}>
         <Caja position={[0, -.2, 0]} />
       </group>
     </>
@@ -182,7 +183,7 @@ export const Mundo: React.FC<{ t: number; huecos: number; celular: number }> = (
     <>
       <color attach="background" args={[sala ? "#5C4447" : "#536482"]} />
       <fog attach="fog" args={[sala ? "#5C4447" : "#536482", 14, 34]} />
-      <ambientLight color={sala ? "#FFE4CD" : "#C9DBFF"} intensity={sala ? .72 : interior ? .26 : .68} />
+      <ambientLight color={sala ? "#FFE4CD" : "#C9DBFF"} intensity={sala ? .72 : interior ? .32 : .96} />
       <directionalLight color={sala ? "#FFD0A7" : "#CADCFF"} position={[7, 6, 4]} intensity={sala ? 2.15 : interior ? .65 : 2.13} />
       <directionalLight color={sala ? "#FFAE73" : "#879ED6"} position={[-5, 2, -2]} intensity={interior ? .38 : .83} />
       {sala ? (

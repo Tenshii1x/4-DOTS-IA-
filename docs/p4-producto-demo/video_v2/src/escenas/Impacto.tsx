@@ -125,7 +125,7 @@ export const Impacto: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 }
             }}
           >
             <span style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: "#A64513" }} />
-            <span style={{ ...estiloTexto, fontSize: 44, fontWeight: 700 }}>{b.subtitulo}</span>
+            <span style={{ ...estiloTexto, fontSize: 40, fontWeight: 700 }}>{b.subtitulo}</span>
           </div>
         ) : null}
       </AbsoluteFill>
