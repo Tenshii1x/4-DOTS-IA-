@@ -11,7 +11,7 @@
   "sdk": 8,
   "contributes": { "panel": { "entry": "index.html", "size": { "width": 420, "height": 640 } } },
   "agent": {
-    "summary": "Cotizador de mudanzas. El agente busca objetos en un catálogo de muebles con medidas y peso, calcula la cotización (volumen, peso, vehículo, ayudantes y rango de precio con tarifas de ejemplo en US$) y la guarda en el panel con un código de caso.",
+    "summary": "Cotizador de mudanzas: busca muebles en un catálogo con medidas y peso, calcula volumen, vehículo, ayudantes y rango de precio (tarifas de ejemplo en US$) y guarda la cotización con un código.",
     "actions": [
       {
         "name": "buscar_objeto",
