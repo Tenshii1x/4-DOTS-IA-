@@ -706,6 +706,7 @@ def responder(estado: EstadoGrupo, accion_id: str, metodo: MetodoRespuesta, desc
 
     o = _obj(e, acc.objeto_id)
     efecto = ""
+    repreguntar = False  # COR-017: contenido ambiguo (negado/incierto/mixto) la primera vez → se vuelve a preguntar UNA vez
     if acc.tipo is TipoAccion.OTRA_FOTOGRAFIA:
         _pedir_revision(e, "No se pudo obtener una fotografía suficiente; la persona " + ("no puede tomar otra." if metodo is MetodoRespuesta.DESCONOCIDO else
                         f"aportó una descripción: «{_recortar(descripcion or '', 200)}». Revisión humana."))
@@ -724,11 +725,30 @@ def responder(estado: EstadoGrupo, accion_id: str, metodo: MetodoRespuesta, desc
                 _depurar_acciones(e)
                 _acciones_de_datos_faltantes(e, _Acciones(e))
                 return _resultado(e, [])
-            if o.cantidad > 1 and len(re.split(r"\s*(?:,|;|\by\b|\be\b)\s*", descripcion.lower())) > 1:
-                e.notas.append(f"Contenido de {o.cantidad} cajas descrito sin reparto: «{_recortar(descripcion, 150)}». No se distribuyen las cajas por tu cuenta.")
-            cambios["contenido"] = descripcion
-            _marcar_dato_usuario(e, o.id, "contenido")
-            efecto = "Contenido registrado; no se crean objetos nuevos por él."
+            lectura, clave_contenido = enriquecimiento.interpretar_contenido(descripcion)
+            if lectura == "afirmativo":  # COR-017: una sola categoría, sin negación, duda ni mezcla → se guarda con la etiqueta del catálogo
+                cambios["contenido"] = enriquecimiento.ETIQUETA_CONTENIDO[clave_contenido]
+                _marcar_dato_usuario(e, o.id, "contenido")
+                efecto = "Contenido registrado; no se crean objetos nuevos por él."
+            elif lectura in ("sin_referencia", "mixto"):
+                # «juguetes» (nada que el catálogo reconozca) o «ropa y libros» (mezcla sin reparto): se conserva lo que dijo la persona, SIN variante; el
+                # peso queda desconocido y se pregunta (no bloquea). Las cajas no se distribuyen por cuenta propia.
+                if o.cantidad > 1 and lectura == "mixto":
+                    e.notas.append(f"Contenido de {o.cantidad} cajas descrito sin reparto: «{_recortar(descripcion, 150)}». No se distribuyen las cajas por tu cuenta.")
+                cambios["contenido"] = descripcion
+                _marcar_dato_usuario(e, o.id, "contenido")
+                efecto = "Contenido registrado; no se crean objetos nuevos por él."
+            elif lectura == "desconocido":
+                efecto = "Contenido desconocido: no se inventa."
+                if len(e.tomas) >= MAX_FOTOS and o.peso_unitario_kg is None:
+                    _pedir_revision(e, f"El contenido y el peso de «{o.nombre}» siguen desconocidos tras las dos fotografías y la respuesta manual.")
+            else:  # negado / incierto: NO se asigna contenido (ni el texto); se vuelve a preguntar UNA vez y después queda para revisión
+                previas = sum(1 for r in e.respuestas if r.tipo is TipoAccion.CONFIRMAR_CONTENIDO and r.objeto_id == o.id and r.efecto.startswith("Contenido no interpretado"))
+                e.notas.append(f"Contenido de «{o.nombre}» no interpretable con seguridad ({lectura}): «{_recortar(descripcion, 150)}».")
+                efecto = f"Contenido no interpretado ({lectura}): no se asigna ninguna variante."
+                repreguntar = previas == 0
+                if not repreguntar and len(e.tomas) >= MAX_FOTOS and o.peso_unitario_kg is None:  # igual que «contenido desconocido»
+                    _pedir_revision(e, f"El contenido y el peso de «{o.nombre}» siguen sin aclararse tras repetir la pregunta y las dos fotografías.")
         elif metodo is MetodoRespuesta.PESO_MANUAL:
             cambios.update(peso_unitario_kg=_peso(peso_unitario_kg), origen_peso=OrigenDato.USUARIO)
             _marcar_dato_usuario(e, o.id, "peso")
@@ -779,6 +799,13 @@ def responder(estado: EstadoGrupo, accion_id: str, metodo: MetodoRespuesta, desc
     e.acciones = [a for a in e.acciones if a.id != accion_id]
     e.respuestas.append(RespuestaUsuario(accion_id=accion_id, tipo=acc.tipo, objeto_id=acc.objeto_id, metodo=metodo, descripcion=descripcion,
                                          peso_unitario_kg=peso_unitario_kg, efecto=efecto or "Respuesta registrada."))
+    if repreguntar and o is not None:
+        aid = f"act-{e.siguiente_accion:03d}"
+        e.siguiente_accion += 1
+        e.acciones.append(AccionRequerida(
+            id=aid, objeto_id=o.id, grupo_id=e.grupo_id, tipo=TipoAccion.CONFIRMAR_CONTENIDO, metodos_permitidos=_METODOS_CONTENIDO, bloquea_cotizacion=True,
+            pregunta=_recortar("No pude asegurar el contenido con esa respuesta. " + _pregunta_contenido(o).rstrip("?") + "? Indica una sola categoría (por ejemplo «libros») "
+                               "o cuántas cajas hay de cada una (por ejemplo «2 de ropa y 3 de libros»).")))
     if herramientas is not None:
         _depurar_acciones(e)
         _acciones_de_datos_faltantes(e, _Acciones(e))

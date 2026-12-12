@@ -61,13 +61,49 @@ def _norm(texto: str) -> str:
     return clave(_RUIDO.sub(" ", texto)) if texto else ""
 
 
+_NEGACION = re.compile(r"\b(?:no|nunca|ni|sin|tampoco|jamas)\b")
+_DESCONOCIDO = re.compile(r"\bno\s+(?:se|lo\s+se|recuerdo|tengo\s+idea|estoy\s+segur[oa])\b|\bni\s+idea\b|\bdesconozco\b")
+_INCERTIDUMBRE = re.compile(r"\b(?:creo|supongo|imagino|quiza|quizas|tal\s+vez|a\s+lo\s+mejor|puede\s+que|parece|parecen|probablemente|posiblemente|seguramente|"
+                            r"dudo|casi|aproximadamente|mas\s+o\s+menos|algunas?|algunos?|unas\s+pocas|unos\s+pocos)\b")
+# Etiqueta con la que se guarda un contenido afirmado sin ambigüedad (la que usa el catálogo para esa clave).
+ETIQUETA_CONTENIDO = {"ropa": "ropa", "libros": "libros", "cocina": "utensilios de cocina", "herramientas": "herramientas", "varios": "cosas varias"}
+
+
+def _plano(texto: str) -> str:
+    t = unicodedata.normalize("NFKD", texto.lower())
+    return " ".join("".join(c for c in t if not unicodedata.combining(c)).split())
+
+
+def interpretar_contenido(contenido: str | None) -> tuple[str, str | None]:
+    """COR-017: lectura DETERMINISTA y conservadora de lo que dice una persona sobre el contenido de una caja. Devuelve `(estado, clave)`:
+
+    - `afirmativo` + clave del catálogo (`ropa|libros|cocina|herramientas|varios`): una sola categoría, sin negación ni duda;
+    - `desconocido` («no sé qué contienen»), `negado` («no contienen libros»), `incierto` («creo que tienen ropa», «algunas tienen libros»),
+      `mixto` («ropa y libros»: sin reparto explícito no se elige ninguna) → clave None;
+    - `sin_referencia`: no menciona ninguna categoría del catálogo («juguetes»); el texto se conserva tal cual, sin variante.
+    Una mención de categoría nunca se convierte en afirmación si hay negación, duda o mezcla.
+    """
+    if not contenido or not contenido.strip():
+        return "sin_referencia", None
+    t = _plano(contenido)
+    if _DESCONOCIDO.search(t):
+        return "desconocido", None
+    if _NEGACION.search(t):
+        return "negado", None
+    if _INCERTIDUMBRE.search(t):
+        return "incierto", None
+    hallados = {c for c, patron in _CONTENIDOS if re.search(patron, t) or re.search(patron, contenido.lower())}
+    if len(hallados) > 1:
+        return "mixto", None
+    if hallados:
+        return "afirmativo", hallados.pop()
+    return "sin_referencia", None
+
+
 def contenido_canonico(contenido: str | None) -> str | None:
-    """Clave de contenido del catálogo para un texto libre, o None si no hay referencia (p. ej. «juguetes»). Una mezcla no se mapea."""
-    if not contenido:
-        return None
-    t = clave(contenido)
-    hallados = {c for c, patron in _CONTENIDOS if re.search(patron, " ".join(t.split()) + " " + contenido.lower())}
-    return hallados.pop() if len(hallados) == 1 else None
+    """Clave de contenido del catálogo para un texto libre, o None si no hay referencia (p. ej. «juguetes»), si es una mezcla, una negación o una duda."""
+    estado, clave_ = interpretar_contenido(contenido)
+    return clave_ if estado == "afirmativo" else None
 
 
 def _tokens(texto: str) -> set[str]:
@@ -277,7 +313,13 @@ def enriquecer(objeto: ObjetoInventario, herramientas: BackendTools, tipo_servic
     contenido_busqueda = canonico if objeto.contenido else None
     if contenido_busqueda is None and not objeto.contenido and analizar_nombre(objeto.nombre).familia == "caja":
         contenido_busqueda = contenido_canonico(objeto.nombre)
-    busqueda = objeto.model_copy(update={"nombre": _limpio(objeto.nombre)[:120], "contenido": contenido_busqueda})
+    nombre_busqueda = _limpio(objeto.nombre)
+    iq_busqueda = analizar_nombre(objeto.nombre)
+    if contenido_busqueda and iq_busqueda.familia == "caja":
+        # COR-017: en una caja con contenido afirmado, las palabras de más del nombre («caja de mudanza») no deben alejar la búsqueda de la variante con
+        # ese contenido: se busca «caja [tamaño]» + contenido. `evaluar` sigue juzgando contra el nombre ORIGINAL.
+        nombre_busqueda = "caja" + (f" {iq_busqueda.variante}" if iq_busqueda.variante else "")
+    busqueda = objeto.model_copy(update={"nombre": nombre_busqueda[:120], "contenido": contenido_busqueda})
     item = herramientas.buscar_objeto(busqueda.nombre, busqueda.categoria, busqueda.contenido, tipo_servicio)
     if item is None:
         c = Coincidencia(objeto_id=objeto.id, nombre=objeto.nombre, tipo="sin_coincidencia", fuente_catalogo=fuente,

@@ -267,3 +267,23 @@ Sin efectos en ningún rechazo (inventario, acciones, estado, agente, consumo, P
 ## 12. DOC-001 — restauración documental (2026-12-12)
 
 Al añadir COR-015.1 y COR-016 con un asistente de edición defectuoso (truncaba el archivo antes de leerlo) se perdieron el contenido histórico de este documento y de `ARCHITECTURE.md`; quedó publicado en el commit `2177080` un `AI-009A-VALIDACION.md` de 23 líneas y un `ARCHITECTURE.md` de 5. Se restauró desde `a85b9cf` (AI-009.A, con COR-014) y se volvieron a incorporar, en orden, §8 (INT-002), §9 (COR-015), §10 (COR-015.1) y §11 (COR-016), reconstruidas **literalmente** desde el registro de la sesión de trabajo que las escribió. No se modificó ningún código, prueba ni contrato. Regla: ver el encabezado de este documento.
+
+## 13. COR-017 — descripciones naturales del contenido de las cajas
+
+**Qué cambia para quien use `/responder`** (mismo contrato: `{"accion_id","metodo":"descripcion","descripcion":"…"}` sobre una acción `confirmar_contenido`):
+
+| La persona dice | Resultado |
+|---|---|
+| «libros», «las cajas contienen libros», «dentro hay libros», «están llenas de libros», «todas contienen libros» | `contenido = "libros"`, variante `caja-mediana-libros` (peso 32/40/51 kg por caja, del catálogo) |
+| «ropa», «las cajas tienen ropa», «contienen prendas de vestir», «están llenas de ropa» | `contenido = "ropa"`, `caja-mediana-ropa` |
+| «utensilios de cocina», «platos y vasos», «ollas y sartenes», «contienen trastes de cocina» | `contenido = "utensilios de cocina"`, `caja-mediana-cocina` |
+| «2 de ropa, 2 de libros y 1 de utensilios de cocina» | reparto explícito (sin cambios): el total se conserva |
+| «No contienen libros», «Algunas tienen libros», «Creo que tienen ropa» | NO se asigna contenido ni peso; se devuelve UNA acción nueva `confirmar_contenido` («No pude asegurar el contenido…»); si la segunda respuesta tampoco es clara se cierra como contenido desconocido (sin tercera pregunta) |
+| «Ropa y libros» (sin reparto) | se conserva el texto, sin variante, cantidad intacta, peso desconocido (pregunta de peso no bloqueante) |
+| «No sé qué contienen» | igual que el método `desconocido` |
+
+Caso real: 13 «caja de mudanza» + «cajas contienen libros» → `caja-mediana-libros`, 13 cajas, 40 kg estimados por caja y 520 kg en total (referencias del catálogo, no mediciones). Un peso o medida del usuario nunca se pisa; la cantidad solo la cambia el reparto o `confirmar_cantidad`.
+
+**Para P3**: tras `/responder` sustituir inventario y acciones por los del servidor; puede llegar una acción `confirmar_contenido` nueva (id distinto) cuando la respuesta fue ambigua: mostrarla igual que la original. No hay cambios de contrato.
+
+**Pruebas**: aisladas 1238 + 1 omitida; combinadas PostgreSQL 524 (`app/ai_agents/tests_postgres tests`); `test_cor017_*` en `tests/test_enriquecimiento.py` (aisladas) y `tests_postgres/test_integracion_mvp.py`; catálogo 13/13; `verificar_catalogo --barrido`: 343 nombres/alias, 0 incorrectas.

@@ -881,3 +881,113 @@ def test_cor016_una_resolucion_rechazada_deja_la_recuperacion_persistida_y_coher
     assert _operaciones(cot) == [("resultado_desconocido", "resultado_desconocido", False)] and _estado_b(cliente, cot) == ("failed", 0, 1)
     _resolver(cliente, cot, panel)
     assert _estado_b(cliente, cot) == ("failed", 0, 1)
+
+
+# ======================================================================================================================================
+# COR-017: descripciones naturales del contenido de las cajas, por /responder y PostgreSQL
+# ======================================================================================================================================
+
+
+def _cajas_como_en_la_prueba_real(cliente, cot, nombre="caja de mudanza", cantidad=13, n=50):
+    """Reproduce lo observado en la prueba visual: una línea «caja de mudanza» ×13 (nombre libre del modelo) con la pregunta de contenido pendiente."""
+    a = primera_foto(cliente, cot, n)
+    caja = next(o for o in a["objetos"] if o["nombre"] == "Caja cerrada")
+    with SessionLocal() as db:
+        db.execute(text("update inventario_items set nombre=:n, cantidad=:c where cotizacion_id=:id and codigo=:o"), {"n": nombre, "c": cantidad, "id": id_interno(cot), "o": caja["id"]})
+        db.commit()
+    return a, caja["id"], accion_de(a, "confirmar_contenido", caja["id"])["id"]
+
+
+def _linea(cliente, cot, oid):
+    return next(o for o in estado_p2(cliente, cot)["inventario"] if o["id"] == oid)
+
+
+def test_cor017_caso_real_13_cajas_con_libros(cliente, cotizaciones_propias, contador_proveedor, sin_proveedores_en_responder):
+    cot = cotizaciones_propias()
+    a, oid, aid = _cajas_como_en_la_prueba_real(cliente, cot)
+    llamadas, ops, evs = len(contador_proveedor), contar(AIOperacion, cotizacion_id=id_interno(cot)), len(eventos(cot))
+    r = responder(cliente, cot, aid, descripcion="cajas contienen libros")
+    assert r.status_code == 200, r.text
+    c = _linea(cliente, cot, oid)
+    assert c["cantidad"] == 13 and c["contenido"] == "libros" and c["catalogo_id"] == "caja-mediana-libros"
+    assert c["peso_unitario_kg"] == {"min": 32, "estimado": 40, "max": 51} and c["origen_peso"] == "catalogo"
+    assert c["peso_unitario_kg"]["estimado"] * c["cantidad"] == 520  # referencia del catálogo, no una medición
+    assert all(x["tipo"] != "confirmar_contenido" for x in r.json()["acciones_pendientes"])
+    assert (len(contador_proveedor), contar(AIOperacion, cotizacion_id=id_interno(cot)), len(eventos(cot))) == (llamadas, ops, evs) and sin_proveedores_en_responder == []
+
+
+@pytest.mark.parametrize("texto,sufijo", [
+    ("libros", "libros"), ("las cajas contienen libros", "libros"), ("dentro hay libros", "libros"), ("están llenas de libros", "libros"), ("todas contienen libros", "libros"),
+    ("ropa", "ropa"), ("las cajas tienen ropa", "ropa"), ("contienen prendas de vestir", "ropa"), ("están llenas de ropa", "ropa"),
+    ("utensilios de cocina", "cocina"), ("platos y vasos", "cocina"), ("ollas y sartenes", "cocina"), ("contienen trastes de cocina", "cocina"),
+])
+def test_cor017_descripciones_afirmativas_asignan_la_variante_del_catalogo(cliente, cotizaciones_propias, texto, sufijo):
+    cot = cotizaciones_propias()
+    _, oid, aid = _cajas_como_en_la_prueba_real(cliente, cot, n=51 + abs(hash(texto)) % 1000)
+    assert responder(cliente, cot, aid, descripcion=texto).status_code == 200
+    c = _linea(cliente, cot, oid)
+    assert c["catalogo_id"] == f"caja-mediana-{sufijo}" and c["cantidad"] == 13 and c["origen_peso"] == "catalogo" and c["peso_unitario_kg"]["estimado"] > 0
+
+
+@pytest.mark.parametrize("texto", ["No contienen libros", "Algunas tienen libros", "Creo que tienen ropa"])
+def test_cor017_negacion_o_duda_no_asigna_contenido_ni_peso_y_pregunta_una_sola_vez(cliente, cotizaciones_propias, texto):
+    cot = cotizaciones_propias()
+    _, oid, aid = _cajas_como_en_la_prueba_real(cliente, cot, n=1100 + abs(hash(texto)) % 1000)
+    r = responder(cliente, cot, aid, descripcion=texto)
+    assert r.status_code == 200, r.text
+    c = _linea(cliente, cot, oid)
+    assert c["contenido"] is None and c["peso_unitario_kg"] is None and c["origen_peso"] == "desconocido" and c["cantidad"] == 13 and c["requiere_revision"]
+    nuevas = [x for x in r.json()["acciones_pendientes"] if x["tipo"] == "confirmar_contenido" and x["objeto_id"] == oid]
+    assert len(nuevas) == 1 and nuevas[0]["id"] != aid  # una acción válida de aclaración, no la misma
+    r2 = responder(cliente, cot, nuevas[0]["id"], descripcion=texto)
+    assert r2.status_code == 200
+    assert not [x for x in r2.json()["acciones_pendientes"] if x["tipo"] == "confirmar_contenido"]  # sin ciclo: no se pregunta una tercera vez
+    c2 = _linea(cliente, cot, oid)
+    assert c2["contenido"] is None and c2["peso_unitario_kg"] is None and c2["cantidad"] == 13
+
+
+def test_cor017_contenido_mixto_sin_reparto_no_distribuye_ni_asigna_variante(cliente, cotizaciones_propias):
+    cot = cotizaciones_propias()
+    _, oid, aid = _cajas_como_en_la_prueba_real(cliente, cot, n=1200)
+    assert responder(cliente, cot, aid, descripcion="Ropa y libros").status_code == 200
+    cajas = [o for o in estado_p2(cliente, cot)["inventario"] if o["categoria"] == "cajas"]
+    assert [(o["id"], o["cantidad"]) for o in cajas] == [(oid, 13)] and cajas[0]["peso_unitario_kg"] is None and cajas[0]["catalogo_id"] == "caja-mediana"
+
+
+def test_cor017_no_se_que_contienen_deja_el_contenido_y_el_peso_desconocidos(cliente, cotizaciones_propias):
+    cot = cotizaciones_propias()
+    _, oid, aid = _cajas_como_en_la_prueba_real(cliente, cot, n=1201)
+    assert responder(cliente, cot, aid, descripcion="No sé qué contienen").status_code == 200
+    c = _linea(cliente, cot, oid)
+    assert c["contenido"] is None and c["peso_unitario_kg"] is None and c["cantidad"] == 13
+
+
+def test_cor017_el_reparto_explicito_con_13_cajas_conserva_el_total(cliente, cotizaciones_propias):
+    cot = cotizaciones_propias()
+    _, oid, aid = _cajas_como_en_la_prueba_real(cliente, cot, n=1202)
+    assert responder(cliente, cot, aid, descripcion="6 de ropa, 5 de libros y 2 de utensilios de cocina").status_code == 200
+    cajas = [o for o in estado_p2(cliente, cot)["inventario"] if o["categoria"] == "cajas"]
+    assert total(cajas) == 13 and sorted((o["catalogo_id"].rsplit("-", 1)[1], o["cantidad"]) for o in cajas) == [("cocina", 2), ("libros", 5), ("ropa", 6)]
+
+
+def test_cor017_un_peso_manual_previo_no_se_modifica_al_aclarar_el_contenido(cliente, cotizaciones_propias):
+    cot = cotizaciones_propias()
+    _, oid, aid = _cajas_como_en_la_prueba_real(cliente, cot, n=1203)
+    with SessionLocal() as db:  # la persona ya había dado 12.5 kg por caja
+        db.execute(text("update inventario_items set peso_min_kg=null, peso_estimado_kg=12.5, peso_max_kg=null, origen_peso='usuario' where cotizacion_id=:id and codigo=:o"), {"id": id_interno(cot), "o": oid})
+        db.commit()
+    assert responder(cliente, cot, aid, descripcion="las cajas contienen libros").status_code == 200
+    c = _linea(cliente, cot, oid)
+    assert c["origen_peso"] == "usuario" and c["peso_unitario_kg"]["estimado"] == 12.5 and c["contenido"] == "libros" and c["cantidad"] == 13
+
+
+def test_cor017_el_contenido_aclarado_sobrevive_a_una_segunda_fotografia(cliente, cotizaciones_propias, monkeypatch):
+    cot = cotizaciones_propias()
+    _, oid, aid = _cajas_como_en_la_prueba_real(cliente, cot, n=1204)
+    assert responder(cliente, cot, aid, descripcion="las cajas contienen libros").status_code == 200
+    antes = _linea(cliente, cot, oid)
+    monkeypatch.setenv("AI_MOCK_SCENARIO", "sala_cajas_toma2_contenido")
+    assert enviar(cliente, cot, "sala", jpeg(1205), clave="clave-c17-foto2").status_code == 200
+    despues = _linea(cliente, cot, oid)
+    for campo in ("contenido", "catalogo_id", "cantidad", "peso_unitario_kg", "origen_peso"):
+        assert despues[campo] == antes[campo], campo

@@ -4,6 +4,12 @@ Formato: más reciente primero. Cada feature agrega una entrada.
 
 ## [Sin publicar]
 
+### COR-017 — Interpretación de descripciones naturales del contenido de cajas (2026-12-12)
+- **Diagnóstico** (caso real: 13 «caja de mudanza» + «cajas contienen libros» → `caja-mediana`, contenido literal, peso `null`): (1) en `/responder` el texto completo se guardaba tal cual como `contenido`; `contenido_canonico` sí detectaba «libros», pero (2) `enriquecer` buscaba en P2 con el nombre original «caja de mudanza»: P2 devolvía la caja genérica `caja-mediana` (sin contenido) y `evaluar` la rechazaba como `incompatible` («hay una caja de ese contenido y no fue la hallada»), así que no se aplicaba la variante ni el peso. Con «Caja cerrada» sí funcionaba. Además, `contenido_canonico` no distinguía negaciones, dudas ni «no sé»: «No contienen libros» daba `libros`.
+- **Corrección determinista (sin IA)**: `enriquecimiento.interpretar_contenido` → `afirmativo` (+ clave) | `negado` | `incierto` | `mixto` | `desconocido` | `sin_referencia`; `contenido_canonico` solo devuelve clave si es `afirmativo`. En cajas con contenido afirmado, la búsqueda usa «caja [tamaño]» + contenido (el nombre original se conserva y sigue juzgando `evaluar`). En `evidencia.responder`: afirmativo → `contenido` con la etiqueta del catálogo (`ropa`, `libros`, `utensilios de cocina`…) y variante/peso del catálogo; `negado`/`incierto` → no se asigna contenido ni peso, se pregunta UNA vez más con una acción nueva y la segunda vez se cierra sin repetir (igual que contenido desconocido); `desconocido` = método `desconocido`; `mixto`/`sin_referencia` → se conserva el texto, sin variante y con peso desconocido (comportamiento previo). Reparto explícito sin cambios.
+- **Sin cambios** en contratos, migraciones, seeds, tarifas, frontend ni motor de cálculo; COR-015/015.1/016 intactos.
+- **Pruebas**: aisladas 1207 → 1238 (+31, 1 omitida); combinadas PostgreSQL 502 → 524 (+22). Catálogo 13/13; barrido 343 nombres/alias, 0 incorrectas, 0 sin resolver.
+
 ### DOC-001 — Restauración de documentación histórica (2026-12-12)
 - **Causa**: un asistente de edición defectuoso escribió `AI-009A-VALIDACION.md` y `ARCHITECTURE.md` truncándolos antes de leerlos (COR-015.1 y COR-016); el commit `2177080` los publicó con 23 y 5 líneas. `FEATURES.md` y `CHANGELOG.md` no se vieron afectados (se editaban por sustitución).
 - **Recuperado desde Git** (`a85b9cf`): `AI-009A-VALIDACION.md` §1–7 (incl. COR-014) y `ARCHITECTURE.md` completo (secciones 1–13.11).

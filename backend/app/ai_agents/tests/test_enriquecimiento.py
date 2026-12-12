@@ -990,3 +990,63 @@ def test_el_adaptador_no_hace_commit(p2):
     enr.enriquecer_lote([linea(n) for n in ("Velador", "Caja de trastes")], a)
     uno(a, "Closet")
     assert all(s.commits == 0 for s in p2.sesiones)
+
+
+# ======================================================================================================================================
+# COR-017: interpretación determinista y conservadora de descripciones naturales del contenido de las cajas
+# ======================================================================================================================================
+
+
+@pytest.mark.parametrize("texto,clave_", [
+    ("libros", "libros"), ("cajas contienen libros", "libros"), ("las cajas contienen libros", "libros"), ("dentro hay libros", "libros"),
+    ("están llenas de libros", "libros"), ("todas contienen libros", "libros"),
+    ("ropa", "ropa"), ("las cajas tienen ropa", "ropa"), ("contienen prendas de vestir", "ropa"), ("están llenas de ropa", "ropa"),
+    ("utensilios de cocina", "cocina"), ("platos y vasos", "cocina"), ("ollas y sartenes", "cocina"), ("contienen trastes de cocina", "cocina"),
+])
+def test_cor017_descripciones_afirmativas_se_interpretan(texto, clave_):
+    from app.ai_agents.enriquecimiento import contenido_canonico, interpretar_contenido
+
+    assert interpretar_contenido(texto) == ("afirmativo", clave_) and contenido_canonico(texto) == clave_
+
+
+@pytest.mark.parametrize("texto,estado", [
+    ("No contienen libros", "negado"), ("sin ropa", "negado"), ("Algunas tienen libros", "incierto"), ("Creo que tienen ropa", "incierto"),
+    ("quizás son libros", "incierto"), ("Ropa y libros", "mixto"), ("libros, ropa y platos", "mixto"), ("No sé qué contienen", "desconocido"),
+    ("ni idea", "desconocido"), ("juguetes", "sin_referencia"), ("", "sin_referencia"),
+])
+def test_cor017_negaciones_dudas_y_mezclas_no_se_convierten_en_afirmaciones(texto, estado):
+    from app.ai_agents.enriquecimiento import contenido_canonico, interpretar_contenido
+
+    assert interpretar_contenido(texto) == (estado, None) and contenido_canonico(texto) is None
+
+
+def test_cor017_afirmativo_se_guarda_con_la_etiqueta_del_catalogo_y_asigna_la_variante(adaptador):
+    r = _cinco(adaptador)
+    e = ev.responder(r.estado_grupo, acc(r, TipoAccion.CONFIRMAR_CONTENIDO).id, D, "las cajas contienen libros", herramientas=adaptador).estado_grupo
+    assert len(e.inventario) == 1 and e.inventario[0].cantidad == 5 and e.inventario[0].contenido == "libros" and e.inventario[0].catalogo_id == "caja-mediana-libros"
+    assert not acc_tipo(e, TipoAccion.CONFIRMAR_CONTENIDO)
+
+
+@pytest.mark.parametrize("texto", ["No contienen libros", "Algunas tienen libros", "Creo que tienen ropa"])
+def test_cor017_negado_o_incierto_no_asigna_contenido_pregunta_una_vez_y_no_entra_en_ciclo(adaptador, texto):
+    r = _cinco(adaptador)
+    e1 = ev.responder(r.estado_grupo, acc(r, TipoAccion.CONFIRMAR_CONTENIDO).id, D, texto, herramientas=adaptador).estado_grupo
+    o = e1.inventario[0]
+    assert o.contenido is None and o.peso_unitario_kg is None and o.requiere_revision and o.cantidad == 5  # nada asignado; peso desconocido; cantidad intacta
+    nueva = acc_tipo(e1, TipoAccion.CONFIRMAR_CONTENIDO)
+    assert nueva is not None and nueva.id != acc(r, TipoAccion.CONFIRMAR_CONTENIDO).id  # se vuelve a preguntar UNA vez, con una acción válida
+    e2 = ev.responder(e1, nueva.id, D, texto, herramientas=adaptador).estado_grupo
+    assert acc_tipo(e2, TipoAccion.CONFIRMAR_CONTENIDO) is None and e2.inventario[0].contenido is None  # la segunda vez no se repite la pregunta
+    assert len(e2.inventario) == 1 and e2.inventario[0].peso_unitario_kg is None
+
+
+def test_cor017_no_se_que_contienen_equivale_a_contenido_desconocido(adaptador):
+    r = _cinco(adaptador)
+    e = ev.responder(r.estado_grupo, acc(r, TipoAccion.CONFIRMAR_CONTENIDO).id, D, "No sé qué contienen", herramientas=adaptador).estado_grupo
+    assert e.inventario[0].contenido is None and e.inventario[0].peso_unitario_kg is None and acc_tipo(e, TipoAccion.CONFIRMAR_CONTENIDO) is None
+
+
+def test_cor017_el_reparto_explicito_sigue_funcionando(adaptador):
+    r = _cinco(adaptador)
+    e = ev.responder(r.estado_grupo, acc(r, TipoAccion.CONFIRMAR_CONTENIDO).id, D, "2 de ropa, 2 de libros y 1 de utensilios de cocina", herramientas=adaptador).estado_grupo
+    assert sum(o.cantidad for o in e.inventario) == 5 and sorted(o.catalogo_id for o in e.inventario) == ["caja-mediana-cocina", "caja-mediana-libros", "caja-mediana-ropa"]
