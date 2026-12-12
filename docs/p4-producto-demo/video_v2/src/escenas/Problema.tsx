@@ -17,8 +17,8 @@ export const Problema: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 
   return (
     <Escena fundido={fundido} fondo={COLOR.marinoProfundo}>
       <Escena3D t={t} width={width} height={height}
-        huecos={segundo >= S.huecos}
-        celular={Math.max(0, Math.min(1, (segundo - S.levantaCelular) / (fin - S.levantaCelular) * 1.3))} />
+        huecos={Math.max(0, Math.min(1, (segundo - S.huecos) / .34))}
+        celular={Math.max(0, Math.min(1, (segundo - S.levantaCelular) / .66))} />
       <AbsoluteFill style={{
         background: "radial-gradient(ellipse at 48% 44%, #080B1500 42%, #080B1566 100%)",
         boxShadow: "inset 0 35px #080B15, inset 0 -35px #080B15",

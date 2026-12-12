@@ -2,6 +2,7 @@ import React from "react";
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { bloque } from "../contenido";
 import { ETIQUETAS } from "../contenido/etiquetas";
+import { IMPACTO as S } from "../contenido/sincronia";
 import { COLOR, FUENTE_TEXTO, MARGEN_X, MARGEN_Y } from "../tema";
 import { Escena, Etiqueta, entrada, estiloTexto, estiloTitulo } from "./comunes";
 
@@ -51,7 +52,7 @@ export const Impacto: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 }
         </h2>
         <div style={{ display: "flex", gap: 36, marginTop: 26 }}>
           {productos.map((p, i) => {
-            const desde = Math.round(([1.25, 3.8, 5.5][i] ?? 5.5) * fps);
+            const desde = Math.round((([S.mudanza, S.flete, S.retorno][i] ?? S.retorno) - b.inicio_s) * fps);
             return (
               <div
                 key={p.nombre}
@@ -120,7 +121,7 @@ export const Impacto: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 }
               borderRadius: 999,
               backgroundColor: COLOR.crema,
               color: COLOR.marino,
-              ...entrada(frame, Math.round(6.55 * fps), 12),
+            ...entrada(frame, Math.round((S.conexion - b.inicio_s) * fps), 12),
             }}
           >
             <span style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: "#A64513" }} />

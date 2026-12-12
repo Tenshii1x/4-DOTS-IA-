@@ -2,147 +2,200 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import React, { useLayoutEffect } from "react";
 import { AbsoluteFill, Img, staticFile } from "remotion";
-import { bloque } from "../../contenido";
+import { PerspectiveCamera, Vector3 } from "three";
 import { CASO } from "../../contenido/casoSolucion";
 import { SOLUCION as S } from "../../contenido/sincronia";
 import { COLOR, FUENTE_TEXTO, FUENTE_TITULO } from "../../tema";
-import { Sala } from "../../three/escena_problema/Sala";
+import { CAJAS_FOTO, LAMPARA_FOTO, Sala, SOFA_SALA } from "../../three/escena_problema/Sala";
 import { ip, pulso } from "./util";
 
-const W = 492;
-const H = 908;
-const crema = COLOR.crema;
-const marino = COLOR.marino;
-const verde = "#2EE6A6";
+const W = 554;
+const H = 903;
+const FOTO_W = 504;
+const FOTO_H = 345;
+const CAMARA = { position: [-.48, 1.56, 4.55] as [number, number, number], fov: 31 };
+const FOCO = new Vector3(-.48, .78, -1.55);
+
+const UI = { azul: "#0C3156", accion: "#0C5DA8", fondo: "#F2F6FA", borde: "#D5E1EE", suave: "#48617E", verde: "#137958", naranja: "#FF8616" };
+const tarjeta = { background: "white", border: `1px solid ${UI.borde}`, borderRadius: 20, padding: 19 };
+const tituloApp = { fontSize: 39, fontWeight: 800, lineHeight: 1.08, letterSpacing: "-.035em", margin: 0 };
 
 const Encuadre: React.FC = () => {
   const camera = useThree((state) => state.camera);
   useLayoutEffect(() => {
-    camera.lookAt(-.45, .8, -1.55);
+    camera.lookAt(FOCO);
     camera.updateMatrixWorld();
   }, [camera]);
   return null;
 };
 
-const Visor: React.FC<{ t: number }> = ({ t }) => {
+const proyeccion = new PerspectiveCamera(CAMARA.fov, FOTO_W / FOTO_H, .1, 80);
+proyeccion.position.set(...CAMARA.position);
+proyeccion.lookAt(FOCO);
+proyeccion.updateMatrixWorld();
+
+const recuadro = ([x, y, z]: readonly number[], [w, h, d]: readonly number[]) => {
+  const puntos = [-1, 1].flatMap((a) => [0, 1].flatMap((b) => [-1, 1].map((c) => (
+    new Vector3(x + a * w / 2, y + b * h, z + c * d / 2).project(proyeccion)
+  ))));
+  const xs = puntos.map((pt) => (pt.x + 1) * FOTO_W / 2);
+  const ys = puntos.map((pt) => (1 - pt.y) * FOTO_H / 2);
+  const left = Math.min(...xs);
+  const top = Math.min(...ys);
+  return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+};
+
+const detecciones = [
+  { etiqueta: "Sofá", rect: recuadro(SOFA_SALA, [2.29, 1.03, .98]), offset: 0 },
+  { etiqueta: "Lámpara", rect: recuadro(LAMPARA_FOTO, [.40, 1.60, .40]), offset: .26 },
+  ...CAJAS_FOTO.map((caja) => ({ rect: recuadro(caja, [.50, .411, .40]), offset: .52, etiqueta: "" })),
+];
+
+const Pasos: React.FC<{ activo: number }> = ({ activo }) => (
+  <div style={{ display: "flex", padding: "18px 0", position: "relative" }}>
+    <div style={{ position: "absolute", left: "12.5%", right: "12.5%", height: 2, background: UI.borde, top: 35 }} />
+    {["Solicitud", "Evidencia", "Análisis IA", "Cotización"].map((paso, i) => (
+      <div key={paso} style={{ flex: 1, position: "relative", display: "grid", justifyItems: "center", gap: 5, color: i <= activo ? UI.azul : UI.suave, fontSize: 17, fontWeight: 750 }}>
+        <span style={{
+          width: 34, height: 34, borderRadius: "50%", display: "grid", placeItems: "center",
+          background: i < activo ? UI.verde : i === activo ? UI.accion : UI.fondo,
+          color: i <= activo ? "white" : UI.suave, boxShadow: `0 0 0 2px ${UI.borde}`,
+        }}>{i < activo ? "✓" : i + 1}</span>
+        {paso}
+      </div>
+    ))}
+  </div>
+);
+
+const Evidencia: React.FC<{ t: number }> = ({ t }) => {
   const capturada = t >= S.fotografia;
-  const analiza = t >= S.reconoce;
-  const flash = capturada ? ip(t, [S.fotografia, S.fotografia + .23], [.92, 0]) : 0;
+  const detectada = t >= S.reconoce + .52;
+  const flash = capturada ? ip(t, [S.fotografia, S.fotografia + .24], [.8, 0]) : 0;
   return (
     <>
-      <div style={{ position: "absolute", left: 0, top: 86 }}>
-        <ThreeCanvas width={W} height={632} camera={{ position: [-.37, 1.62, 4.7], fov: 47 }}>
+      <div style={{ width: FOTO_W, height: FOTO_H, position: "relative", overflow: "hidden", borderRadius: 15, boxShadow: `0 0 0 1px ${UI.borde}` }}>
+        <ThreeCanvas width={FOTO_W} height={FOTO_H} camera={CAMARA}>
           <Encuadre />
-          <color attach="background" args={["#BCA28B"]} />
-          <ambientLight color="#FFE4CD" intensity={.75} />
-          <directionalLight color="#FFD0A7" position={[7, 6, 4]} intensity={2.15} />
-          <directionalLight color="#FFAE73" position={[-5, 2, -2]} intensity={.83} />
+          <color attach="background" args={["#D3B9A3"]} />
+          <ambientLight color="#FFF0DF" intensity={1.03} />
+          <directionalLight color="#FFF4DF" position={[5, 7, 5]} intensity={2.12} />
+          <directionalLight color="#FFE3C9" position={[-4, 3, 3]} intensity={.78} />
           <Sala despues={false} foto />
         </ThreeCanvas>
-        <div style={{ position: "absolute", inset: 0, background: "#fff", opacity: flash }} />
-        {analiza && <div style={{
-          position: "absolute", left: 29, top: 274, width: 285, height: 137, border: `3px solid ${verde}`,
-          borderRadius: 10, boxSizing: "border-box",
-        }}>
-          <span style={{ position: "absolute", bottom: "100%", padding: "4px 12px", borderRadius: "8px 8px 0 0", background: verde, color: marino, fontSize: 27, fontWeight: 700 }}>Sofá</span>
-        </div>}
+        <div style={{ position: "absolute", inset: 0, background: "white", opacity: flash }} />
+        {detecciones.map(({ etiqueta, rect, offset }, i) => t >= S.reconoce + offset && (
+          <div key={i} style={{ position: "absolute", ...rect, border: "2px solid #56F4CD", borderRadius: 5, boxSizing: "border-box", boxShadow: "0 0 0 1px #0B4C4A" }}>
+            {etiqueta && <span style={{ position: "absolute", bottom: "100%", left: 0, background: "#07604E", color: "white", padding: "3px 7px", fontSize: 19, fontWeight: 750, borderRadius: "5px 5px 0 0" }}>{etiqueta}</span>}
+          </div>
+        ))}
+        {detectada && <span style={{
+          position: "absolute", right: 26, bottom: 14, padding: "5px 10px",
+          borderRadius: 8, background: "#07604E", color: "white", fontSize: 22, fontWeight: 750,
+        }}>6 cajas</span>}
       </div>
-      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 208, display: "grid", placeContent: "center", justifyItems: "center", gap: 16, background: "#111C30", color: crema }}>
-        {capturada ? (
-          <span style={{ fontSize: 29, fontWeight: 700 }}>{analiza ? "Sofá, lámpara y 6 cajas" : "✓ Foto capturada"}</span>
-        ) : (
-          <>
-            <div style={{ width: 81, height: 81, borderRadius: "50%", border: "5px solid white", boxShadow: "inset 0 0 0 5px #111C30", background: crema }} />
-            <span style={{ fontSize: 25 }}>Tomar foto</span>
-          </>
-        )}
+      <div style={{ ...tarjeta, marginTop: 18, fontSize: 26, fontWeight: 750, color: capturada ? UI.verde : UI.accion }}>
+        {detectada ? "✓ Sofá, lámpara y 6 cajas" : capturada ? "✓ Foto de la sala añadida" : "◉ Tomar foto"}
       </div>
     </>
   );
 };
 
 const Conversacion: React.FC<{ t: number }> = ({ t }) => (
-  <div style={{ position: "absolute", inset: "132px 25px auto", display: "grid", gap: 24, color: marino }}>
-    <div style={{ fontSize: 26, fontWeight: 700, color: "#4D5E76" }}>6 cajas cerradas</div>
-    <div style={{ background: "white", borderRadius: "24px 24px 24px 6px", padding: "24px 26px", boxShadow: "0 7px 22px #13213C16" }}>
-      <div style={{ fontSize: 22, fontWeight: 700, color: "#276350", marginBottom: 8 }}>Agente</div>
-      <div style={{ fontSize: 37, lineHeight: 1.14, fontWeight: 700 }}>¿Qué contienen estas cajas?</div>
+  <div style={{ ...tarjeta, display: "grid", gap: 14 }}>
+    <div style={{ color: UI.suave, fontSize: 22, fontWeight: 750 }}>6 cajas cerradas</div>
+    <div style={{ background: "#EBF3FC", borderRadius: 14, padding: "16px 19px" }}>
+      <div style={{ color: UI.accion, fontSize: 20, fontWeight: 800 }}>Agente</div>
+      <div style={{ fontSize: 32, fontWeight: 750, lineHeight: 1.15 }}>¿Qué contienen estas cajas?</div>
     </div>
-    {t >= S.respuesta && <div style={{ background: "#D7F5EA", borderRadius: "24px 24px 6px 24px", padding: "22px 26px", marginLeft: 27 }}>
-      <div style={{ fontSize: 22, fontWeight: 700, color: "#276350", marginBottom: 8 }}>Lucía</div>
-      <div style={{ fontSize: 30, lineHeight: 1.24, fontWeight: 650 }}>{CASO.respuesta}</div>
+    {t >= S.respuesta && <div style={{ marginLeft: 32, background: "#E5F4EB", borderRadius: 14, padding: "14px 18px" }}>
+      <div style={{ color: UI.verde, fontSize: 20, fontWeight: 800 }}>Lucía</div>
+      <div style={{ fontSize: 24, fontWeight: 700 }}>{CASO.respuesta}</div>
     </div>}
   </div>
 );
 
+const Dato: React.FC<{ etiqueta: string; valor: string; fondo: string }> = ({ etiqueta, valor, fondo }) => (
+  <div style={{ background: fondo, borderRadius: 12, padding: "11px 14px" }}>
+    <div style={{ color: UI.suave, fontSize: 19, fontWeight: 650 }}>{etiqueta}</div>
+    <div style={{ fontSize: 30, fontWeight: 800, fontVariantNumeric: "tabular-nums", marginTop: 3 }}>{valor}</div>
+  </div>
+);
+
 const Cotizacion: React.FC<{ t: number }> = ({ t }) => {
-  const pdfListo = t >= S.pdfListo;
-  const pedidoListo = t >= S.pedidoListo;
-  const toque = pdfListo ? S.pedido : S.pdf;
-  const pulsoToque = pulso(t, toque - .03, toque + .27);
-  const onda = ip(t, [toque, toque + .27], [0, 1]);
+  const pdf = t >= S.pdfListo;
+  const pedido = t >= S.pedidoListo;
+  const toque = pdf ? S.pedido : S.pdf;
+  const presion = pulso(t, toque - .03, toque + .35);
   return (
-    <div style={{ position: "absolute", inset: "114px 21px 42px", color: marino, display: "flex", flexDirection: "column", gap: 18 }}>
-      <div style={{ borderRadius: 24, background: "white", padding: "23px 26px", boxShadow: "0 7px 24px #13213C18" }}>
-        <div style={{ fontSize: 28, fontWeight: 700 }}>Inventario confirmado</div>
-        <div style={{ fontSize: 24, color: "#4D5E76", marginTop: 6 }}>{CASO.piezas} piezas · Sofá, lámpara y {CASO.cajas} cajas</div>
-        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 18, fontFamily: FUENTE_TITULO, fontWeight: 700, fontSize: 43, fontVariantNumeric: "tabular-nums" }}>
-          <span>{CASO.m3} m³</span><span>{CASO.kg} kg</span>
-        </div>
+    <div style={{ ...tarjeta, display: "grid", gap: 11, boxShadow: "0 8px 28px #12375B12" }}>
+      <div style={{ fontSize: 24, fontWeight: 800, color: UI.verde }}>✓ Inventario confirmado</div>
+      <div style={{ fontSize: 20, color: UI.suave }}>Sofá · Lámpara · {CASO.cajas} cajas</div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+        <Dato etiqueta="Volumen estimado" valor={`${CASO.m3} m³`} fondo="#EAF2FC" />
+        <Dato etiqueta="Peso estimado" valor={`${CASO.kg} kg`} fondo="#F3EEFB" />
       </div>
-      {t >= S.recomienda && <div style={{ borderRadius: 24, background: "white", padding: "23px 26px", boxShadow: "0 7px 24px #13213C18" }}>
-        <div style={{ fontSize: 35, fontWeight: 700, fontFamily: FUENTE_TITULO }}>Camioneta 10 pies</div>
-        <div style={{ fontSize: 25, color: "#4D5E76", marginTop: 5 }}>1 ayudante</div>
-        {t >= S.precio && <div style={{ marginTop: 16, borderTop: "1px solid #DDDCD6", paddingTop: 14 }}>
-          <div style={{ fontSize: 42, fontWeight: 700, fontFamily: FUENTE_TITULO }}>US$ 250–330</div>
-          <div style={{ fontSize: 23, color: "#4D5E76" }}>Con tarifas de ejemplo</div>
-        </div>}
-      </div>}
-      {t >= S.revisa && <div style={{ marginTop: "auto", display: "grid", gap: 12 }}>
-        {pdfListo && <div style={{ borderRadius: 17, padding: "13px 17px", fontSize: 26, fontWeight: 700, background: "#D7F5EA" }}>✓ PDF de cotización listo</div>}
-        <div style={{ position: "relative", height: 78, display: "grid", placeItems: "center", borderRadius: 24,
-          background: pedidoListo ? verde : COLOR.naranja, fontSize: 34, fontWeight: 700,
-          transform: `scale(${1 - pulsoToque * .055})` }}>
-          {pedidoListo ? "✓ Camión pedido" : pdfListo ? "Pedir camión" : "Generar PDF"}
-          {onda > 0 && onda < 1 && <div style={{ position: "absolute", left: "76%", top: "65%",
-            width: 34 + onda * 98, height: 34 + onda * 98, transform: "translate(-50%, -50%)",
-            borderRadius: "50%", border: "5px solid white", background: "#FFFFFF55", opacity: 1 - onda }} />}
+      {t >= S.recomienda && <>
+        <div style={{ border: "1px solid #F3C485", background: "#FFF6E8", borderRadius: 12, padding: "11px 14px" }}>
+          <div style={{ fontSize: 19, color: UI.suave }}>Vehículo recomendado</div>
+          <div style={{ fontSize: 27, fontWeight: 800 }}>Camioneta de caja 10 pies</div>
         </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1.3fr", gap: 10 }}>
+          <Dato etiqueta="Personal" valor="1 ayudante" fondo="#EAF5ED" />
+          {t >= S.precio && <Dato etiqueta="Precio de ejemplo" valor="$250–$330" fondo="#EAF5ED" />}
+        </div>
+      </>}
+      {t >= S.revisa && <div style={{ display: "grid", gap: 8 }}>
+        <div style={{
+          textAlign: "center", border: `1px solid ${UI.borde}`, borderRadius: 11, padding: 11,
+          color: pdf ? UI.verde : UI.accion, fontSize: 24, fontWeight: 800,
+          transform: `scale(${pdf ? 1 : 1 - .045 * presion})`, background: pdf ? "#E6F4ED" : "#EBF3FC",
+        }}>{pdf ? "✓ PDF de cotización listo" : "Generar PDF"}</div>
+        {pdf && <div style={{
+          textAlign: "center", borderRadius: 11, padding: 11, fontSize: 24, fontWeight: 800,
+          background: pedido ? "#DCFAE9" : "linear-gradient(100deg,#FF9D34,#FF8010)",
+          color: pedido ? UI.verde : "#382000", transform: `scale(${1 - .045 * presion})`,
+        }}>{pedido ? "✓ Camión pedido" : "Solicitar servicio →"}</div>}
       </div>}
     </div>
   );
 };
 
-export const Telefono: React.FC<{ segundo: number }> = ({ segundo: t }) => {
-  const inicio = bloque("solucion").inicio_s;
-  const alza = ip(t, [inicio, inicio + .52], [0, 1]);
-  const visor = t < S.pregunta;
+export const Telefono: React.FC<{ segundo: number; traslado: number; salida: number }> = ({ segundo: t, traslado, salida }) => {
+  const etapa = t >= S.calcula ? 3 : t >= S.reconoce ? 2 : 1;
   const titulo = t >= S.pedido ? "Pide el camión"
     : t >= S.pdf ? "Genera el PDF"
-    : t >= S.recomienda ? "Revisa tu cotización"
+    : t >= S.revisa ? "Revisa tu cotización"
     : t >= S.calcula ? "Calcula la carga"
     : t >= S.pregunta ? "El agente pregunta"
     : t >= S.reconoce ? "Reconoce los objetos"
     : "Fotografía tu mudanza";
+  const tituloPantalla = etapa === 3 ? "Cotización final" : etapa === 2 ? "Análisis de la evidencia" : "Captura de evidencia";
 
   return (
-    <AbsoluteFill style={{ fontFamily: FUENTE_TEXTO }}>
-      <div style={{ position: "absolute", left: 120, top: 320, width: 850 }}>
+    <AbsoluteFill style={{ fontFamily: FUENTE_TEXTO, opacity: 1 - salida }}>
+      <div style={{ position: "absolute", left: 120, top: 304, width: 850, opacity: 1 - traslado }}>
         <div style={{ display: "flex", alignItems: "center", gap: 17, color: COLOR.naranja, fontSize: 30, fontWeight: 700 }}>
           <Img src={staticFile("marca/cotiza_carga_icono.svg")} style={{ width: 54, height: 54, borderRadius: 13 }} />
           Cotiza Carga
         </div>
-        <div style={{ marginTop: 26, color: crema, fontFamily: FUENTE_TITULO, fontSize: 107, fontWeight: 700, lineHeight: 1.01, letterSpacing: "-.04em" }}>{titulo}</div>
+        <div style={{ marginTop: 25, color: COLOR.crema, fontFamily: FUENTE_TITULO, fontSize: 102, fontWeight: 700, lineHeight: 1.02, letterSpacing: "-.04em" }}>{titulo}</div>
       </div>
-      <div style={{ position: "absolute", left: 1160, top: 71 + (1 - alza) * 51, width: W + 28, height: H + 28,
-        boxSizing: "border-box", padding: 14, borderRadius: 73, background: "linear-gradient(145deg,#384966,#090F1C)",
-        transform: `rotate(${3 * (1 - alza)}deg)`, boxShadow: "0 35px 100px #050B17A8, inset 0 0 0 2px #8491A552" }}>
-        <div style={{ position: "relative", width: W, height: H, borderRadius: 59, overflow: "hidden", background: visor ? "#111C30" : crema }}>
-          <div style={{ position: "absolute", top: 28, left: 28, right: 28, display: "flex", alignItems: "center", justifyContent: "space-between", color: visor ? crema : marino, fontSize: 22, fontWeight: 700 }}>
-            <span>9:41</span><span>▮▮▮</span>
+      <div style={{
+        position: "absolute", left: 1108 - traslado * 977, top: 72 + traslado * 76, padding: 12,
+        borderRadius: 58, background: "#091625", border: "2px solid #63768C",
+        transformOrigin: "top left", transform: `scale(${1 - traslado * .20})`,
+        boxShadow: "0 30px 85px #050B17AA",
+      }}>
+        <div style={{ width: W, height: H, borderRadius: 44, overflow: "hidden", background: UI.fondo, color: UI.azul }}>
+          <div style={{ height: 70, display: "flex", alignItems: "center", gap: 12, padding: "0 26px", background: UI.azul, color: "white", fontSize: 28, fontWeight: 800 }}>
+            <Img src={staticFile("marca/cotiza_carga_icono.svg")} style={{ width: 37, height: 37, borderRadius: 10 }} />
+            <span>Cotiza<span style={{ color: UI.naranja }}>Carga</span></span>
           </div>
-          <div style={{ position: "absolute", top: 15, left: W / 2 - 51, width: 102, height: 29, borderRadius: 20, background: "#030509" }} />
-          {visor ? <Visor t={t} /> : t < S.calcula ? <Conversacion t={t} /> : <Cotizacion t={t} />}
+          <div style={{ padding: "25px 25px 0" }}>
+            <h2 style={tituloApp}>{tituloPantalla}</h2>
+            <Pasos activo={etapa} />
+            {t < S.pregunta ? <Evidencia t={t} /> : t < S.calcula ? <Conversacion t={t} /> : <Cotizacion t={t} />}
+          </div>
         </div>
       </div>
     </AbsoluteFill>

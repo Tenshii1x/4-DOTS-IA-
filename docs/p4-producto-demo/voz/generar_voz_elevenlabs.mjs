@@ -45,12 +45,13 @@ if (!voz && !carpetaLocal) { console.error("Indica la voz: --voz <ID> (usa --lis
 const modelo = arg("--modelo", "eleven_multilingual_v2");
 
 // Inicio y fin (s) de cada párrafo dentro del video de 2:00.
+// 11/12 noche: ajustados a la voz latina descargada de la web (párrafos 2 y 5 más largos).
 const HUECOS = [
   [0.6, 21.6],   // problema
-  [22.2, 41.6],  // solución
-  [42.4, 57.2],  // caso 1
-  [57.6, 74.4],  // caso 2
-  [74.6, 97.2],  // caso 3
+  [22.2, 43.0],  // solución
+  [43.2, 57.8],  // caso 1
+  [58.0, 70.0],  // caso 2
+  [70.2, 97.2],  // caso 3
   [97.4, 109.2], // impacto
   [109.6, 119.6] // cierre
 ];

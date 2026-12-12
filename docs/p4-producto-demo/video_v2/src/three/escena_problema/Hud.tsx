@@ -48,6 +48,9 @@ export const ProblemaHud: React.FC<{ segundo: number }> = ({ segundo: t }) => {
   if (t >= S.sofaNoPasa && t < S.cajas) {
     return <Rotulo>El sofá no pasa</Rotulo>;
   }
+  if (t >= S.cajas && t < S.viajeUno) {
+    return <Rotulo>{t >= S.caeCaja + .35 ? "La caja cae al suelo" : "Una caja queda al borde"}</Rotulo>;
+  }
   if (t >= S.huecosPlano && t < S.tresViajes) {
     return t >= S.huecos ? <Rotulo>Espacio desperdiciado</Rotulo> : null;
   }
@@ -63,6 +66,7 @@ export const ProblemaHud: React.FC<{ segundo: number }> = ({ segundo: t }) => {
   }
 
   if (t < S.reloj) return null;
+  if (t >= S.levantaCelular) return <Rotulo>Lucía prepara una foto</Rotulo>;
   const avance = seg(t, S.subeCosto, S.costoIncierto, Easing.inOut(Easing.sin));
   const costo = Math.round(mezcla(120, 360, avance) / 5) * 5;
   const a = seg(t, S.reloj, S.reloj + .4, suave);
@@ -72,7 +76,7 @@ export const ProblemaHud: React.FC<{ segundo: number }> = ({ segundo: t }) => {
       color: COLOR.crema, background: "linear-gradient(145deg,#17253BF0,#10192CF7)",
       borderRadius: 34, border: "1px solid #D4AB8861", boxShadow: "0 24px 90px #16152180",
       opacity: a, transform: `translateY(${(1 - a) * 16}px)` }}>
-      <Reloj minutos={183 * avance} />
+      <Reloj minutos={183 * seg(t, S.reloj, S.costoIncierto, suave)} />
       <div style={{ display: "flex", alignItems: "center", gap: 20, ...estiloTitulo, fontVariantNumeric: "tabular-nums", fontSize: 72 }}>
         <span style={{ color: ALERTA, fontSize: 48 }}>$</span>
         <span>{t >= S.costoIncierto ? "?" : costo}</span>

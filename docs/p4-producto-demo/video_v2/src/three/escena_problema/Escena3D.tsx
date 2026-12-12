@@ -21,7 +21,7 @@ const Camara: React.FC<{ readonly t: number }> = ({ t }) => {
   return null;
 };
 
-export const Escena3D: React.FC<{ readonly t: number; readonly width: number; readonly height: number; readonly huecos: boolean; readonly celular: number }> = ({
+export const Escena3D: React.FC<{ readonly t: number; readonly width: number; readonly height: number; readonly huecos: number; readonly celular: number }> = ({
   t,
   width,
   height,

@@ -18,7 +18,7 @@
     {
       "id": "solucion",
       "inicio_s": 22,
-      "fin_s": 42,
+      "fin_s": 43,
       "titulo": "Cotiza Carga",
       "subtitulo": "Fotos claras, preguntas precisas y un plan para salir en un viaje.",
       "pasos": [
@@ -31,7 +31,7 @@
     },
     {
       "id": "recorrido",
-      "inicio_s": 42,
+      "inicio_s": 43,
       "fin_s": 97,
       "titulo": "Así trabaja el agente",
       "subtitulo": "Tres casos, de la foto al plan de mudanza."

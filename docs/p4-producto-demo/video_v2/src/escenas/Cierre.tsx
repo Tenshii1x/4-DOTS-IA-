@@ -1,6 +1,7 @@
 import React from "react";
 import { AbsoluteFill, Easing, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { bloque, contenido } from "../contenido";
+import { CIERRE as S } from "../contenido/sincronia";
 import { COLOR, FUENTE_TEXTO } from "../tema";
 import { Escena, entrada, estiloTexto, estiloTitulo } from "./comunes";
 
@@ -44,12 +45,12 @@ export const Cierre: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 })
             maxWidth: 1400,
             margin: 0,
             textWrap: "balance",
-            ...entrada(frame, Math.round(2.38 * fps)),
+            ...entrada(frame, Math.round((S.frase - b.inicio_s) * fps)),
           }}
         >
           {frase}
         </p>
-        <div style={{ marginTop: 50, display: "flex", alignItems: "center", gap: 28, ...entrada(frame, Math.round(5.78 * fps)) }}>
+        <div style={{ marginTop: 50, display: "flex", alignItems: "center", gap: 28, ...entrada(frame, Math.round((S.equipo - b.inicio_s) * fps)) }}>
           <span
             style={{
               fontFamily: FUENTE_TEXTO,
@@ -63,6 +64,12 @@ export const Cierre: React.FC<{ readonly fundido?: number }> = ({ fundido = 0 })
             Un proyecto de
           </span>
           <Img src={staticFile("marca/equipo_4dotsia_logo.png")} style={{ height: 96 }} />
+        </div>
+        <div style={{
+          position: "absolute", right: 84, bottom: 58, color: COLOR.crema,
+          fontFamily: FUENTE_TEXTO, fontSize: 29, fontWeight: 600,
+        }}>
+          Voz: elevenlabs.io
         </div>
       </AbsoluteFill>
     </Escena>

@@ -10,7 +10,7 @@ export type InfoRecorrido = { src: string; ancho: number; alto: number; duracion
 const CASOS = [
   { inicio: 0, titulo: "Foto clara", foto: "casos/caso1.jpg", posicion: "50% 48%" },
   { inicio: 15, titulo: "Foto mala → pide otra", foto: "casos/caso2.jpg", posicion: "50% 53%" },
-  { inicio: 33, titulo: "Cajas cerradas → pregunta", foto: "casos/caso3.jpg", posicion: "50% 60%" },
+  { inicio: 27, titulo: "Cajas cerradas → pregunta", foto: "casos/caso3.jpg", posicion: "50% 60%" },
 ] as const;
 
 const MOVIMIENTO = { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.sin) } as const;

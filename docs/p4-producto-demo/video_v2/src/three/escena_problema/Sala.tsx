@@ -4,6 +4,12 @@ import { Bloque } from "./Muebles";
 import { Sombra } from "./Personajes";
 import { PISO_Y } from "./linea";
 
+export const SOFA_SALA = [-1.08, PISO_Y, -1.86] as const;
+export const LAMPARA_FOTO = [-2.55, PISO_Y, -1.96] as const;
+export const CAJAS_FOTO = [.40, .96, 1.52].flatMap((x) =>
+  [0, 1].map((piso): [number, number, number] => [x, PISO_Y + .412 * piso, -1.33]),
+);
+
 const Cuadro: React.FC<{ x: number; y: number; ancho: number; color: string }> = ({ x, y, ancho, color }) => (
   <group position={[x, y, -2.507]}>
     <Bloque size={[ancho, .56, .055]} color="#60443C" />
@@ -64,14 +70,13 @@ export const Sala: React.FC<{ despues: boolean; foto?: boolean }> = ({ despues, 
     <Cuadro x={1.32} y={1.95} ancho={.77} color="#52766F" />
     <Cuadro x={2.1} y={1.74} ancho={.58} color="#A4624D" />
     {!despues && <Sombra x={-1.08} z={-1.83} y={.051} ancho={1.25} fondo={.45} />}
-    {!despues && <Sofa position={[-1.08, PISO_Y, -1.86]} />}
+    {!despues && <Sofa position={[...SOFA_SALA]} />}
     {foto ? (
       <>
-        <LamparaSala position={[-2.48, PISO_Y, -1.96]} />
-        {[.35, .9, 1.45].flatMap((x) => [0, 1].map((piso) => (
-          <Caja key={`${x}/${piso}`} position={[x, PISO_Y + .412 * piso, -1.33]}
-            tamano="mediana" etiqueta="mudanza" />
-        )))}
+        <LamparaSala position={[...LAMPARA_FOTO]} />
+        {CAJAS_FOTO.map((position) => (
+          <Caja key={position.join("/")} position={position} tamano="mediana" etiqueta="mudanza" />
+        ))}
       </>
     ) : (
       <>

@@ -56,8 +56,13 @@ const Carga: React.FC<{ t: number }> = ({ t }) => {
   );
 };
 
-const Vacio: React.FC<{ centro: V3; size: V3 }> = ({ centro, size }) => (
-  <group position={centro}>
+const Vacio: React.FC<{ base: V3; size: V3; avance: number }> = ({ base, size, avance }) => (
+  <group position={base}>
+    <mesh position={[0, .003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[size[0], size[2]]} />
+      <meshBasicMaterial color="#FF887E" transparent opacity={.33 * avance} depthWrite={false} />
+    </mesh>
+    <group position={[0, size[1] * avance / 2, 0]} scale={[1, avance, 1]}>
     {size.flatMap((largo, eje) => [-1, 1].flatMap((a) => [-1, 1].map((b) => {
       const pos: V3 = [0, 0, 0];
       const grosor: V3 = [.013, .013, .013];
@@ -69,14 +74,15 @@ const Vacio: React.FC<{ centro: V3; size: V3 }> = ({ centro, size }) => (
         <meshBasicMaterial color="#FF887E" />
       </mesh>;
     })))}
+    </group>
   </group>
 );
 
-// Dos prismas dentro de los claros de la primera carga. No tienen caras rellenas.
-const Huecos: React.FC = () => (
+// Cada base coincide con una superficie que realmente puede recibir carga.
+const Huecos: React.FC<{ avance: number }> = ({ avance }) => (
   <>
-    <Vacio centro={[-.30, 1.37, -.37]} size={[.38, .55, .39]} />
-    <Vacio centro={[-.69, 1.47, .44]} size={[1.10, .40, .28]} />
+    <Vacio base={[-.74, P + .003, .035]} size={[.53, .44, .17]} avance={avance} />
+    <Vacio base={[-.44, P + .414, .39]} size={[.34, .41, .26]} avance={avance} />
   </>
 );
 
@@ -106,24 +112,20 @@ const ManiobraSofa: React.FC<{ t: number }> = ({ t }) => {
 };
 
 const Entrega: React.FC<{ t: number }> = ({ t }) => {
-  const avanza = seg(t, CORTES.caja, 8.61, suave);
-  const deja = seg(t, 8.62, 9.19, suave);
-  const repliega = seg(t, 9.19, 9.65, suave);
-  const onda = Math.sin(avanza * 6 * Math.PI) * Math.sin(avanza * Math.PI);
-  const aparta = seg(t, 9.43, 10.35, suave);
-  const x = CAMION_X + .36 + .38 * aparta;
-  const z = mezcla(3.54, 2.27, avanza) + .42 * repliega + .71 * aparta;
-  const altura = mezcla(.73, P, deja) + .018 * onda;
-  const cajaZ = z - .43 - .33 * deja;
-  const manoY = altura + .126 + .15 * repliega;
-  const alcance = .43 + .19 * deja * (1 - repliega);
+  const avanza = seg(t, CORTES.caja, 8.55, suave);
+  const deja = seg(t, 8.55, 9.08, suave);
+  const repliega = seg(t, 9.08, 9.56, suave);
+  const x = CAMION_X + .22;
+  const z = mezcla(3.37, 2.33, avanza) + .62 * repliega;
+  const altura = mezcla(.78, P, deja);
+  const cajaZ = mezcla(z - .46, TRASERA + .045, deja);
   return (
     <>
-      <Personaje t={t} pos={[x, 0, z]} giro={Math.PI + .14 * repliega - 2.58 * aparta} oficio="cargador"
-        marcha={Math.sin(avanza * Math.PI) * .9 + Math.sin(repliega * Math.PI) * .54 + Math.sin(aparta * Math.PI) * .85} pasos={avanza * 2.6 + repliega * .7 + aparta * 1.8}
-        mira={-.13 + .42 * repliega} tension={.33 * deja * (1 - repliega)}
-        carga={repliega < .97 ? [[-.243, manoY, alcance], [.243, manoY, alcance]] : undefined} />
-      {t <= 9.19 && <Caja position={[x, altura, cajaZ]} rotation={[0, Math.PI + .12 * deja, 0]} />}
+      <Personaje t={t} pos={[x + .32 * repliega, 0, z]} giro={Math.PI - .7 * repliega} oficio="cargador"
+        marcha={Math.sin(avanza * Math.PI) * .9 + Math.sin(repliega * Math.PI) * .54} pasos={avanza * 2.6 + repliega * .7}
+        mira={-.13} tension={.33 * deja * (1 - repliega)}
+        carga={repliega === 0 ? [[-.245, altura + .18, z - cajaZ], [.245, altura + .18, z - cajaZ]] : undefined} />
+      {t < CORTES.caida && <Caja position={[x, altura, cajaZ]} />}
     </>
   );
 };
@@ -145,31 +147,31 @@ const UltimoAjuste: React.FC<{ t: number }> = ({ t }) => {
 };
 
 const Derrumbe: React.FC<{ t: number }> = ({ t }) => {
-  const inicio = 9.31;
-  const punta = seg(t, 9.19, inicio, Easing.in(Easing.quad));
+  const inicio = 9.53;
+  const punta = seg(t, CORTES.caida, inicio, Easing.in(Easing.quad));
   const dt = Math.max(0, t - inicio);
-  const altoInicial = P + .234;
+  const altoInicial = P + .215;
   const g = 9.8;
   const dtSuelo = Math.sqrt(2 * (altoInicial - .205) / g);
   const aire = Math.min(dt, dtSuelo);
   const despues = Math.max(0, dt - dtSuelo);
   const rebote = Math.max(0, .86 * despues - g * despues * despues / 2);
-  const angulo = .035 + .135 * punta + (Math.PI / 2 - .17) * seg(dt, 0, dtSuelo, Easing.out(Easing.quad));
-  const apoyo = P + .204 * Math.cos(angulo) + .204 * Math.sin(angulo);
+  const angulo = .36 * punta + (Math.PI / 2 - .36) * seg(dt, 0, dtSuelo, Easing.out(Easing.quad));
+  const apoyo = P + .2 + .015 * punta;
   const y = dt > 0 ? altoInicial - g * aire * aire / 2 + rebote : apoyo;
-  const x = CAMION_X - .24 + .16 * aire;
-  const z = TRASERA - .135 + .305 * punta + 1.01 * aire + .135 * seg(despues, 0, .27, Easing.out(Easing.quad));
+  const x = CAMION_X + .22;
+  const z = TRASERA + .045 + .15 * punta + 1.01 * aire + .135 * seg(despues, 0, .27, Easing.out(Easing.quad));
   return (
     <>
       <Sombra x={x} z={z} ancho={.35 + y * .19} fondo={.285 + y * .12} opacidad={.44 - y * .25} />
       <group position={[x, y, z]} rotation={[angulo, -.18, 0]}>
-        <Caja position={[0, -.205, 0]} />
+        <Caja position={[0, -.2, 0]} />
       </group>
     </>
   );
 };
 
-export const Mundo: React.FC<{ t: number; huecos: boolean; celular: number }> = ({ t, huecos, celular }) => {
+export const Mundo: React.FC<{ t: number; huecos: number; celular: number }> = ({ t, huecos, celular }) => {
   const sala = t < CORTES.llegada || (t >= CORTES.reloj && t < CORTES.interior);
   const interior = t >= CORTES.interior;
   const z = interior ? 0 : camionZ(t);
@@ -196,13 +198,13 @@ export const Mundo: React.FC<{ t: number; huecos: boolean; celular: number }> = 
             {interior && <pointLight color="#FFDEAD" position={[-.97, 1.92, 0]} intensity={3.15} distance={3.1} />}
             <CamionCorte puerta={interior ? 2.97 : puerta} rodar={z / .27} freno={(t > 4.69 && t < 5.15) || (t > 10.35 && t < 10.68)}>
               <Carga t={interior ? CORTES.partida : t} />
-              {interior && huecos && <Huecos />}
+              {interior && huecos > 0 && <Huecos avance={suave(huecos)} />}
             </CamionCorte>
           </group>
-          {t >= CORTES.sofa && t < CORTES.reloj && <ManiobraSofa t={t} />}
+          {((t >= CORTES.sofa && t < CORTES.caja) || (t >= CORTES.tercero && t < CORTES.reloj)) && <ManiobraSofa t={t} />}
           {t >= CORTES.caja && t < 10.4 && <Entrega t={t} />}
           {t >= CORTES.ajuste && t < CORTES.reloj && <UltimoAjuste t={t} />}
-          {t >= CORTES.caja && t < CORTES.regreso && <Derrumbe t={t} />}
+          {t >= CORTES.caida && t < CORTES.regreso && <Derrumbe t={t} />}
           {t >= CORTES.sofa && t < CORTES.tercero && (
             <>
               <Caja position={[3.92, .022, 4.41]} tamano="grande" />

@@ -73,12 +73,13 @@ export const Personaje: React.FC<{
             const hombro: V3 = [lado * .19, 1.17, .036 * tension];
             const manecilla: V3 = [lado * .225, .704, -.17 * marcha * Math.cos(fase + i * Math.PI)];
             const gesto: V3 = lado === -1 ? [-.045, 1.14, .345] : [.075, 1.075, .38];
-            const apunta: V3 = lado > 0 ? [.14, 1.37, .40] : [-.07, 1.01, .21];
-            const mano = carga?.[i] ?? manecilla.map((n, j) => mezcla(mezcla(n, gesto[j], reloj), apunta[j], celular)) as V3;
+            const sostiene: V3 = [.16, 1.10, .31];
+            const mano = carga?.[i] ?? manecilla.map((n, j) =>
+              mezcla(mezcla(n, gesto[j], reloj * (1 - celular)), lado > 0 ? sostiene[j] : n, celular)) as V3;
             const codo: V3 = [
               lado * (carga ? .253 : .239),
-              carga ? mezcla(hombro[1], mano[1], .59) - .12 : mezcla(.936, 1.006, reloj),
-              carga ? mano[2] * .43 : mezcla(mano[2] * .35, .155, reloj),
+              carga ? mezcla(hombro[1], mano[1], .59) - .12 : mezcla(.936, 1.006, reloj * (1 - celular)),
+              carga ? mano[2] * .43 : mezcla(mano[2] * .35, .155, reloj * (1 - celular)),
             ];
             return (
               <React.Fragment key={lado}>
@@ -86,7 +87,7 @@ export const Personaje: React.FC<{
                 <Hueso a={codo} b={mano} radio={.049} color={piel} />
                 <Forma pos={mano} size={[.052, .056, .051]} color={piel} />
                 {!oficio && lado === 1 && celular > 0 && (
-                  <group position={[mano[0], mano[1] + .078, mano[2] + .01]} rotation={[.1, .08, -.12]}>
+                  <group position={[mano[0], mano[1] + .045, mano[2] + .027]} rotation={[.35, Math.PI - .27, .11]}>
                     <Bloque size={[.104, .194, .022]} color="#192639" />
                     <Bloque pos={[0, 0, .013]} size={[.087, .173, .003]} color="#9DB4D5" />
                     <Bloque pos={[.031, .063, -.013]} size={[.027, .035, .005]} color="#637694" />
@@ -101,7 +102,7 @@ export const Personaje: React.FC<{
               </React.Fragment>
             );
           })}
-          <group position={[0, 1.43, .035 * tension]} rotation={[.03 + .35 * reloj * (1 - celular) + .15 * tension, mezcla(mira, .2, celular), -.15 * reloj]}>
+          <group position={[0, 1.43, .035 * tension]} rotation={[.03 + .35 * reloj * (1 - celular) + .35 * celular + .15 * tension, mezcla(mira, .35, celular), -.15 * reloj * (1 - celular)]}>
             <Forma pos={[0, 0, 0]} size={[.158, .188, .143]} color={piel} />
             <Forma pos={[0, .071, -.034]} size={[.169, .134, .142]} color={oficio ? "#322928" : COL.pelo} />
             {!oficio && <Forma pos={[0, -.051, -.115]} size={[.128, .171, .09]} color={COL.pelo} />}

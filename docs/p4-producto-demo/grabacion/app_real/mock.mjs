@@ -52,8 +52,8 @@ export async function mockRoute(route) {
   else if (path.endsWith('/caso')) data = { caso_id: 'CASO-DEMO-001' };
   else if (/\/cotizaciones\/[^/]+$/.test(path)) { const id = path.split('/').at(-1); const inv = state.get(id)?.inventory || []; const vol = inv.reduce((s, x) => s + ((x.medidas_cm || [50,40,40]).reduce((a,b) => a*b,1)/1e6) * x.cantidad, 0); const kg = inv.reduce((s,x) => s + (x.peso_unitario_kg?.estimado || 0) * x.cantidad, 0); data = { cotizacion_id: id, estado: 'completed', creado_en: 'Hoy', calculo: { volumen_m3: Number(vol.toFixed(2)), peso_estimado_kg: kg, ...cotizar(vol, kg) }, inventario: inv.map(x => ({ id:x.id, nombre:x.nombre, cantidad:x.cantidad, icono:'📦', volumen_m3:(x.medidas_cm || [50,40,40]).reduce((a,b)=>a*b,1)/1e6, peso_kg:x.peso_unitario_kg?.estimado || 0, catalogo_id:x.catalogo_id })) }; }
   if (/\/cotizaciones\/[^/]+$/.test(path) && data.calculo?.precio) data.precio = data.calculo.precio;
-  await wait(900 + Math.floor(Math.random() * 500));
+  await wait(140);
   await route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify(data) });
 }
 
-export const mockDelay = 900;
+export const mockDelay = 140;
