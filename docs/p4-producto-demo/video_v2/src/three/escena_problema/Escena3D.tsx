@@ -21,13 +21,15 @@ const Camara: React.FC<{ readonly t: number }> = ({ t }) => {
   return null;
 };
 
-export const Escena3D: React.FC<{ readonly t: number; readonly width: number; readonly height: number }> = ({
+export const Escena3D: React.FC<{ readonly t: number; readonly width: number; readonly height: number; readonly huecos: number; readonly celular: number }> = ({
   t,
   width,
   height,
+  huecos,
+  celular,
 }) => (
   <ThreeCanvas width={width} height={height} camera={{ position: [9, 5.8, 10.8], fov: 38, near: 0.05, far: 120 }}>
     <Camara t={t} />
-    <Mundo t={t} />
+    <Mundo t={t} huecos={huecos} celular={celular} />
   </ThreeCanvas>
 );
