@@ -8,6 +8,8 @@ Aplicación web para solicitud y cotización de mudanzas/transporte, con anális
 | --- | --- |
 | **Demo en vivo** | https://cotiza-carga.onrender.com/ |
 | API (documentación) | https://cotiza-carga-api.onrender.com/docs |
+| **Video de presentación (1:17, sin iniciar sesión)** | https://drive.google.com/file/d/1azRCzeOfGjtvObLNOt5mbtqbNTwhU6Em/view |
+| Carpeta del video | https://drive.google.com/drive/folders/1G0WRefaqxzfd5-0nv3KT3Roh17IpGN7z?usp=drive_link |
 
 > ⏳ **Aviso:** la demo está en el plan gratuito de Render y se duerme sin uso. **La primera visita puede tardar ~50 segundos** en despertar; las siguientes responden en segundos. Si ves «API conectada» en la cabecera, ya está lista.
 
