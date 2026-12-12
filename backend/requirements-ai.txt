@@ -1,0 +1,10 @@
+# Dependencias propias del módulo de IA (P1). No modifica requirements.txt (P2).
+# Rangos idénticos a los de P2 para no generar conflictos en el Dockerfile compartido.
+# AI-002/AI-003: sin SDK de proveedor. AI-004 añade Pillow (procesar fotos) y mueve httpx de dev a runtime
+# (cliente HTTP asíncrono de OpenRouter). NO hay SDK de Gemini, Alibaba ni OpenRouter.
+fastapi>=0.115,<1
+uvicorn>=0.32,<1
+pydantic>=2.9,<3
+python-multipart>=0.0.12,<1  # recepción de fotos (multipart) en el laboratorio y, luego, en /analizar
+httpx>=0.28,<1  # cliente asíncrono de OpenRouter (y, en pruebas, MockTransport)
+Pillow>=11,<13  # validar, decodificar, orientar, redimensionar y limpiar metadatos de las fotos

@@ -1,0 +1,77 @@
+﻿tipo_servicio,codigo,nombre,categoria,contenido,largo_cm,ancho_cm,alto_cm,volumen_m3,peso_min_kg,peso_estimado_kg,peso_max_kg,requiere_2_personas,origen_dato,fuente,fuente_url
+materiales,bulto-cemento-50,Bulto de cemento 50 kg,bultos,,60,40,12,0.0288,35,50,65,no,simulado,dato de ejemplo,—
+materiales,bulto-mortero-50,Bulto de mortero 50 kg,bultos,,60,40,12,0.0288,35,50,65,no,simulado,dato de ejemplo,—
+materiales,bulto-cal-25,Bulto de cal 25 kg,bultos,,50,35,12,0.021,17.5,25,32.5,no,simulado,dato de ejemplo,—
+materiales,tarima,Tarima estándar,tarimas,,120,100,15,0.18,17.5,25,32.5,si,simulado,dato de ejemplo,—
+materiales,varilla-3-8,"Varilla 3/8"" de 12 m",varilla,,1200,1,1,0.0012,4.7,6.7,8.7,no,simulado,dato de ejemplo,—
+materiales,varilla-1-2,"Varilla 1/2"" de 12 m",varilla,,1200,1.3,1.3,0.002,8.3,11.9,15.5,no,simulado,dato de ejemplo,—
+materiales,block-15,Block de concreto 15 cm,piezas,,40,15,20,0.012,8.4,12,15.6,no,simulado,dato de ejemplo,—
+materiales,tabique-rojo,Tabique rojo,piezas,,24,12,6,0.0017,1.8,2.5,3.2,no,simulado,dato de ejemplo,—
+materiales,tinaco-1100,Tinaco 1100 L,piezas,,110,110,130,1.573,17.5,25,32.5,si,simulado,dato de ejemplo,—
+materiales,malla-electrosoldada,Rollo de malla electrosoldada,piezas,,250,50,50,0.625,21,30,39,si,simulado,dato de ejemplo,—
+mudanza,sofa-3-plazas,Sofá 3 plazas,sala,,228,95,83,1.7978,45,70,110,si,medido,ikea-kivik-3,https://www.ikea.com/gb/en/p/kivik-3-seat-sofa-frame-40519364/
+mudanza,sofa-2-plazas,Sofá 2 plazas,sala,,190,95,83,1.4982,35,61,90,si,medido,ikea-kivik-2,https://www.ikea.com/gb/en/p/kivik-2-seat-sofa-frame-70519353/
+mudanza,sillon-individual,Sillón individual,sala,,90,85,85,0.6502,14,20,26,no,simulado,dato de ejemplo,—
+mudanza,mesa-centro,Mesa de centro,sala,,90,90,46,0.3726,12,18.5,25,no,medido,ikea-hemnes-mesa,https://www.ikea.com/gb/en/p/hemnes-coffee-table-white-stain-light-brown-30413495
+mudanza,mesa-lateral,Mesa lateral,sala,,50,50,55,0.1375,4.2,6,7.8,no,simulado,dato de ejemplo,—
+mudanza,mueble-tv,Mueble de TV,sala,,160,45,55,0.396,24.5,35,45.5,si,simulado,dato de ejemplo,—
+mudanza,television,Televisión 55 pulgadas,sala,,123,25,77,0.2368,11.5,16,22,no,medido,samsung-tv-55,https://ee.co.uk/help/tech/device/Samsung/55InchDU8500CrystalUHD4KHDRSmartTV
+mudanza,librero,Librero,sala,,90,35,180,0.567,28,40,52,si,simulado,dato de ejemplo,—
+mudanza,lampara-pie,Lámpara de pie,sala,,40,40,160,0.256,3.5,5,6.5,no,simulado,dato de ejemplo,—
+mudanza,tapete,Tapete enrollado,sala,,200,30,30,0.18,5.6,8,10.4,no,simulado,dato de ejemplo,—
+mudanza,mesa-comedor-4,Mesa de comedor 4 personas,comedor,,120,80,75,0.72,25,31,40,si,medido,ikea-ekedalen,https://www.ikea.com/at/en/p/ekedalen-extendable-table-white-70340807
+mudanza,mesa-comedor-6,Mesa de comedor 6 personas,comedor,,180,90,76,1.2312,31.5,45,58.5,si,simulado,dato de ejemplo,—
+mudanza,silla-comedor,Silla de comedor,comedor,,42,49,90,0.1852,3.5,4,8,no,medido,ikea-stefan,https://www.ikea.com/lt/en/p/stefan-chair-brown-black-00211088
+mudanza,vitrina,Vitrina,comedor,,100,40,190,0.76,42,60,78,si,simulado,dato de ejemplo,—
+mudanza,cama-individual,Cama individual,recamara,,195,100,50,0.975,24.5,35,45.5,si,simulado,dato de ejemplo,—
+mudanza,cama-matrimonial,Cama matrimonial,recamara,,209,156,100,3.2604,30,41,60,si,medido,ikea-malm-cama,https://www.ikea.com/ma/en/p/malm-bed-frame-high-white-s29931596/
+mudanza,cama-queen,Cama queen size,recamara,,205,160,50,1.64,38.5,55,71.5,si,simulado,dato de ejemplo,—
+mudanza,cama-king,Cama king size,recamara,,205,200,50,2.05,45.5,65,84.5,si,simulado,dato de ejemplo,—
+mudanza,colchon,Colchón matrimonial,recamara,,190,140,25,0.665,23,30,50,si,estimado,guia-colchones,https://www.saatva.com/blog/how-much-does-a-mattress-weigh/
+mudanza,buro,Buró,recamara,,50,40,55,0.11,8.4,12,15.6,no,simulado,dato de ejemplo,—
+mudanza,comoda,Cómoda,recamara,,160,48,78,0.599,50,62,75,si,medido,ikea-malm-comoda,https://www.ikea.com/in/en/p/malm-chest-of-6-drawers-white-70354644
+mudanza,ropero,Ropero,recamara,,117,55,176,1.1326,60,78,110,si,medido,ikea-kleppstad,https://www.ikea.com/ee/en/p/kleppstad-wardrobe-with-3-doors-white-00441758/
+mudanza,tocador,Tocador,recamara,,100,45,150,0.675,24.5,35,45.5,si,simulado,dato de ejemplo,—
+mudanza,escritorio,Escritorio,recamara,,105,50,75,0.3937,20,28,38,si,medido,ikea-micke,https://www.ikea.com/be/en/p/micke-desk-white-80213074/
+mudanza,silla-oficina,Silla de oficina,recamara,,65,65,110,0.4647,8.4,12,15.6,no,simulado,dato de ejemplo,—
+mudanza,cuna,Cuna,recamara,,130,70,100,0.91,17.5,25,32.5,no,simulado,dato de ejemplo,—
+mudanza,refrigerador-1-puerta,Refrigerador 1 puerta,cocina,,64,55,130,0.4576,30,36,45,si,medido,samsung-rr20,https://www.samsung.com/in/refrigerators/one-door/stylish-grand-design-one-door-192l-red-rr20a181br8-hl
+mudanza,refrigerador-2-puertas,Refrigerador 2 puertas,cocina,,67,60,164,0.6593,50,56,70,si,medido,samsung-rt29,https://www.samsung.com/latin_en/refrigerators/top-mount-freezer/300l-ez-clean-steel-rt29k500js8-ap
+mudanza,estufa,Estufa,cocina,,60,56,93,0.3125,25,30,40,si,medido,mabe-indurama-cocina,https://www.falabella.com.pe/falabella-pe/product/20942072/cocina-a-gas-60cm-4-hornillas-cmp6040fx1/20942072
+mudanza,microondas,Microondas,cocina,,49,37,28,0.0508,10,12,18,no,medido,samsung-ms23,https://www.samsung.com/africa_en/microwave-ovens/solo/ms23-taw
+mudanza,lavadora,Lavadora,cocina,,67,63,102,0.4305,35,45,70,si,medido,lg-t2518,https://www.lg.com/my/washers/lg-t2518vsaj
+mudanza,secadora,Secadora,cocina,,65,60,100,0.39,28,40,52,si,simulado,dato de ejemplo,—
+mudanza,lavavajillas,Lavavajillas,cocina,,60,60,85,0.306,31.5,45,58.5,si,simulado,dato de ejemplo,—
+mudanza,mesa-cocina,Mesa de cocina,cocina,,100,70,76,0.532,14,20,26,no,simulado,dato de ejemplo,—
+mudanza,caja-chica,Caja chica,cajas,,42,32,32,0.043,2.5,8,27.5,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-mediana,Caja mediana,cajas,,50,40,40,0.08,5,15,51,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-mediana-ropa,Caja mediana con ropa,cajas,ropa,50,40,40,0.08,6.5,9,13,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-mediana-libros,Caja mediana con libros,cajas,libros,50,40,40,0.08,32,40,51,si,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-mediana-cocina,Caja mediana con trastes de cocina,cajas,cocina,50,40,40,0.08,10,15,22,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-mediana-herramientas,Caja mediana con herramientas,cajas,herramientas,50,40,40,0.08,16,24,36,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-grande,Caja grande,cajas,,61,46,46,0.1291,7.5,24.5,82.5,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,maleta,Maleta,otros,,75,50,30,0.1125,12.6,18,23.4,no,simulado,dato de ejemplo,—
+mudanza,bicicleta,Bicicleta,otros,,175,60,100,1.05,10.5,15,19.5,no,simulado,dato de ejemplo,—
+mudanza,planta-grande,Planta grande en maceta,otros,,60,60,120,0.432,14,20,26,no,simulado,dato de ejemplo,—
+mudanza,espejo-grande,Espejo grande,otros,,80,5,180,0.072,10.5,15,19.5,no,simulado,dato de ejemplo,—
+mudanza,monitor,Monitor de computadora,otros,,54,20,42,0.0454,3,4.2,6,no,medido,dell-monitor-24,https://www.dell.com/en-us/shop/dell-24-monitor-e2423h/apd/210-bemm/monitors-monitor-accessories
+mudanza,refrigerador-side-by-side,Refrigerador side by side,cocina,,91,72,178,1.1663,95,107,115,si,medido,samsung-rs65,https://www.samsung.com/levant/refrigerators/side-by-side/rs5000rc-all-around-cooling-660l-silver-rs65r5401sl-sg/
+mudanza,caja-mediana-varios,Caja mediana con cosas varias,cajas,varios,50,40,40,0.08,5,9,16,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-chica-ropa,Caja chica con ropa,cajas,ropa,42,32,32,0.043,3.5,5,7,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-chica-libros,Caja chica con libros,cajas,libros,42,32,32,0.043,17,21.5,27.5,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-chica-cocina,Caja chica con utensilios de cocina,cajas,cocina,42,32,32,0.043,5.5,8,12,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-chica-herramientas,Caja chica con herramientas,cajas,herramientas,42,32,32,0.043,8.5,13,19.5,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-chica-varios,Caja chica con cosas varias,cajas,varios,42,32,32,0.043,2.5,5,8.5,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-grande-ropa,Caja grande con ropa,cajas,ropa,61,46,46,0.1291,10.5,15,20.5,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-grande-libros,Caja grande con libros,cajas,libros,61,46,46,0.1291,51.5,64.5,82.5,si,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-grande-cocina,Caja grande con utensilios de cocina,cajas,cocina,61,46,46,0.1291,16,24.5,35.5,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-grande-herramientas,Caja grande con herramientas,cajas,herramientas,61,46,46,0.1291,26,38.5,58,si,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,caja-grande-varios,Caja grande con cosas varias,cajas,varios,61,46,46,0.1291,7.5,14.5,26,no,estimado,p4-densidad-cajas,(cálculo propio: sección «Cajas» de FUENTES.md)
+mudanza,sofa-seccional-l,Sofá seccional en L,sala,,297,257,83,6.3353,100,155,220,si,medido,ikea-kivik-seccional-l,https://www.ikea.com/ie/en/p/kivik-corner-sofa-5-seat-kelinge-grey-turquoise-s69443019/
+mudanza,sofa-seccional-u,Sofá seccional en U,sala,,420,200,90,7.56,150,230,330,si,estimado,westelm-seccional-u,https://www.westelm.com/products/harmony-u-shaped-sectional-h2508/pip-print.html
+mudanza,lampara-mesa,Lámpara de mesa,otros,,30,30,45,0.0405,0.3,1.2,4,no,medido,ikea-lampan-mesa,https://www.ikea.com/gb/en/p/lampan-table-lamp-white-40055420/
+mudanza,credenza,Credenza o aparador bajo,comedor,,180,42,74,0.5594,25,45,75,si,estimado,ikea-besta-aparador,https://www.ikea.com/ca/en/files/pdf/ca/9d/ca9dee11/besta-buying-guide-fy23-l1-en-3.pdf#page=7
+mudanza,cesta-almacenamiento,Cesta de almacenamiento,otros,,35,35,35,0.0429,0.3,1.2,3,no,estimado,ikea-canasta-kallax,https://www.ikea.com/us/en/files/pdf/77/52/77523dbe/kallax_apr_2025_np.pdf#page=3
+mudanza,torre-computadora,Torre de computadora (CPU),otros,,45,22,45,0.0445,5,9,18,no,estimado,estimado-torre-computadora,https://www.techradar.com/computing/gaming-pcs/the-best-desktop-pc-in-2026
+mudanza,planta-pequena-maceta,Planta pequeña en maceta,otros,,20,20,30,0.012,0.5,2,5,no,estimado,ikea-fejka-plantas,https://www.ikea.com/us/en/files/pdf/9e/d1/9ed14779/outdoor-living-2022-buying-guide.pdf#page=54
+mudanza,planta-mediana-maceta,Planta mediana en maceta,otros,,40,40,90,0.144,3,8,18,no,estimado,ikea-fejka-plantas,https://www.ikea.com/us/en/files/pdf/9e/d1/9ed14779/outdoor-living-2022-buying-guide.pdf#page=54

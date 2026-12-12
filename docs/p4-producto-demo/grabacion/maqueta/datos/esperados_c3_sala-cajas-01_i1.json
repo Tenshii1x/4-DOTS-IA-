@@ -1,0 +1,89 @@
+{
+  "_nota": "Respuesta esperada del agente (CT-002). Comparar: catalogo_id y cantidad exactos; medidas ±15 %; peso dentro de [min, max]; calidad, estado y tipo de acción exactos. Las medidas y pesos son la referencia de P4 (ver tipo_dato en inventario_referencia.csv).",
+  "_escenario": "Foto nítida de seis cajas cerradas junto a un sofá y una lámpara; falta confirmar el contenido.",
+  "cotizacion_id": "COT-DEMO-C3",
+  "grupo_id": "sala-cajas-01",
+  "intento": 1,
+  "estado": "awaiting_information",
+  "calidad": "ok",
+  "motivo": "",
+  "objetos": [
+    {
+      "id": "obj-c3-sofa",
+      "grupo_id": "sala-cajas-01",
+      "catalogo_id": "sofa-3-plazas",
+      "nombre": "Sofá",
+      "categoria": "sala",
+      "cantidad": 1,
+      "medidas_cm": [
+        228,
+        95,
+        83
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 45,
+        "estimado": 70,
+        "max": 110
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c3-lampara",
+      "grupo_id": "sala-cajas-01",
+      "catalogo_id": "lampara-pie",
+      "nombre": "Lámpara de pie",
+      "categoria": "sala",
+      "cantidad": 1,
+      "medidas_cm": [
+        40,
+        40,
+        160
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 3.5,
+        "estimado": 5,
+        "max": 6.5
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c3-cajas",
+      "grupo_id": "sala-cajas-01",
+      "catalogo_id": "caja-mediana",
+      "nombre": "Caja mediana cerrada",
+      "categoria": "cajas",
+      "cantidad": 6,
+      "medidas_cm": [
+        50,
+        40,
+        40
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": null,
+      "origen_peso": "desconocido",
+      "requiere_revision": true
+    }
+  ],
+  "acciones_requeridas": [
+    {
+      "id": "act-c3-sala-cajas-01-1-1",
+      "objeto_id": "obj-c3-cajas",
+      "grupo_id": "sala-cajas-01",
+      "tipo": "confirmar_contenido",
+      "pregunta": "Veo seis cajas cerradas. ¿Qué tiene cada una? Puedes describirlo o decir que no sabes.",
+      "metodos_permitidos": [
+        "descripcion",
+        "fotografia",
+        "desconocido"
+      ],
+      "bloquea_cotizacion": true
+    }
+  ]
+}

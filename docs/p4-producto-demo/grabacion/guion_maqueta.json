@@ -1,0 +1,14 @@
+{
+  "_nota": "Guion de la maqueta de respaldo. La maqueta avanza sola con ?auto=1 (60 s). No hay clics: solo abrir, esperar el fin y recortar.",
+  "viewport": { "ancho": 390, "alto": 844, "escala": 2 },
+  "slowMo": 0,
+  "cursor": false,
+  "pasos": [
+    { "accion": "goto", "url": "/index.html?auto=1&dur=60000", "espera": "networkidle" },
+    { "accion": "esperar_js", "expresion": "window.__listo === true", "timeout": 10000 },
+    { "accion": "marca_inicio" },
+    { "accion": "esperar_js", "expresion": "window.__fin === true", "timeout": 90000 },
+    { "accion": "pausa", "ms": 600 },
+    { "accion": "marca_fin" }
+  ]
+}

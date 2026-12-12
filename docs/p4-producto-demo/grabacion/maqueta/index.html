@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cotiza Carga · maqueta de respaldo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="datos/datos.js"></script>
+<style>
+  :root{
+    --teal:#0d9488; --teal-d:#0f766e; --teal-l:#ccfbf1; --blue:#2563eb; --blue-d:#1e40af;
+    --ink:#0f172a; --ink2:#475569; --ink3:#94a3b8; --line:#e2e8f0; --bg:#f1f5f9; --card:#fff;
+    --warn:#b45309; --warn-bg:#fef3c7; --ok:#15803d; --ok-bg:#dcfce7;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;background:#dde5ec;color:var(--ink);
+       display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .app{position:relative;width:min(390px,100vw);height:min(844px,100vh);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+  @media (min-width:431px) and (min-height:700px){ .app{border-radius:34px;box-shadow:0 30px 80px rgba(15,23,42,.28),0 0 0 10px #0f172a} }
+
+  /* encabezado */
+  .top{background:linear-gradient(135deg,var(--teal-d),var(--blue-d));color:#fff;padding:14px 16px 12px;flex:none}
+  .top .fila{display:flex;align-items:center;gap:10px}
+  .logo{width:32px;height:32px;border-radius:9px;background:rgba(255,255,255,.18);display:grid;place-items:center}
+  .top h1{font-size:17px;font-weight:700;letter-spacing:-.01em}
+  .top .sub{font-size:11.5px;opacity:.82;margin-top:1px}
+  .chip{margin-left:auto;font-size:11px;font-weight:600;background:rgba(255,255,255,.18);padding:5px 10px;border-radius:99px;white-space:nowrap}
+  .proto{flex:none;background:#fff7e0;color:#7a5b00;font-size:10.5px;font-weight:600;text-align:center;padding:4px 8px;letter-spacing:.02em;border-bottom:1px solid #f3e2a8}
+
+  /* conversación */
+  .feed{flex:1;overflow-y:auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth;scrollbar-width:none}
+  .feed::-webkit-scrollbar{display:none}
+  .in{animation:in .4s ease both}
+  @keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .ag{display:flex;gap:8px;align-items:flex-start;max-width:96%}
+  .av{flex:none;width:26px;height:26px;border-radius:50%;background:var(--teal);display:grid;place-items:center;margin-top:2px}
+  .burbuja{background:var(--card);border-radius:4px 16px 16px 16px;padding:10px 12px;font-size:13.5px;line-height:1.4;box-shadow:0 1px 2px rgba(15,23,42,.07);border:1px solid var(--line)}
+  .burbuja b{font-weight:700}
+  .us{align-self:flex-end;max-width:88%;background:var(--blue);color:#fff;border-radius:16px 16px 4px 16px;padding:10px 12px;font-size:13.5px;line-height:1.4}
+  .us.fotos{background:transparent;padding:0}
+  .divisor{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.06em;margin:6px 0 0}
+  .divisor::before,.divisor::after{content:"";flex:1;height:1px;background:#cbd5e1}
+
+  /* fotos */
+  .tiras{display:flex;gap:6px;justify-content:flex-end}
+  .foto{width:92px;height:92px;border-radius:12px;overflow:hidden;position:relative;background:#cbd5e1;border:2px solid #fff;box-shadow:0 1px 3px rgba(15,23,42,.2)}
+  .foto img{width:100%;height:100%;object-fit:cover;display:block}
+  .foto.grande{width:200px;height:150px}
+  .ph{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:repeating-linear-gradient(45deg,#d5dde6,#d5dde6 8px,#cdd6e0 8px,#cdd6e0 16px);color:#64748b;font-size:10px;font-weight:600;text-align:center;padding:6px;line-height:1.25}
+  .ph.oscura{background:repeating-linear-gradient(45deg,#2b3340,#2b3340 8px,#262d39 8px,#262d39 16px);color:#94a3b8}
+  .ph svg{opacity:.7}
+  .mala::after{content:"Oscura";position:absolute;left:6px;bottom:6px;font-size:10px;font-weight:700;color:#fff;background:rgba(15,23,42,.7);padding:2px 7px;border-radius:99px}
+
+  /* analizando */
+  .analiza{min-width:230px}
+  .analiza .t{font-weight:600;font-size:13px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+  .spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--teal-l);border-top-color:var(--teal);animation:g .8s linear infinite}
+  @keyframes g{to{transform:rotate(360deg)}}
+  .barra{height:6px;border-radius:9px;background:#e2e8f0;overflow:hidden}
+  .barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--blue));border-radius:9px}
+  .pasos{font-size:11.5px;color:var(--ink2);margin-top:8px;display:flex;flex-direction:column;gap:3px;min-height:34px}
+
+  /* objetos */
+  .lista{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;width:100%;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+  .lista h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2);font-weight:700;padding:9px 12px 7px;background:#f8fafc;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+  .obj{display:flex;gap:10px;padding:9px 12px;border-bottom:1px solid #f1f5f9;align-items:center;animation:in .35s ease both}
+  .obj:last-of-type{border-bottom:none}
+  .ico{flex:none;width:34px;height:34px;border-radius:10px;background:var(--teal-l);color:var(--teal-d);display:grid;place-items:center;font-weight:800;font-size:13px}
+  .ico.caja{background:#fde68a;color:#92400e}
+  .obj .n{font-size:13.5px;font-weight:600;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .obj .n em{font-style:normal;font-size:11px;color:var(--blue);background:#dbeafe;border-radius:6px;padding:1px 6px;font-weight:700}
+  .obj .m{font-size:11.5px;color:var(--ink2);margin-top:2px}
+  .obj .p{margin-left:auto;text-align:right;font-size:13px;font-weight:700;white-space:nowrap}
+  .obj .p small{display:block;font-size:10.5px;font-weight:500;color:var(--ink3)}
+  .tag{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 6px;border-radius:5px;background:#e0f2fe;color:#075985}
+  .tag.rev{background:var(--warn-bg);color:var(--warn)}
+  .tag.falta{background:#fee2e2;color:#b91c1c}
+  .tot{display:flex;justify-content:space-between;font-size:12px;font-weight:600;padding:9px 12px;background:#f8fafc;border-top:1px solid var(--line);color:var(--ink2)}
+  .nota{font-size:11.5px;color:var(--ink2);padding:8px 12px;border-top:1px solid var(--line);background:#f0fdfa;color:#115e59}
+
+  /* alerta de foto mala */
+  .alerta{background:var(--warn-bg);border:1px solid #fcd34d;border-radius:14px;padding:12px;width:100%}
+  .alerta h4{font-size:13px;color:var(--warn);display:flex;align-items:center;gap:6px;margin-bottom:6px}
+  .alerta p{font-size:13px;line-height:1.4;color:#451a03}
+  .alerta .q{margin-top:8px;font-weight:600}
+  .acciones{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .opt{font-size:12px;font-weight:600;border:1.5px solid var(--teal);color:var(--teal-d);background:#fff;border-radius:99px;padding:6px 11px}
+  .opt.sel{background:var(--teal);color:#fff}
+  .cursor{display:inline-block;width:2px;height:14px;background:#fff;vertical-align:-2px;animation:p .8s steps(1) infinite;margin-left:1px}
+  @keyframes p{50%{opacity:0}}
+
+  /* resumen */
+  .resumen{width:100%;background:var(--card);border-radius:18px;border:1px solid var(--line);overflow:hidden;box-shadow:0 6px 18px rgba(15,23,42,.1)}
+  .resumen .cab{background:linear-gradient(135deg,var(--teal-d),var(--blue-d));color:#fff;padding:14px 16px}
+  .resumen .cab small{font-size:11px;opacity:.85;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+  .resumen .precio{font-size:30px;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+  .resumen .precio span{font-size:14px;font-weight:600;opacity:.85;margin-left:4px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+  .grid div{background:#fff;padding:11px 14px}
+  .grid small{display:block;font-size:10.5px;color:var(--ink2);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .grid b{display:block;font-size:17px;margin-top:2px;letter-spacing:-.01em}
+  .grid b.s{font-size:13.5px;line-height:1.25}
+  .ajuste{padding:10px 14px;font-size:11.5px;color:var(--ink2);border-top:1px solid var(--line)}
+  .ajuste .bar{height:6px;background:#e2e8f0;border-radius:9px;margin:5px 0 7px;overflow:hidden}
+  .ajuste .bar i{display:block;height:100%;background:var(--teal);border-radius:9px;transition:width 1.2s ease;width:0}
+  .supuestos{padding:9px 14px;font-size:10.8px;color:var(--ink3);border-top:1px solid var(--line);line-height:1.4}
+  .pdf{margin:12px 14px 4px;display:flex;align-items:center;gap:10px;border:1.5px dashed var(--teal);border-radius:12px;padding:10px 12px;background:#f0fdfa;animation:in .4s ease both}
+  .pdf .doc{width:34px;height:42px;background:#fff;border:1.5px solid var(--teal);border-radius:5px;display:grid;place-items:center;font-size:9px;font-weight:800;color:var(--teal-d)}
+  .pdf b{font-size:13px;display:block}
+  .pdf small{font-size:11px;color:var(--ink2)}
+  .codigo{margin:8px 14px 14px;background:var(--ink);color:#fff;border-radius:12px;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;animation:in .4s ease both}
+  .codigo small{display:block;font-size:10.5px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+  .codigo b{font-size:19px;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+  .codigo .ok{font-size:11px;font-weight:700;background:var(--ok-bg);color:var(--ok);border-radius:99px;padding:4px 9px}
+
+  /* pie */
+  .pie{flex:none;padding:10px 14px 16px;background:#fff;border-top:1px solid var(--line);position:relative}
+  .cta{width:100%;border:0;border-radius:14px;padding:14px;font:700 15px 'Inter',sans-serif;color:#fff;background:linear-gradient(135deg,var(--teal),var(--blue));box-shadow:0 4px 12px rgba(37,99,235,.3);cursor:pointer;transition:opacity .2s,transform .12s}
+  .cta:active,.cta.tap{transform:scale(.97)}
+  .cta[disabled]{background:#e2e8f0;color:#64748b;box-shadow:none;cursor:default}
+  .toque{position:absolute;width:46px;height:46px;border-radius:50%;background:rgba(37,99,235,.35);border:2px solid rgba(37,99,235,.7);transform:translate(-50%,-50%) scale(.4);opacity:0;pointer-events:none;z-index:9}
+  .toque.on{animation:toque .5s ease-out}
+  @keyframes toque{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.25)}}
+  .tip{font-size:10.5px;color:var(--ink3);text-align:center;margin-top:7px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="top">
+    <div class="fila">
+      <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.7" fill="#fff"/><circle cx="17" cy="17.5" r="1.7" fill="#fff"/></svg></div>
+      <div><h1>Cotiza Carga</h1><div class="sub">Cotización con fotos</div></div>
+      <div class="chip" id="chip">Sala y cocina</div>
+    </div>
+  </div>
+  <div class="proto">Prototipo de demostración</div>
+  <div class="feed" id="feed"></div>
+  <div class="pie" id="pie">
+    <div class="toque" id="toque"></div>
+    <button class="cta" id="cta" disabled>…</button>
+    <div class="tip" id="tip">Toca el botón para avanzar · o abre con ?auto=1</div>
+  </div>
+</div>
+
+<script>
+(() => {
+const D = window.DATOS;
+const Q = new URLSearchParams(location.search);
+const AUTO = Q.get('auto') === '1';
+const OBJETIVO = Number(Q.get('dur') || 60000);   // duración total del modo automático (ms)
+const $ = (s) => document.querySelector(s);
+const feed = $('#feed'), cta = $('#cta'), chip = $('#chip'), toque = $('#toque');
+const esp = (k) => D.esperados[k];
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+const fmt = (n, d = 1) => Number(n).toLocaleString('es-PE', { minimumFractionDigits: 0, maximumFractionDigits: d });
+if (AUTO) $('#tip').textContent = 'Modo automático';
+
+/* ---------- Cálculo (referencia provisional; ver NOTA en LEEME.md) ---------- */
+const VEH = D.vehiculos.slice().sort((a, b) => a.orden - b.orden);
+const TAR = D.tarifas.find((t) => t.tipo_servicio === 'mudanza');
+const SUPUESTOS = { km: 12, piso_sin_elevador: true, acceso: 'normal' };
+function totales(objs) {
+  let cm3 = 0, kg = 0, n = 0;
+  for (const o of objs) {
+    const [l, a, h] = o.medidas_cm; cm3 += l * a * h * o.cantidad; n += o.cantidad;
+    if (o.peso_unitario_kg) kg += o.peso_unitario_kg.estimado * o.cantidad;
+  }
+  return { m3: cm3 / 1e6, kg, n };
+}
+function cotizar(objs) {
+  const t = totales(objs);
+  const vol = t.m3 * (1 + TAR.margen_volumen);
+  const v = VEH.find((x) => x.capacidad_m3 >= vol && x.carga_util_kg >= t.kg) || VEH[VEH.length - 1];
+  const ayud = v.ayudantes_base;
+  let base = v.tarifa_base + SUPUESTOS.km * v.tarifa_km + ayud * TAR.costo_ayudante + (SUPUESTOS.piso_sin_elevador ? TAR.costo_piso_sin_elevador : 0) + t.kg * TAR.tarifa_kg;
+  base *= TAR.factor_servicio * TAR.factores_acceso[SUPUESTOS.acceso];
+  const r = TAR.redondeo, redondea = (x) => Math.round(x / r) * r;
+  return { ...t, vol, v, ayud, bajo: redondea(base * (1 - TAR.rango_bajo)), alto: redondea(base * (1 + TAR.rango_alto)), base };
+}
+
+/* ---------- piezas de interfaz ---------- */
+const SVG_AG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/></svg>';
+const SVG_FOTO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M21 16l-5-5-8 8"/></svg>';
+function add(html, cls = '') {
+  const d = document.createElement('div'); d.className = cls + ' in'; d.innerHTML = html; feed.appendChild(d);
+  requestAnimationFrame(() => { feed.scrollTop = feed.scrollHeight; }); return d;
+}
+const bajar = () => { feed.scrollTop = feed.scrollHeight; };
+const agente = (html) => add(`<div class="av">${SVG_AG}</div><div class="burbuja">${html}</div>`, 'ag');
+const usuario = (html, extra = '') => add(html, 'us ' + extra);
+const divisor = (t) => add(t, 'divisor');
+
+function foto(clave, etiqueta, { grande = false, oscura = false, mala = false } = {}) {
+  const lista = D.fotos[clave];
+  const inner = lista && lista[0]
+    ? `<img src="${lista[0]}" alt="${etiqueta}">`
+    : `<div class="ph ${oscura ? 'oscura' : ''}">${SVG_FOTO}<span>${etiqueta}</span></div>`;
+  return `<div class="foto ${grande ? 'grande' : ''} ${mala ? 'mala' : ''}">${inner}</div>`;
+}
+const inicial = (o) => o.categoria === 'cajas' ? '▣' : o.nombre.trim()[0].toUpperCase();
+function filaObj(o, i, { ref = true } = {}) {
+  const [l, a, h] = o.medidas_cm, p = o.peso_unitario_kg;
+  const peso = p ? `${fmt(p.estimado * o.cantidad)} kg<small>${fmt(p.min)}–${fmt(p.max)} kg c/u</small>` : `—<small>peso por confirmar</small>`;
+  const tag = !p ? '<span class="tag falta">Sin dato</span>' : o.requiere_revision ? '<span class="tag rev">Por revisar</span>' : (ref ? '<span class="tag">Referencia</span>' : '');
+  return `<div class="obj" style="animation-delay:${i * 170}ms"><div class="ico ${o.categoria === 'cajas' ? 'caja' : ''}">${inicial(o)}</div>
+    <div><div class="n">${o.nombre}${o.cantidad > 1 ? `<em>×${o.cantidad}</em>` : ''}</div>
+    <div class="m">${l} × ${a} × ${h} cm &nbsp;${tag}</div></div><div class="p">${peso}</div></div>`;
+}
+function listaObjs(titulo, objs, { totalFila = true, nota = '' } = {}) {
+  const t = totales(objs);
+  const filas = objs.map((o, i) => filaObj(o, i)).join('');
+  const pie = totalFila ? `<div class="tot"><span>${t.n} objetos</span><span>${fmt(t.m3, 2)} m³${objs.every((o) => o.peso_unitario_kg) ? ' · ' + fmt(t.kg) + ' kg' : ''}</span></div>` : '';
+  return add(`<div class="lista"><h3><span>${titulo}</span><span>${objs.length} tipos</span></h3>${filas}${pie}${nota ? `<div class="nota">${nota}</div>` : ''}</div>`);
+}
+async function analizando(ms, frases) {
+  const d = add(`<div class="av">${SVG_AG}</div><div class="burbuja analiza"><div class="t"><span class="spin"></span>Analizando fotos…</div><div class="barra"><i></i></div><div class="pasos"></div></div>`, 'ag');
+  const i = d.querySelector('.barra i'), p = d.querySelector('.pasos');
+  i.style.transition = `width ${ms}ms linear`; requestAnimationFrame(() => requestAnimationFrame(() => (i.style.width = '100%')));
+  const paso = ms / frases.length;
+  for (const f of frases) { p.innerHTML = `<span>✓ ${f}</span>`; await dormir(paso); }
+  d.remove();
+}
+function setCta(texto, activo = true) { cta.textContent = texto || '…'; cta.disabled = !activo || !texto; }
+function tocarCta() {
+  const pr = $('#pie').getBoundingClientRect(), cr = cta.getBoundingClientRect();
+  toque.style.left = (cr.left - pr.left + cr.width * 0.62) + 'px'; toque.style.top = (cr.top - pr.top + cr.height / 2) + 'px';
+  toque.classList.remove('on'); void toque.offsetWidth; toque.classList.add('on');
+  cta.classList.add('tap'); setTimeout(() => cta.classList.remove('tap'), 180);
+}
+
+/* ---------- datos de cada caso ---------- */
+const C1 = [...esp('c1_sala-01_i1').objetos, ...esp('c1_cocina-01_i1').objetos];
+const C2i1 = esp('c2_dormitorio-01_i1'), C2i2 = esp('c2_dormitorio-01_i2');
+const C3i1 = esp('c3_sala-cajas-01_i1'), C3i2 = esp('c3_sala-cajas-01_i2');
+const accionC2 = C2i1.acciones_requeridas[0], accionC3 = C3i1.acciones_requeridas[0];
+const COD = { cot: C3i2.cotizacion_id, seguimiento: 'CC-7K4M92' };
+
+/* ---------- guion de pasos ---------- */
+// dur = tiempo (ms) que se queda la pantalla en modo automático. cta = botón que se muestra (null = sigue solo).
+const PASOS = [
+  { dur: 2500, cta: 'Subir fotos de sala y cocina', run: async () => {
+      chip.textContent = 'Sala y cocina';
+      agente('Hola, soy el <b>agente de Cotiza Carga</b>. Sube una foto de cada ambiente y yo calculo el camión y el precio.'); } },
+  { dur: 3000, cta: 'Enviar fotos', run: async () => {
+      usuario(`<div class="tiras">${foto('c1-sala-01-i1', 'Sala · toma 1')}${foto('c1-sala-01-i2', 'Sala · otro ángulo')}${foto('c1-cocina-01-i1', 'Cocina')}</div>`, 'fotos'); } },
+  { dur: 2500, cta: null, run: async () => {
+      await analizando(2300, ['Revisando la calidad de las fotos', 'Identificando muebles y electrodomésticos', 'Consultando medidas y pesos del catálogo']); } },
+  { dur: 6600, cta: 'Confirmar inventario', run: async () => {
+      agente('Veo <b>8 objetos</b> en 2 ambientes. La segunda foto de la sala es la misma sala: <b>no la conté dos veces</b>.');
+      await dormir(500);
+      listaObjs('Sala', esp('c1_sala-01_i1').objetos, { nota: 'Medidas y pesos de catálogo (referencia).' }); await dormir(1900);
+      listaObjs('Cocina', esp('c1_cocina-01_i1').objetos); bajar(); } },
+  { dur: 2200, cta: 'Agregar dormitorio', run: async () => {
+      usuario('Confirmo el inventario');
+      await dormir(450); agente('Guardado: sala y cocina. ¿Sigues con el dormitorio?'); } },
+
+  { dur: 2600, cta: 'Enviar foto', run: async () => {
+      chip.textContent = 'Dormitorio'; divisor('Dormitorio');
+      usuario(`<div class="tiras">${foto('c2-dormitorio-01-i1', 'Dormitorio · toma 1', { oscura: true, mala: true })}</div>`, 'fotos'); } },
+  { dur: 1900, cta: null, run: async () => { await analizando(1700, ['Revisando la calidad de la foto', 'Buscando la cama y los muebles']); } },
+  { dur: 5000, cta: 'Tomar otra foto', run: async () => {
+      agente('Con esta foto no me alcanza para medir bien.');
+      await dormir(450);
+      add(`<div class="alerta"><h4><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>Necesito otra foto</h4>
+        <p>${C2i1.motivo}</p><p class="q">${accionC2.pregunta}</p></div>`); } },
+  { dur: 2400, cta: 'Enviar nueva foto', run: async () => {
+      usuario(`<div class="tiras">${foto('c2-dormitorio-01-i2', 'Dormitorio · desde la entrada', { grande: true })}</div>`, 'fotos'); } },
+  { dur: 1800, cta: null, run: async () => { await analizando(1600, ['Foto nítida', 'Cama completa a la vista', 'Apareció la mesa lateral que antes no se veía']); } },
+  { dur: 5000, cta: 'Confirmar inventario', run: async () => {
+      agente(`Ahora sí. Encontré <b>${C2i2.objetos.length} objetos</b>, incluida la mesa lateral que no se veía.`);
+      await dormir(450);
+      listaObjs('Dormitorio', C2i2.objetos); bajar(); } },
+  { dur: 1800, cta: 'Agregar sala con cajas', run: async () => {
+      usuario('Confirmo el inventario');
+      await dormir(450); agente('Listo. Falta la sala con las cajas.'); } },
+
+  { dur: 2400, cta: 'Enviar foto', run: async () => {
+      chip.textContent = 'Sala con cajas'; divisor('Sala con cajas');
+      usuario(`<div class="tiras">${foto('c3-sala-cajas-01-i1', 'Sala con 6 cajas cerradas', { grande: true })}</div>`, 'fotos'); } },
+  { dur: 1800, cta: null, run: async () => { await analizando(1600, ['Foto nítida', 'Sofá y lámpara de pie', 'Cajas cerradas: contenido desconocido']); } },
+  { dur: 5200, cta: 'Describir contenido', run: async () => {
+      agente('Veo sofá, lámpara de pie y <b>6 cajas cerradas</b>. No voy a adivinar su peso.');
+      await dormir(450);
+      listaObjs('Sala con cajas', C3i1.objetos, { totalFila: false });
+      await dormir(1500);
+      add(`<div class="alerta"><h4>Falta información</h4><p class="q" style="margin-top:0">${accionC3.pregunta}</p>
+        <div class="acciones"><span class="opt sel">Describir</span><span class="opt">Foto abierta</span><span class="opt">No sé</span></div></div>`); } },
+  { dur: 4000, cta: 'Enviar', run: async () => {
+      const b = usuario('<span id="t"></span><span class="cursor"></span>');
+      const txt = '2 de ropa, 2 de libros, 1 de utensilios y 1 de cosas varias';
+      for (let i = 1; i <= txt.length; i++) { b.querySelector('#t').textContent = txt.slice(0, i); await dormir(2300 / txt.length); }
+      b.querySelector('.cursor').remove(); bajar(); } },
+  { dur: 4600, cta: 'Ver cotización', run: async () => {
+      agente('Gracias. Listo: las <b>6 cajas</b> ya tienen contenido y peso estimado, sin contarlas dos veces.');
+      await dormir(450);
+      listaObjs('Inventario final', C3i2.objetos, { nota: 'Pesos de cajas por contenido (catálogo).' }); bajar(); } },
+  { dur: 6000, cta: 'Descargar PDF', run: async () => {
+      const q = cotizar(C3i2.objetos);
+      const ocVol = Math.min(100, Math.round(q.vol / q.v.capacidad_m3 * 100)), ocKg = Math.min(100, Math.round(q.kg / q.v.carga_util_kg * 100));
+      const r = add(`<div class="resumen">
+        <div class="cab"><small>Cotización ${COD.cot}</small><div class="precio">US$ ${q.bajo} – ${q.alto}<span>estimado</span></div></div>
+        <div class="grid">
+          <div><small>Volumen</small><b>${fmt(q.vol, 2)} m³</b></div>
+          <div><small>Peso</small><b>${fmt(q.kg)} kg</b></div>
+          <div><small>Camión</small><b class="s">${q.v.nombre}</b></div>
+          <div><small>Ayudantes</small><b>${q.ayud}</b></div>
+        </div>
+        <div class="ajuste">Ocupa ${ocVol}% del volumen y ${ocKg}% de la carga útil<div class="bar"><i id="bv"></i></div></div>
+        <div class="supuestos">Supuestos de la demo: ${SUPUESTOS.km} km, piso sin elevador, acceso normal. Volumen con ${Math.round(TAR.margen_volumen * 100)}% de margen. Rango −${Math.round(TAR.rango_bajo * 100)}% / +${Math.round(TAR.rango_alto * 100)}%.</div>
+        <div id="extra"></div></div>`);
+      requestAnimationFrame(() => setTimeout(() => { const b = $('#bv'); if (b) b.style.width = ocVol + '%'; }, 100)); bajar(); } },
+  { dur: 4200, cta: null, run: async () => {
+      $('#extra').insertAdjacentHTML('beforeend', `<div class="pdf"><div class="doc">PDF</div><div><b>${COD.cot}.pdf</b><small>Cotización lista para compartir</small></div></div>`);
+      bajar(); await dormir(900);
+      $('#extra').insertAdjacentHTML('beforeend', `<div class="codigo"><div><small>Código de seguimiento</small><b>${COD.seguimiento}</b></div><span class="ok">Guardado</span></div>`);
+      bajar(); } },
+];
+
+/* ---------- motor ---------- */
+let i = -1, ocupado = false, esperaClic = null;
+const suma = PASOS.reduce((s, p) => s + p.dur, 0);
+const escala = AUTO ? OBJETIVO / suma : 1;
+
+async function ejecutar(n) {
+  const p = PASOS[n]; ocupado = true; setCta(null, false);
+  const t0 = performance.now();
+  await p.run();
+  if (p.cta) { setCta(p.cta, true); }
+  ocupado = false;
+  if (AUTO) {
+    const restante = Math.max(0, p.dur * escala - (performance.now() - t0));
+    if (p.cta) { await dormir(Math.max(0, restante - 450)); tocarCta(); await dormir(450); } else { await dormir(restante); }
+    return;
+  }
+  if (p.cta) await new Promise((r) => { esperaClic = r; }); else await dormir(900);
+}
+async function correr() {
+  for (i = 0; i < PASOS.length; i++) await ejecutar(i);
+  setCta('Fin de la demostración', false);
+  window.__fin = true;
+}
+cta.addEventListener('click', () => { if (esperaClic && !cta.disabled) { const r = esperaClic; esperaClic = null; r(); } });
+window.__reiniciar = () => location.reload();
+window.__pasos = PASOS.length;
+window.__duracionAuto = AUTO ? OBJETIVO : null;
+window.__listo = true;
+setTimeout(correr, AUTO ? 500 : 200);
+})();
+</script>
+</body>
+</html>

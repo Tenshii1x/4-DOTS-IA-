@@ -1,0 +1,17 @@
+{
+  "tipo_servicio": "materiales",
+  "fuente": "dato de ejemplo",
+  "nota": "Valores de muestra; P4 los reemplaza por medidas reales. medidas_cm = [largo, ancho, alto]; peso_unitario_kg = rango por pieza.",
+  "items": [
+    {"codigo": "bulto-cemento-50", "nombre": "Bulto de cemento 50 kg", "categoria": "bultos", "medidas_cm": [60, 40, 12], "peso_unitario_kg": {"min": 35.0, "estimado": 50, "max": 65.0}, "requiere_2_personas": false, "sinonimos": ["cemento", "bulto de cemento", "saco de cemento", "bulto"]},
+    {"codigo": "bulto-mortero-50", "nombre": "Bulto de mortero 50 kg", "categoria": "bultos", "medidas_cm": [60, 40, 12], "peso_unitario_kg": {"min": 35.0, "estimado": 50, "max": 65.0}, "requiere_2_personas": false, "sinonimos": ["mortero", "bulto de mortero"]},
+    {"codigo": "bulto-cal-25", "nombre": "Bulto de cal 25 kg", "categoria": "bultos", "medidas_cm": [50, 35, 12], "peso_unitario_kg": {"min": 17.5, "estimado": 25, "max": 32.5}, "requiere_2_personas": false, "sinonimos": ["cal", "bulto de cal", "saco de cal"]},
+    {"codigo": "tarima", "nombre": "Tarima estándar", "categoria": "tarimas", "medidas_cm": [120, 100, 15], "peso_unitario_kg": {"min": 17.5, "estimado": 25, "max": 32.5}, "requiere_2_personas": true, "sinonimos": ["tarima", "pallet", "palet"]},
+    {"codigo": "varilla-3-8", "nombre": "Varilla 3/8\" de 12 m", "categoria": "varilla", "medidas_cm": [1200, 1, 1], "peso_unitario_kg": {"min": 4.7, "estimado": 6.7, "max": 8.7}, "requiere_2_personas": false, "sinonimos": ["varilla", "varilla 3/8", "varilla de 3/8"]},
+    {"codigo": "varilla-1-2", "nombre": "Varilla 1/2\" de 12 m", "categoria": "varilla", "medidas_cm": [1200, 1.3, 1.3], "peso_unitario_kg": {"min": 8.3, "estimado": 11.9, "max": 15.5}, "requiere_2_personas": false, "sinonimos": ["varilla 1/2", "varilla de media"]},
+    {"codigo": "block-15", "nombre": "Block de concreto 15 cm", "categoria": "piezas", "medidas_cm": [40, 15, 20], "peso_unitario_kg": {"min": 8.4, "estimado": 12, "max": 15.6}, "requiere_2_personas": false, "sinonimos": ["block", "bloque", "bloque de concreto"]},
+    {"codigo": "tabique-rojo", "nombre": "Tabique rojo", "categoria": "piezas", "medidas_cm": [24, 12, 6], "peso_unitario_kg": {"min": 1.8, "estimado": 2.5, "max": 3.2}, "requiere_2_personas": false, "sinonimos": ["tabique", "ladrillo", "ladrillo rojo"]},
+    {"codigo": "tinaco-1100", "nombre": "Tinaco 1100 L", "categoria": "piezas", "medidas_cm": [110, 110, 130], "peso_unitario_kg": {"min": 17.5, "estimado": 25, "max": 32.5}, "requiere_2_personas": true, "sinonimos": ["tinaco", "tanque de agua"]},
+    {"codigo": "malla-electrosoldada", "nombre": "Rollo de malla electrosoldada", "categoria": "piezas", "medidas_cm": [250, 50, 50], "peso_unitario_kg": {"min": 21.0, "estimado": 30, "max": 39.0}, "requiere_2_personas": true, "sinonimos": ["malla", "malla electrosoldada", "rollo de malla"]}
+  ]
+}

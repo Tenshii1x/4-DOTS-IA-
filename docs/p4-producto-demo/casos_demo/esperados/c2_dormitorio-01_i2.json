@@ -1,0 +1,57 @@
+{
+  "_nota": "Respuesta esperada del agente (CT-002). Comparar: catalogo_id y cantidad exactos; medidas ±15 %; peso dentro de [min, max]; calidad, estado y tipo de acción exactos. Las medidas y pesos son la referencia de P4 (ver tipo_dato en inventario_referencia.csv).",
+  "_escenario": "Segunda toma nítida de la habitación: se distinguen la cama y la mesa lateral.",
+  "cotizacion_id": "COT-DEMO-C2",
+  "grupo_id": "dormitorio-01",
+  "intento": 2,
+  "estado": "awaiting_confirmation",
+  "calidad": "ok",
+  "motivo": "",
+  "objetos": [
+    {
+      "id": "obj-c2-cama",
+      "grupo_id": "dormitorio-01",
+      "catalogo_id": "cama-matrimonial",
+      "nombre": "Cama",
+      "categoria": "recamara",
+      "cantidad": 1,
+      "medidas_cm": [
+        209,
+        156,
+        100
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 30,
+        "estimado": 41,
+        "max": 60
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c2-mesa",
+      "grupo_id": "dormitorio-01",
+      "catalogo_id": "mesa-lateral",
+      "nombre": "Mesa lateral",
+      "categoria": "sala",
+      "cantidad": 1,
+      "medidas_cm": [
+        50,
+        50,
+        55
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 4.2,
+        "estimado": 6,
+        "max": 7.8
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    }
+  ],
+  "acciones_requeridas": []
+}

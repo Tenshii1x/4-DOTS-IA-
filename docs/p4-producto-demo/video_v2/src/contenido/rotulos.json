@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "duracion_total_s": 120,
+  "frase_pitch": "Sube fotos de lo que quieres mover y recibe una cotización revisable, un PDF y un código de seguimiento.",
+  "bloques": [
+    {
+      "id": "problema",
+      "inicio_s": 0,
+      "fin_s": 22,
+      "titulo": "La mudanza se alarga",
+      "subtitulo": "Camión chico, espacio perdido y costo incierto.",
+      "pasos": [
+        "Varios viajes y horas perdidas",
+        "Cajas mal acomodadas y huecos vacíos",
+        "El costo sube sin saber cuánto pagar"
+      ]
+    },
+    {
+      "id": "solucion",
+      "inicio_s": 22,
+      "fin_s": 43,
+      "titulo": "Cotiza Carga",
+      "subtitulo": "Fotos claras, preguntas precisas y un plan para salir en un viaje.",
+      "pasos": [
+        "Toma fotos",
+        "El agente revisa y pregunta",
+        "Calcula carga, camión y ayudantes",
+        "Cotización, PDF y seguimiento",
+        "Pide el camión"
+      ]
+    },
+    {
+      "id": "recorrido",
+      "inicio_s": 43,
+      "fin_s": 97,
+      "titulo": "Así trabaja el agente",
+      "subtitulo": "Tres casos, de la foto al plan de mudanza."
+    },
+    {
+      "id": "impacto",
+      "inicio_s": 97,
+      "fin_s": 109,
+      "titulo": "Un agente, tres servicios",
+      "subtitulo": "El agente encuentra carga para camiones que volverían vacíos.",
+      "productos": [
+        {
+          "nombre": "Cotiza Mudanza",
+          "quien_paga": "La empresa de mudanzas, por cotización"
+        },
+        {
+          "nombre": "Flete para emprendedores",
+          "quien_paga": "El emprendedor, por envío"
+        },
+        {
+          "nombre": "Espacio de retorno",
+          "quien_paga": "El transportista, por viaje de vuelta con carga"
+        }
+      ]
+    },
+    {
+      "id": "cierre",
+      "inicio_s": 109,
+      "fin_s": 120,
+      "titulo": "Cotiza Carga",
+      "subtitulo": "Una mudanza clara, desde la foto hasta el camino.",
+      "equipo": "4dotsIA"
+    }
+  ],
+  "rotulos_recorrido": [
+    {
+      "inicio_s": 0,
+      "fin_s": 6.6,
+      "etiqueta": "Sala",
+      "texto": "Sofá, televisor, mueble, escritorio y silla.",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 6.6,
+      "fin_s": 11,
+      "etiqueta": "Segundo ángulo",
+      "texto": "El agente reconoce los mismos objetos y los cuenta una sola vez.",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 11,
+      "fin_s": 15,
+      "etiqueta": "Cocina",
+      "texto": "Añade 2 refrigeradoras y 1 cocina al inventario.",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 15,
+      "fin_s": 18,
+      "etiqueta": "Dormitorio",
+      "texto": "La foto está oscura y borrosa.",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 18,
+      "fin_s": 22.5,
+      "etiqueta": "Decisión del agente",
+      "texto": "La mesa lateral no se ve. El agente pide otra foto.",
+      "tipo": "decision"
+    },
+    {
+      "inicio_s": 22.5,
+      "fin_s": 27,
+      "etiqueta": "Inventario confirmado",
+      "texto": "La nueva foto permite contar la cama y la mesa lateral.",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 27,
+      "fin_s": 29.4,
+      "etiqueta": "Inventario",
+      "texto": "El agente detecta 6 cajas cerradas.",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 29.4,
+      "fin_s": 33,
+      "etiqueta": "Decisión del agente",
+      "texto": "¿Qué contienen las seis cajas?",
+      "tipo": "decision"
+    },
+    {
+      "inicio_s": 33,
+      "fin_s": 38.25,
+      "etiqueta": "Respuesta de Lucía",
+      "texto": "2 de ropa, 2 de libros, 1 de utensilios y 1 de artículos varios.",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 38.25,
+      "fin_s": 40.2,
+      "etiqueta": "Volumen y peso estimados",
+      "texto": "2,53 m³ y 197 kg en total.",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 40.2,
+      "fin_s": 43.7,
+      "etiqueta": "Recomendación del agente",
+      "texto": "Camioneta de 10 pies y 1 ayudante.",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 43.7,
+      "fin_s": 49.25,
+      "etiqueta": "Tarifas de ejemplo",
+      "texto": "Entre US$ 250 y US$ 330.",
+      "tipo": "paso"
+    },
+    {
+      "inicio_s": 49.25,
+      "fin_s": 54,
+      "etiqueta": "Cotización lista",
+      "texto": "Recibes el PDF y el código de seguimiento. Ya puedes pedir el camión.",
+      "tipo": "paso"
+    }
+  ],
+  "subtitulos_voz": []
+}

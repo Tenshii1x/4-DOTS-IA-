@@ -1,0 +1,57 @@
+{
+  "_nota": "Respuesta esperada del agente (CT-002). Comparar: catalogo_id y cantidad exactos; medidas ±15 %; peso dentro de [min, max]; calidad, estado y tipo de acción exactos. Las medidas y pesos son la referencia de P4 (ver tipo_dato en inventario_referencia.csv).",
+  "_escenario": "Cocina clara con dos refrigeradoras y una cocina.",
+  "cotizacion_id": "COT-DEMO-C1",
+  "grupo_id": "cocina-01",
+  "intento": 1,
+  "estado": "awaiting_confirmation",
+  "calidad": "ok",
+  "motivo": "",
+  "objetos": [
+    {
+      "id": "obj-c1-refri",
+      "grupo_id": "cocina-01",
+      "catalogo_id": "refrigerador-1-puerta",
+      "nombre": "Refrigeradora",
+      "categoria": "cocina",
+      "cantidad": 2,
+      "medidas_cm": [
+        64,
+        55,
+        130
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 30,
+        "estimado": 36,
+        "max": 45
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    },
+    {
+      "id": "obj-c1-cocina",
+      "grupo_id": "cocina-01",
+      "catalogo_id": "estufa",
+      "nombre": "Cocina",
+      "categoria": "cocina",
+      "cantidad": 1,
+      "medidas_cm": [
+        60,
+        56,
+        93
+      ],
+      "origen_medidas": "catalogo",
+      "contenido": null,
+      "peso_unitario_kg": {
+        "min": 25,
+        "estimado": 30,
+        "max": 40
+      },
+      "origen_peso": "catalogo",
+      "requiere_revision": false
+    }
+  ],
+  "acciones_requeridas": []
+}

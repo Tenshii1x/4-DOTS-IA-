@@ -1,9 +1,11 @@
 # Secrets and local environment
-.env
 .env.*
 !.env.example
 *.pem
 *.key
+
+# Private local AI data (photos, logs, prompts, results)
+.local-ai/
 
 # Dependencies
 node_modules/
@@ -12,9 +14,18 @@ venv/
 __pycache__/
 
 # Build and test artifacts
- dist/
+dist/
+frontend/dist/
 build/
 coverage/
 *.log
 .DS_Store
 Thumbs.db
+
+# Local visual reference
+/Cotiza_Carga_Mockups_MVP.pdf
+# Registros locales del agente de IA (P1): consumo y respaldos, nunca al repo
+.local-ai/
+
+# Variables locales (nunca subir)
+.env
