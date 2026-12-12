@@ -6,21 +6,23 @@ master=work/'imagen_cierre.mp4'
 dest=out/'cotiza-carga-flow.mp4'
 real=Path('voz/elevenlabs_final')
 guide=Path('voz/guia_final')
-camera=88
-card=camera+6
-seconds=card+5
+camera=70.7
+card=round(camera+6,1)
+seconds=round(card+5,1)
 # Lucía empieza a hablar a los 1,29 s. La frase 16 puede terminar
 # sobre su primera mirada, sin desplazar la voz sincronizada.
-sync_start=camera+.6
+sync_start=round(camera+.6,1)
 # Inicio y fin disponibles para cada archivo. Las dos tomas habladas van sincronizadas.
-windows=[(8,12),(12,16),(16,22),(22,27),(27,32.5),(33,39),(39,44),(44.45,48.6),
- (48.9,55.2),(55.4,62),(63,69),(69,73.5),(73.5,78),(78,81.8),(81.8,85),(85,sync_start)]
+# Ventanas ajustadas a la duración real de cada frase de ElevenLabs (sin huecos largos).
+windows=[(8,11.4),(11.4,14.6),(14.6,18.2),(18.2,21.8),(21.8,26.6),(26.6,31.3),(31.3,36),(36,39.3),
+ (39.3,43.6),(43.6,49),(49,53.8),(53.8,57.7),(57.7,61.2),(61.2,64.7),(64.7,68.4),(68.4,sync_start)]
+CORTES=[('v2f1',3.4),('v2f0',3.2),('v2f2',3.6)]
 def info(path):
  return json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',path]))
 def validate(path):
  meta=info(path)
  v=meta['streams'][0]
- assert (v['width'],v['height'],v['r_frame_rate'],int(v['nb_frames']))==(1920,1080,'30/1',30*seconds)
+ assert (v['width'],v['height'],v['r_frame_rate'],int(v['nb_frames']))==(1920,1080,'30/1',round(30*seconds))
  assert abs(float(meta['format']['duration'])-seconds)<.04
  return meta
 def camioneta():
@@ -88,14 +90,15 @@ def picture():
  camioneta()
  carga()
  tarjeta()
- files=[work/'abre.mp4',tmp/'v2f1.mp4',tmp/'v2f0.mp4',tmp/'v2f2.mp4']
+ for key,d in CORTES:encode('final/corte_'+key,d,'-i',tmp/(key+'.mp4'))
+ files=[work/'abre.mp4',*(work/f'corte_{k}.mp4' for k,_ in CORTES)]
  files.extend(work/f't{i}.mp4' for i in range(len(shots)))
  files.extend(work/(key+'.mp4') for key in ('calle','carga','habla','tarjeta'))
  (work/'list.txt').write_text(''.join("file '"+os.path.relpath(p,work).replace(chr(92),'/')+"'\n" for p in files),'utf8')
  run('-f','concat','-safe',0,'-i',work/'list.txt','-c:v','copy',master)
  validate(master)
 def audio():
- track=bytearray(96000*seconds)
+ track=bytearray(round(96000*seconds))
  used=[]
  def segment(i):
   cam=i in (0,18)
@@ -141,12 +144,12 @@ def export():
   run('-xerror','-i',temp,'-f','null','-')
   ctl=out/'control_final'
   ctl.mkdir(exist_ok=True)
-  for j,t in enumerate((3,28,31,36,42,46,56.8,71.9,80,96),1):
+  for j,t in enumerate((3,10,20,28,34,41,51,56,67,79),1):
    run('-ss',t,'-i',temp,'-frames:v',1,'-q:v',2,ctl/f'{j:02}.jpg')
   run('-i',temp,'-vf','fps=1,scale=320:180,tile=4x7','-q:v',2,work/'sequence%d.jpg')
  ctl=out/'control_cierre'
  ctl.mkdir(exist_ok=True)
- for t in range(80,seconds,2):
+ for t in range(60,int(seconds),2):
   run('-ss',t,'-i',temp,'-frames:v',1,'-q:v',2,ctl/f'{t:03}s.jpg')
  try:
   temp.replace(dest)

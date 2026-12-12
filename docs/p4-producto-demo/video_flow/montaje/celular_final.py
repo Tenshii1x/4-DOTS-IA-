@@ -3,22 +3,22 @@ import json, numpy as np
 src=Path('../../grabacion/app_real/out_final_1797092499681')
 # seconds, screen, section, message, initial/final scroll in CSS px, start and travel time
 shots=[
- (5,'inicio',1,'De Lima|a Miraflores',0,83,1.5,1.5),
- (2,'foto',1,'Una foto|de mi sala',0,0,0,1),
- (3.5,'evidencia',1,'Una foto|de mi sala',0,85,.5,1.2),
- (1.5,'analizando',2,'La IA analiza|la foto',0,0,0,1),
- (5,'deteccion',2,'Muebles y|cuatro cajas',0,150,1.8,1.8),
- (5,'pregunta',2,'¿Qué hay en|las cajas?',0,58,1.5,1.4),
- (4,'respuesta',2,'Dos de ropa,|dos de libros',0,0,0,1),
- (1.5,'respuesta-sofa',2,'Un sofá de|tres plazas',0,0,0,1),
- (1.5,'respuesta-lampara',2,'Una lámpara|de pie',0,0,0,1),
- (7,'lista',2,'Confirmo|mi inventario',0,956,1.8,4),
- (6,'cotizacion',3,'2,5 m³|y 193 kg',0,104,1,2),
- (5,'cotizacion',3,'Camioneta de|10 pies y dos|ayudantes',104,170,1.4,1.6),
- (4.5,'cotizacion',3,'Entre US$70|y US$100',170,244,1.3,1.6),
- (1.5,'cotizacion',4,'Mi cotización|en PDF',244,244,0,1),
- (3,'documento',4,'Mi cotización|en PDF',0,0,0,1),
- (4,'cotizacion',4,'Mi código|CASO-000007',244,200,.6,1.3)]
+ (3.6,'inicio',1,'De Lima|a Miraflores',0,83,1.0,1.2),
+ (1.5,'foto',1,'Una foto|de mi sala',0,0,0,1),
+ (3.3,'evidencia',1,'Una foto|de mi sala',0,85,0.4,1.2),
+ (1.2,'analizando',2,'La IA analiza|la foto',0,0,0,1),
+ (3.5,'deteccion',2,'Muebles y|cuatro cajas',0,150,1.0,1.6),
+ (4.7,'pregunta',2,'¿Qué hay en|las cajas?',0,58,1.3,1.4),
+ (3.3,'respuesta',2,'Dos de ropa,|dos de libros',0,0,0,1),
+ (1.2,'respuesta-sofa',2,'Un sofá de|tres plazas',0,0,0,1),
+ (1.2,'respuesta-lampara',2,'Una lámpara|de pie',0,0,0,1),
+ (3.4,'lista',2,'Confirmo|mi inventario',0,956,0.2,3.0),
+ (3.9,'cotizacion',3,'2,5 m³|y 193 kg',0,104,0.6,1.6),
+ (4.8,'cotizacion',3,'Camioneta de|10 pies y dos|ayudantes',104,170,1.2,1.6),
+ (3.9,'cotizacion',3,'Entre US$70|y US$100',170,244,1.0,1.6),
+ (1.2,'cotizacion',4,'Mi cotización|en PDF',244,244,0,1),
+ (2.3,'documento',4,'Mi cotización|en PDF',0,0,0,1),
+ (3.5,'cotizacion',4,'Mi código|CASO-000007',244,200,0.5,1.3)]
 duration=sum(s[0] for s in shots)
 W,H=452,978
 X,Y=1198,51
