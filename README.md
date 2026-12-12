@@ -1,6 +1,62 @@
 # Cotiza Carga
 
-Aplicación web para solicitud y cotización de mudanzas/transporte, con análisis asistido por IA, cálculo, PDF y panel del negocio.
+Aplicación web para solicitud y cotización de mudanzas/transporte, con análisis asistido por IA, cálculo, PDF y panel del negocio. Proyecto del equipo **4dotsIA** para la Deskathon de Pasho (Deska), tema «Agentes para todos».
+
+## Pruébalo ahora (sin iniciar sesión)
+
+| | Enlace |
+| --- | --- |
+| **Demo en vivo** | https://cotiza-carga.onrender.com/ |
+| API (documentación) | https://cotiza-carga-api.onrender.com/docs |
+
+> ⏳ **Aviso:** la demo está en el plan gratuito de Render y se duerme sin uso. **La primera visita puede tardar ~50 segundos** en despertar; las siguientes responden en segundos. Si ves «API conectada» en la cabecera, ya está lista.
+
+> 🧪 **La demo pública corre en modo simulación del reconocimiento.** El paso «foto → lista de objetos» lo hace un proveedor simulado (`mock`) que devuelve siempre el mismo inventario de ejemplo (sofá, mesa, televisor y 5 cajas cerradas), sin mirar tu foto. Todo lo que viene después (preguntas, catálogo, cálculo, vehículo, precio, PDF, código de caso, panel) es real y se ejecuta en el servidor. La respuesta indica `"simulado": true` y la pantalla avisa «Modo demostración — Datos simulados». El reconocimiento real con OpenRouter se activa con variables de entorno (ver más abajo) y no está habilitado en el despliegue público.
+
+## Qué hace el agente, paso a paso
+
+1. **Solicitud.** La persona indica origen, destino, distancia, pisos, elevador y tipo de acceso. Si falta la distancia, no se inventa: la cotización pasará a revisión.
+2. **Fotos.** Sube o toma hasta 2 fotos por área (sala, cocina, bodega…) y 6 por cotización (JPEG, PNG o WebP).
+3. **Reconoce.** Un modelo de visión identifica objetos y cantidades. Cada objeto se cruza con un **catálogo de 66 artículos de mudanza** para obtener medidas y un rango de peso (mínimo / estimado / máximo). Lo que no está en el catálogo queda como **desconocido**: nunca se rellena con ceros ni con datos inventados.
+4. **Decide si le falta algo y pregunta.**
+   - Si la foto no sirve (oscura, borrosa, tapada) pide **otra foto** y explica por qué (máximo 2 por área). *Con IA real; la demo pública simulada no genera este caso.*
+   - Si hay **cajas cerradas**, pregunta qué contienen: se puede responder con texto («3 con ropa y 2 con libros»), con un peso o con «no sé». Las cajas se separan por contenido y toman el peso de catálogo de esa clase.
+   - Si un objeto no tiene medidas o peso, lo pregunta o lo marca para revisión.
+5. **La persona confirma.** Revisa el inventario, corrige cantidades, agrega o quita líneas y confirma.
+6. **Calcula.** Volumen (con 15 % de margen), peso, **vehículo recomendado** (4 opciones, de camioneta a semirremolque), **número de ayudantes** y un **rango de precio**. Si quedan datos críticos sin resolver, **no da precio**: pasa a *revisión manual* con el motivo.
+7. **Entrega.** PDF de la cotización, **código de caso** (`CASO-000002`) y enlace público de seguimiento.
+8. **Panel del negocio** (protegido con `PANEL_TOKEN`): lista de casos, resolución de revisiones manuales y **consumo y costo de las llamadas a IA**.
+
+## Qué es real y qué es ilustrativo
+
+| Parte | Estado |
+| --- | --- |
+| Flujo completo, catálogo, cálculo de volumen/peso/vehículo/ayudantes, PDF, códigos de caso, seguimiento y panel | **Real**: corre en el backend desplegado (comprobado de punta a punta el 12/12/2026 con la API en vivo) |
+| Reconocimiento con IA | **Real al activarlo, simulado en la demo pública.** Modelo principal: `google/gemini-3.5-flash-lite` vía **OpenRouter**. `qwen/qwen3.8-flash` está configurado como modelo de revisión, pero la cascada automática **no está activa** (`AI_CASCADE_ENABLED` está reservado): hoy solo se llama al modelo principal. |
+| Precisión del reconocimiento | **Sin métricas publicadas.** No afirmamos una precisión medida. |
+| Pesos y medidas del catálogo | **Referencias** (parte con fuente pública, parte estimadas; ver `docs/p4-producto-demo/datos_referencia/FUENTES.md`), no mediciones. |
+| **Tarifas y precios** | **Ilustrativos.** Son tarifas de ejemplo en **dólares (US$)** (p. ej. ayudante US$ 20, camioneta con base US$ 60 + US$ 1.25/km) definidas por el equipo para demostrar el cálculo. No son precios comerciales ni de Perú. |
+| Costos de IA del panel | Reales cuando se usa OpenRouter (tokens y costo reportado). En modo simulación se registran aparte y no suman gasto. |
+
+## Stack
+
+React + Vite + TypeScript (frontend) · FastAPI + SQLAlchemy + Alembic (backend) · PostgreSQL · OpenRouter (modelos de visión) · Docker Compose · Render (despliegue).
+
+## Cómo correrlo localmente
+
+Requisitos: Docker Desktop. No necesitas ninguna clave: por defecto todo arranca en **simulación**.
+
+```bash
+git clone https://github.com/Tenshii1x/4-DOTS-IA-.git
+cd 4-DOTS-IA-
+git checkout feature/frontend        # rama con la versión final del MVP
+docker compose up -d --build db backend
+docker compose up -d frontend
+```
+
+Abre http://localhost:5173 (el primer arranque del frontend instala dependencias; espera un minuto). Las migraciones y los datos base se aplican solos al iniciar el backend.
+
+Para usar la IA real, define en tu `.env` local (nunca en el repositorio) `OPENROUTER_API_KEY`, `AI_PROVIDER=openrouter` y `AI_LAB_REAL_ENABLED=true`, y ejecuta `docker compose up -d backend`. Para abrir el panel del negocio define también `PANEL_TOKEN` con un valor propio.
 
 ## Estructura
 
@@ -11,15 +67,9 @@ Aplicación web para solicitud y cotización de mudanzas/transporte, con anális
 - `docs/`: contratos, guías y arquitectura.
 - `experiments/ai/`: laboratorio experimental del agente.
 
-## Levantar el proyecto
+## Servicios locales y notas
 
-Con Docker Desktop:
-
-```bash
-docker compose up -d --build db backend
-docker compose up -d frontend
-docker compose --profile tools up -d  # opcional: Adminer
-```
+Opcional: `docker compose --profile tools up -d` levanta Adminer (visor de la base).
 
 | Servicio | URL |
 | --- | --- |
