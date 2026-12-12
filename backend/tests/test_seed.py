@@ -20,7 +20,7 @@ def test_cargar_es_idempotente(db_session):
     total = db_session.scalar(select(func.count()).select_from(CatalogoItem))
     assert primero == segundo
     assert total == primero["catalogo_items"]
-    assert primero["vehiculos"] == 3
+    assert primero["vehiculos"] == len(json.loads((SEEDS / "vehiculos.json").read_text(encoding="utf-8")))
 
 
 def test_seed_actualiza_un_objeto_existente(db_session, tmp_path):
@@ -43,7 +43,8 @@ def test_vehiculos_tienen_dimensiones_interiores_y_carga_util(db_session):
     cargar(db_session, SEEDS)
 
     vehiculos = db_session.scalars(select(Vehiculo).order_by(Vehiculo.orden)).all()
-    assert [v.orden for v in vehiculos] == [1, 2, 3]
+    esperados = sorted(v["orden"] for v in json.loads((SEEDS / "vehiculos.json").read_text(encoding="utf-8")))
+    assert [v.orden for v in vehiculos] == esperados
     assert all(v.largo_interior_cm > 0 and v.carga_util_kg > 0 for v in vehiculos)
 
 

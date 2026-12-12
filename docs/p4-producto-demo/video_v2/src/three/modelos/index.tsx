@@ -9,7 +9,7 @@ const mat = (color: string, roughness = .78, metalness = 0) => <meshStandardMate
 const Box: React.FC<{ size: V3; at?: V3; color?: string; radius?: number }> = ({ size, at = [0, 0, 0], color = C.cream, radius = .035 }) => (
   <RoundedBox position={[at[0] - size[0] / 2, at[1] - size[1] / 2, at[2] - size[2] / 2]} width={size[0]} height={size[1]} depth={size[2]} radius={Math.min(radius, size[0] / 2, size[1] / 2)} curveSegments={2}>{mat(color)}</RoundedBox>
 );
-const Ball: React.FC<{ at: V3; size: number; color: string; seg?: number }> = ({ at, size, color, seg = 10 }) => <mesh position={at}><icosahedronGeometry args={[size, 1]} />{mat(color)}</mesh>;
+const Ball: React.FC<{ at: V3; size: number; color: string }> = ({ at, size, color }) => <mesh position={at}><icosahedronGeometry args={[size, 1]} />{mat(color)}</mesh>;
 const Base: React.FC<Common & { children: ReactNode }> = ({ children, position = [0, 0, 0], rotation = [0, 0, 0], scale = 1 }) => <group position={position} rotation={rotation} scale={scale}>{children}</group>;
 const Legs: React.FC<{ x: number; z: number; y?: number; h?: number; color?: string }> = ({ x, z, y = .22, h = .44, color = C.wood }) => <>{[-1, 1].flatMap(a => [-1, 1].map(b => <mesh key={`${a}${b}`} position={[a*x/2, y, b*z/2]}>{/* tapered furniture legs */}<cylinderGeometry args={[.035, .055, h, 6]} />{mat(color)}</mesh>))}</>;
 

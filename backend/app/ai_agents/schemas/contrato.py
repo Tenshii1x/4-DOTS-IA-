@@ -16,6 +16,7 @@ try:  # pragma: no cover - depende de que P2 esté integrado
         ObjetoInventario,
         OrigenDato,
         PesoRango,
+        RespuestaAccion,
         ResultadoAnalisis,
         TipoAccion,
     )
@@ -32,6 +33,7 @@ except ImportError:
         ObjetoInventario,
         OrigenDato,
         PesoRango,
+        RespuestaAccion,
         ResultadoAnalisis,
         TipoAccion,
     )
@@ -49,6 +51,7 @@ __all__ = [
     "ObjetoInventario",
     "OrigenDato",
     "PesoRango",
+    "RespuestaAccion",
     "ResultadoAnalisis",
     "TipoAccion",
 ]

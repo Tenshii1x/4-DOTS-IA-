@@ -96,6 +96,8 @@ def _a_rgb(img: Image.Image) -> Image.Image:
 
 def procesar_imagen(datos: bytes, *, lado_max: int = LADO_MAX_DEFECTO, calidad: int = CALIDAD_JPEG_DEFECTO) -> ImagenProcesada:
     inicio = time.perf_counter()
+    # WeasyPrint (PDF de P2) activa LOAD_TRUNCATED_IMAGES al importarse, DESPUÉS de este módulo: dentro del backend la bandera del arranque no basta.
+    ImageFile.LOAD_TRUNCATED_IMAGES = False
     if not datos:
         raise ErrorImagen("imagen_vacia", "La imagen está vacía.")
     try:

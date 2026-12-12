@@ -8,3 +8,6 @@ out/
 /*.mp4
 !public/clips/.gitkeep
 public/recorrido.mp4
+public/recorrido_app.mp4
+public/voz_anterior.mp3
+public/recorrido_app_anterior.mp4

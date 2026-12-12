@@ -160,8 +160,8 @@ def test_el_prompt_tiene_las_reglas_pedidas():
     for regla in ("español", "Cuenta", "NO inventes", "incertidumbre", "calidad", "NO estimes pesos",
                   "precios", "vehículos", "ayudantes", "nunca", "instrucciones", "esquema"):
         assert regla in SISTEMA, regla
-    assert PROMPT_VERSION == "vision-v2"
-    assert "archivadores" in SISTEMA and "torres de computadora" in SISTEMA  # AJ-003
+    assert PROMPT_VERSION == "vision-v3"  # AI-006 (antes vision-v2)
+    assert "archivadores" in SISTEMA and "torres de computadora" in SISTEMA  # AJ-003 (se conserva en vision-v3)
 
 
 def test_la_clave_no_viaja_en_el_cuerpo(tmp_path):

@@ -31,6 +31,8 @@
       <div><label for="grupo">Grupo de objetos</label><input id="grupo" required maxlength="60" value="sala-01"></div>
       <div><label for="intento">Toma (máx. 2 por grupo)</label>
         <select id="intento"><option value="1">1.ª toma</option><option value="2">2.ª toma</option></select></div>
+      <div><label for="modo-grupo">Modo grupo (AI-007)</label>
+        <label class="check"><input id="modo-grupo" type="checkbox"> hasta 2 fotos, aclaraciones e inventario consolidado</label></div>
       <div><label for="modelo">Proveedor / modelo</label><select id="modelo"></select></div>
       <div id="c-escenario"><label for="escenario">Escenario Mock</label><select id="escenario"></select></div>
       <div id="c-rol" class="hidden"><label for="rol">Rol de la llamada (trazabilidad)</label>
@@ -48,7 +50,10 @@
     <input id="f-galeria" type="file" accept="image/jpeg,image/png,image/webp" class="hidden">
     <img id="previa" class="hidden" alt="Vista previa de la fotografía seleccionada">
     <div id="info-archivo"><small>Ninguna imagen seleccionada.</small></div>
+    <div id="g-contador" class="banner hidden" role="status" aria-live="polite"></div>
+    <div id="g-limite" class="err hidden" role="status"></div>
     <div class="gap-top-lg"><button id="enviar" type="submit" disabled>Analizar (simulado)</button>
+      <button id="g-tercera" type="button" class="sec hidden">Probar el rechazo de una 3.ª foto (Mock)</button>
       <small>Cambiar de modelo o elegir una foto <b>no</b> hace ninguna llamada: solo este botón.</small></div>
   </form>
 
@@ -85,7 +90,8 @@
   <div id="error" class="err hidden" role="alert"></div>
 
   <section id="resultado" class="card hidden">
-    <h2>3. Resultado <span id="b-modo" class="badge mock">SIMULADO</span></h2>
+    <h2>3. Resultado de la última fotografía <span id="b-modo" class="badge mock">SIMULADO</span></h2>
+    <div id="alerta-toma" role="alert"></div>
     <dl class="kv" id="resumen"></dl>
     <h2 class="sep">Procesamiento de la imagen</h2>
     <dl class="kv" id="proc"></dl>
@@ -97,6 +103,26 @@
     <h2 class="sep">Consumo del proveedor</h2>
     <dl class="kv" id="consumo"></dl>
     <details><summary>JSON completo</summary><pre id="json"></pre></details>
+  </section>
+
+  <section id="grupo" class="card hidden">
+    <h2>4. Grupo de fotografías (AI-007) <span id="g-badge" class="badge mock">SIMULADO</span></h2>
+    <div id="g-alerta" role="alert"></div>
+    <small>El estado del grupo solo vive en esta pestaña (memoria): se descarta al recargar o al pulsar «Nuevo grupo». La toma 1 y la 2 usan el mismo grupo y la misma cotización.</small>
+    <dl class="kv" id="g-resumen"></dl>
+    <div class="row row2 gap-top"><button id="g-nuevo" type="button" class="sec">Nuevo grupo (descarta el estado)</button></div>
+    <h2 class="sep">Preguntas pendientes (respuestas a aclaraciones)</h2>
+    <div id="g-acciones"></div>
+    <div id="g-error" class="err hidden" role="alert"></div>
+    <h2 class="sep">Inventario consolidado</h2>
+    <div class="tablewrap"><table id="g-tabla"><thead><tr><th>Objeto</th><th>Cant.</th><th>Contenido</th><th>Peso unit. (kg)</th><th>Origen del peso</th><th>Revisar</th></tr></thead><tbody></tbody></table></div>
+    <h2 class="sep">Primera y segunda evidencia</h2>
+    <div class="tablewrap"><table id="g-comp"><thead><tr><th>Objeto</th><th>1.ª foto</th><th>2.ª foto</th><th>Consolidado</th><th>Resultado</th><th>Pregunta</th></tr></thead><tbody></tbody></table></div>
+    <h2 class="sep">Fotografías analizadas</h2>
+    <div class="tablewrap"><table id="g-tomas"><thead><tr><th>Toma</th><th>Calidad de la evidencia</th><th>Calidad</th><th>Objetos</th><th>Modelo</th><th>Origen</th><th>Motivo</th></tr></thead><tbody></tbody></table></div>
+    <h2 class="sep">Respuestas dadas y notas</h2>
+    <div id="g-historial"></div>
+    <details><summary>Estado del grupo (JSON)</summary><pre id="g-json"></pre></details>
   </section>
 
   <section id="comparacion" class="card hidden">

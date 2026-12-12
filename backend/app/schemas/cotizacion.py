@@ -12,6 +12,7 @@ from app.schemas.contrato import (
     Dinero,
     Estado,
     ObjetoInventario,
+    ResultadoAnalisis,
     ResultadoCotizacion,
     Traslado,
 )
@@ -130,3 +131,16 @@ class RevisionRegistrada(BaseModel):
 
 class RevisionResuelta(RevisionRegistrada):
     resultado: ResultadoCotizacion
+
+
+class AnalisisFoto(ResultadoAnalisis):
+    """Respuesta de POST /api/ai/cotizaciones/{id}/analizar: lo que quedó guardado del grupo."""
+
+    request_id: str | None = Field(
+        default=None,
+        description="Identifica el evento de consumo de la llamada al proveedor (CT-006). null cuando no hubo ninguno (p. ej. el análisis se cerró a "
+        "revisión manual por fallos técnicos): nunca se inventa.",
+    )
+    simulado: bool = Field(description="True = proveedor Mock: los objetos NO salen de la foto.")
+    proveedor: str
+    modelo: str

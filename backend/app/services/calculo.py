@@ -14,9 +14,13 @@ Reglas:
    cabe cada objeto por sus dimensiones interiores (se permite girarlo).
 4. Ayudantes = los del vehículo; mínimo 2 si hay una pieza de dos personas; +1 con
    3 o más pisos sin elevador en total.
-5. Precio = (base del vehículo + km × tarifa_km + ayudantes + pisos sin elevador + kg ×
-   tarifa_kg) × factor de servicio × factor de acceso; rango [−rango_bajo, +rango_alto]
-   redondeado hacia afuera al múltiplo de `redondeo`.
+5. Precio = (base del vehículo + km adicionales × tarifa_km + ayudantes cobrados + pisos sin
+   elevador + kg × tarifa_kg) × factor de servicio × factor de acceso; rango [−rango_bajo,
+   +rango_alto] redondeado hacia afuera al múltiplo de `redondeo`.
+   AI-010.B (tarifas experimentales del hackathon, viaje privado): la base incluye el conductor, los
+   `ayudantes_base` del vehículo y los primeros `km_incluidos`; solo se cobran los km por encima y
+   los ayudantes por encima de `ayudantes_base` (nunca dos veces). El límite inferior del rango
+   no baja de la base del vehículo: un servicio privado nunca se cotiza por debajo de su mínimo.
 6. Cualquier dato crítico faltante deja el precio en null y el motivo en `motivos`.
 """
 
@@ -45,6 +49,7 @@ class VehiculoDatos:
     tarifa_base: Decimal
     tarifa_km: Decimal
     ayudantes_base: int
+    km_incluidos: Decimal = Decimal(0)  # km cubiertos por la base (AI-010.B); 0 = se cobra todo el recorrido
 
 
 @dataclass(frozen=True)
@@ -59,6 +64,7 @@ class TarifaDatos:
     rango_alto: Decimal
     redondeo: Decimal
     factores_acceso: dict[str, Decimal]
+    ayudantes_base_incluidos: bool = False  # AI-010.B: la base ya incluye los `ayudantes_base`; solo se cobran los adicionales
 
 
 @dataclass(frozen=True)
@@ -242,10 +248,12 @@ def calcular_precio(
     peso_estimado_kg: Decimal | None,
     factor_acceso: Decimal,
 ) -> tuple[Decimal, Decimal, dict[str, Decimal]]:
+    km_adicionales = max(Decimal(0), _d(traslado.distancia_km) - vehiculo.km_incluidos)
+    cobrados = max(0, ayudantes - vehiculo.ayudantes_base) if tarifa.ayudantes_base_incluidos else ayudantes
     partes = {
         "base_vehiculo": vehiculo.tarifa_base,
-        "distancia": _d(traslado.distancia_km) * vehiculo.tarifa_km,
-        "ayudantes": ayudantes * tarifa.costo_ayudante,
+        "distancia": km_adicionales * vehiculo.tarifa_km,
+        "ayudantes": cobrados * tarifa.costo_ayudante,
         "pisos_sin_elevador": pisos_sin_elevador(traslado) * tarifa.costo_piso_sin_elevador,
         "peso": (peso_estimado_kg or Decimal(0)) * tarifa.tarifa_kg,
     }
@@ -253,8 +261,12 @@ def calcular_precio(
     total = subtotal * tarifa.factor_servicio * factor_acceso
     minimo = max(Decimal(0), _redondear(total * (1 - tarifa.rango_bajo), tarifa.redondeo, ROUND_FLOOR))
     maximo = _redondear(total * (1 + tarifa.rango_alto), tarifa.redondeo, ROUND_CEILING)
+    minimo = max(minimo, vehiculo.tarifa_base)  # mínimo del servicio privado: el rango no baja de la base del vehículo
+    maximo = max(maximo, minimo)
     desglose = {
         **partes,
+        "km_adicionales": km_adicionales,
+        "ayudantes_cobrados": Decimal(cobrados),
         "subtotal": subtotal,
         "factor_servicio": tarifa.factor_servicio,
         "factor_acceso": factor_acceso,

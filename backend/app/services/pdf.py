@@ -26,10 +26,12 @@ ORIGENES = {
     "usuario": "Usuario",
     "desconocido": "Desconocido",
 }
+# AI-010.B: el aviso depende de quién fijó el precio. Nunca se presenta como definitivo uno que el sistema no identifica como tal.
 AVISO = (
-    "Estimación preliminar con base en las fotos y los datos capturados: no garantiza que todo "
-    "quepa ni que el traslado sea seguro. El precio final se confirma al revisar el servicio."
+    "Estimación preliminar basada en la información proporcionada y las referencias del catálogo. "
+    "El precio final está sujeto a confirmación del servicio."
 )
+AVISO_PRECIO_MANUAL = "Precio definido por el negocio después de revisar la solicitud."
 
 
 @dataclass(frozen=True)
@@ -45,7 +47,9 @@ class DatosPDF:
 
 
 def construir_html(datos: DatosPDF) -> str:
-    return _entorno().get_template("cotizacion.html").render(d=datos, origenes=ORIGENES, aviso=AVISO)
+    return _entorno().get_template("cotizacion.html").render(
+        d=datos, origenes=ORIGENES, aviso=AVISO_PRECIO_MANUAL if datos.precio_manual else AVISO
+    )
 
 
 def html_a_pdf(html: str) -> bytes:

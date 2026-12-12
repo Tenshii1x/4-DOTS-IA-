@@ -231,6 +231,11 @@ class ConfirmacionInventario(ContratoModel):
     """POST /api/ai/cotizaciones/{id}/confirmar (ruta de P1): inventario completo editado."""
 
     inventario: list[ObjetoInventario] = Field(min_length=1, max_length=500)
+    ids_eliminados: list[str] = Field(
+        default_factory=list,
+        max_length=500,
+        description="COR-015.1: ids de objetos existentes que la persona quitó a propósito. Omitir un objeto sin listarlo aquí se rechaza.",
+    )
     confirmado: Literal[True]
 
 

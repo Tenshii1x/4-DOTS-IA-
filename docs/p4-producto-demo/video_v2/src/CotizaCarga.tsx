@@ -30,7 +30,7 @@ export const CotizaCarga: React.FC<PropsVideo> = ({ recorrido }) => {
           </Sequence>
         );
       })}
-      {BLOQUES.slice(1).map((id) => (
+      {BLOQUES.slice(2).map((id) => (
         <PasoDeEscena key={id} corte={inicioFrames(bloque(id), fps)} />
       ))}
       <Audio name="Voz" src={staticFile("voz.mp3")} />
