@@ -38,6 +38,20 @@ from app.schemas.contrato import ObjetoInventario, OrigenDato, ResultadoAnalisis
 TRASLADO = {"origen": "Origen 1", "destino": "Destino 2", "piso_origen": 0, "piso_destino": 1, "elevador_origen": False, "elevador_destino": False, "acceso": "normal"}
 
 
+META = {"request_id", "simulado", "proveedor", "modelo"}
+
+
+def analisis_foto(cuerpo: dict):
+    """Contrato unificado (INT-002): el `ResultadoAnalisis` original sin campos de más ni de menos MÁS `request_id`, `simulado`, `proveedor` y `modelo`."""
+    from app.schemas.cotizacion import AnalisisFoto
+
+    assert META <= set(cuerpo)
+    original = ResultadoAnalisis.model_validate({k: v for k, v in cuerpo.items() if k not in META})
+    unificado = AnalisisFoto.model_validate(cuerpo)
+    assert unificado.model_dump(exclude=META) == original.model_dump()
+    return unificado
+
+
 def jpeg(n: int, ruido: bool = False) -> bytes:
     """Una fotografía válida y DISTINTA para cada `n` (otro contenido ⇒ otro sha256). `ruido`: imagen que no se comprime (para truncarla de verdad)."""
     img = Image.effect_noise((160, 120), 60).convert("RGB") if ruido else Image.new("RGB", (64, 48), (n % 256, (n * 7) % 256, (n * 13) % 256))
@@ -139,7 +153,7 @@ def test_primera_fotografia_devuelve_el_contrato_y_persiste_en_postgresql(client
     cot = cotizaciones_propias()
     r = enviar(cliente, cot, "sala-01", jpeg(1), clave="clave-0001-aaaa")
     assert r.status_code == 200, r.text
-    resultado = ResultadoAnalisis.model_validate(r.json())  # el contrato de P2, sin campos de más ni de menos
+    resultado = analisis_foto(r.json())  # el contrato de P2, sin campos de más ni de menos
     assert (resultado.cotizacion_id, resultado.grupo_id, resultado.intento, resultado.calidad.value) == (cot, "sala-01", 1, "ok")
     assert r.headers["x-simulado"] == "true" and r.headers["x-fotos-usadas"] == "1" and r.headers["x-fotos-restantes"] == "1"
     assert contador_proveedor == ["defecto"]
@@ -157,7 +171,7 @@ def test_primera_fotografia_devuelve_el_contrato_y_persiste_en_postgresql(client
 
 def test_cuatro_cajas_cerradas_quedan_con_peso_desconocido_y_piden_contenido(cliente, cotizaciones_propias):
     cot = cotizaciones_propias()
-    r = ResultadoAnalisis.model_validate(enviar(cliente, cot, "g1", jpeg(2)).json())
+    r = analisis_foto(enviar(cliente, cot, "g1", jpeg(2)).json())
     cajas = next(o for o in r.objetos if o.nombre == "Caja cerrada")
     assert cajas.cantidad == 5 and cajas.peso_unitario_kg is None and cajas.origen_peso is OrigenDato.DESCONOCIDO and cajas.requiere_revision
     pregunta = next(a for a in r.acciones_requeridas if a.objeto_id == cajas.id)
@@ -217,7 +231,7 @@ def test_faltan_campos_y_archivos_de_mas(cliente, cotizaciones_propias):
 
 def test_accion_id_debe_ser_de_esa_cotizacion_y_grupo_y_admitir_fotografia(cliente, cotizaciones_propias, contador_proveedor):
     cot, otra = cotizaciones_propias(), cotizaciones_propias()
-    r1 = ResultadoAnalisis.model_validate(enviar(cliente, cot, "sala", jpeg(11)).json())
+    r1 = analisis_foto(enviar(cliente, cot, "sala", jpeg(11)).json())
     ajena = r1.acciones_requeridas[0].id
     for c, g, a in [(cot, "sala", "act-999"), (otra, "sala", ajena), (cot, "otro-grupo", ajena)]:
         r = enviar(cliente, c, g, jpeg(12), accion=a)
@@ -231,11 +245,11 @@ def test_accion_id_debe_ser_de_esa_cotizacion_y_grupo_y_admitir_fotografia(clien
 
 def test_segunda_fotografia_consolida_el_inventario_del_grupo(cliente, cotizaciones_propias, monkeypatch):
     cot = cotizaciones_propias()
-    r1 = ResultadoAnalisis.model_validate(enviar(cliente, cot, "sala-01", jpeg(20), clave="clave-foto-001").json())
+    r1 = analisis_foto(enviar(cliente, cot, "sala-01", jpeg(20), clave="clave-foto-001").json())
     monkeypatch.setenv("AI_MOCK_SCENARIO", "sala_cajas_toma2_contenido")
     r2 = enviar(cliente, cot, "sala-01", jpeg(21), clave="clave-foto-002")
     assert r2.status_code == 200, r2.text
-    r2 = ResultadoAnalisis.model_validate(r2.json())
+    r2 = analisis_foto(r2.json())
     assert r2.intento == 2 and r2.cotizacion_id == cot and r2.grupo_id == "sala-01"
     assert r2.estado.value in ("awaiting_information", "awaiting_confirmation")
     assert sum(o.cantidad for o in r2.objetos) == 8  # el escenario de referencia del contrato (§4.3): 3 + 2 + 2 + 1, no 13
@@ -782,7 +796,7 @@ def test_una_segunda_fotografia_con_el_catalogo_ya_recuperado_completa_los_pendi
 def test_openapi_documenta_la_ruta_y_el_esquema_de_respuesta(cliente):
     esquema = cliente.get("/openapi.json").json()
     ruta = esquema["paths"]["/api/ai/cotizaciones/{cotizacion_id}/analizar"]["post"]
-    assert "ResultadoAnalisis" in str(ruta["responses"]["200"]) and "multipart/form-data" in ruta["requestBody"]["content"]
+    assert "AnalisisFoto" in str(ruta["responses"]["200"]) and "multipart/form-data" in ruta["requestBody"]["content"]
 
 
 def test_no_hay_endpoints_publicos_de_escritura_de_consumo(cliente):

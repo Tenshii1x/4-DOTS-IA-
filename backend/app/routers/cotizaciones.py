@@ -1,7 +1,7 @@
 """Rutas públicas de P2 para cotizaciones.
 
-Analizar fotos, responder preguntas y confirmar son rutas de P1 (/api/ai/cotizaciones/...),
-que usan las funciones de app.services.cotizaciones.
+Analizar fotos, responder preguntas y confirmar están en /api/ai/cotizaciones/...
+(app.routers.ia), que une el agente de IA con app.services.cotizaciones.
 
 Acceso en el MVP sin login: quien tiene el cotizacion_id (aleatorio, no adivinable) es
 quien creó la cotización; el listado del panel pide además X-Panel-Token.
@@ -144,6 +144,8 @@ def registrar_caso(cotizacion_id: str = CotizacionId, db: Session = Depends(get_
 def resolver_revision(
     resolucion: ResolucionRevision, cotizacion_id: str = CotizacionId, db: Session = Depends(get_db)
 ) -> RevisionResuelta:
+    if servicio.liberar_analisis_vencidos(db, cotizacion_id):
+        db.commit()  # un análisis que nunca terminó queda liberado aunque la resolución falle
     resuelta = servicio.resolver_revision(db, cotizacion_id, resolucion)
     db.commit()
     return resuelta

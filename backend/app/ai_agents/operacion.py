@@ -151,7 +151,9 @@ def evento_resultado(consumo: ConsumoProveedor, *, request_id: str, cotizacion_i
         if isinstance(valor, (str, int, float, bool)) and valor is not None:
             meta[campo] = valor[:300] if isinstance(valor, str) else valor
     meta["estado_local"] = "resultado"
-    meta["peticion_http_confirmada"] = not proveedor.simulado
+    # INT-002: la petición HTTP se confirma solo si SALIÓ (el proveedor real cuenta `imagenes=1` únicamente cuando envió); un fallo de conexión anterior
+    # al envío informa `imagenes=0` y por tanto `False`. Mock nunca hace una petición HTTP.
+    meta["peticion_http_confirmada"] = (not proveedor.simulado) and consumo.imagenes > 0
     evento = {"request_id": request_id, "cotizacion_id": cotizacion_id, "empresa_id": "demo", "proveedor": proveedor.nombre, "modelo": proveedor.modelo,
               "tokens_entrada": consumo.tokens_entrada, "tokens_salida": consumo.tokens_salida, "tokens_razonamiento": consumo.tokens_razonamiento,
               "imagenes": consumo.imagenes, "costo_estimado_usd": consumo.costo_estimado_usd, "costo_reportado_usd": consumo.costo_reportado_usd,

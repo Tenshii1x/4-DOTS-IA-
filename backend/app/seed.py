@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import SessionLocal
 from app.models import CatalogoItem, Tarifa, TipoServicio, Vehiculo
-from app.services.texto import normalizar
+from app.services.texto import clave_busqueda, normalizar
 
 logger = logging.getLogger("seed")
 
@@ -121,7 +121,7 @@ class SeedItem(SeedModel):
     def sinonimos_normalizados(self) -> list[str]:
         vistos: dict[str, None] = {}
         for texto in [self.nombre, *self.sinonimos]:
-            normalizado = normalizar(texto)
+            normalizado = clave_busqueda(texto)  # igual que la consulta de buscar_objeto
             if normalizado:
                 vistos.setdefault(normalizado, None)
         return list(vistos)

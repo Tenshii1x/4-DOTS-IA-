@@ -21,12 +21,14 @@ from sqlalchemy.orm import Session
 from app.ai_agents import evidencia as evid
 from app.ai_agents import operacion as op
 from app.ai_agents.operacion import ErrorOperacion, ProveedorElegido
+from app.ai_agents.persistencia import estado_agente
 from app.ai_agents.persistencia.modelos import AIEstadoGrupo, AIOperacion
 from app.ai_agents.schemas.contrato import AccionRequerida as AccionIA
 from app.ai_agents.schemas.contrato import ObjetoInventario as ObjetoIA
 from app.errors import AppError
 from app.models import Accion, Cotizacion, Grupo
 from app.schemas.contrato import EventoConsumoIA, ResultadoAnalisis
+from app.schemas.cotizacion import AnalisisFoto
 from app.services import consumo_ia, cotizaciones
 from app.schemas.contrato import Estado
 
@@ -68,6 +70,11 @@ class Final:
 
 def _json(modelo: Any) -> dict:
     return modelo.model_dump(mode="json")
+
+
+def _analisis_foto(resultado: ResultadoAnalisis, proveedor: ProveedorElegido, request_id: str | None) -> dict:
+    """Contrato unificado (INT-002): `ResultadoAnalisis` de P1/P2 + `request_id`, `simulado`, `proveedor` y `modelo` (los pide P2 y el frontend)."""
+    return _json(AnalisisFoto(**resultado.model_dump(), request_id=request_id, simulado=proveedor.simulado, proveedor=proveedor.nombre, modelo=proveedor.modelo))
 
 
 class Repositorio:
@@ -113,14 +120,14 @@ class Repositorio:
             if previa is not None:
                 return self._reproducir(db, cot, previa, huella, lease_s)
 
-            fila_estado = db.scalar(select(AIEstadoGrupo).where(AIEstadoGrupo.cotizacion_id == cot.id, AIEstadoGrupo.grupo_id == grupo_id).with_for_update())
-            estado = evid.EstadoGrupo.model_validate(fila_estado.estado) if fila_estado else evid.nuevo_estado(cotizacion_id, grupo_id)
-
             self._liberar_vencidas(db, cot, grupo_id, lease_s)
             activa = db.scalar(select(AIOperacion.id).where(AIOperacion.cotizacion_id == cot.id, AIOperacion.grupo_id == grupo_id,
                                                            AIOperacion.estado.in_(op.ESTADOS_ACTIVOS)))
             if activa is not None:
                 raise ErrorOperacion(409, "grupo_ocupado", "Ya hay un análisis en curso para este grupo; espera a que termine.", {"grupo_id": grupo_id})
+
+            # (tras cerrar las vencidas, que pueden contar un fallo técnico) INT-002: el inventario, las acciones y el estado salen de P2 (autoritativos); del agente solo la evidencia y las tomas.
+            estado, _fila = estado_agente.estado_autoritativo(db, cot, grupo_id)
 
             self._validar_accion(db, cot, grupo_id, accion_id)
             try:
@@ -181,6 +188,11 @@ class Repositorio:
     def _vencida(fila: AIOperacion, lease_s: float) -> bool:
         return (op.ahora() - fila.actualizado_en).total_seconds() > lease_s
 
+    def liberar_vencidas_de_cotizacion(self, db: Session, cot: Cotizacion, lease_s: float) -> None:
+        """Cierra (sin reenviar nada) las operaciones activas que superaron su plazo, en TODOS los grupos. La usan /responder y /confirmar."""
+        for grupo_id in sorted(set(db.scalars(select(AIOperacion.grupo_id).where(AIOperacion.cotizacion_id == cot.id, AIOperacion.estado.in_(op.ESTADOS_ACTIVOS))))):
+            self._liberar_vencidas(db, cot, grupo_id, lease_s)
+
     def _liberar_vencidas(self, db: Session, cot: Cotizacion, grupo_id: str, lease_s: float) -> None:
         for fila in db.scalars(select(AIOperacion).where(AIOperacion.cotizacion_id == cot.id, AIOperacion.grupo_id == grupo_id,
                                                          AIOperacion.estado.in_(op.ESTADOS_ACTIVOS)).with_for_update()):
@@ -220,15 +232,7 @@ class Repositorio:
         return r
 
     def _guardar_estado(self, db: Session, cot: Cotizacion, estado: evid.EstadoGrupo, fila: AIEstadoGrupo | None = None) -> None:
-        pendientes = [o.id for o in estado.inventario if o.id and (estado.coincidencias.get(o.id) and estado.coincidencias[o.id].tipo == "catalogo_no_disponible")]
-        datos = _json(estado)
-        if fila is None:
-            fila = db.scalar(select(AIEstadoGrupo).where(AIEstadoGrupo.cotizacion_id == cot.id, AIEstadoGrupo.grupo_id == estado.grupo_id).with_for_update())
-        if fila is None:
-            db.add(AIEstadoGrupo(cotizacion_id=cot.id, grupo_id=estado.grupo_id, estado=datos, reenriquecer=pendientes, version=1))
-        else:
-            fila.estado, fila.reenriquecer, fila.version = datos, pendientes, fila.version + 1
-        db.flush()
+        estado_agente.guardar_estado_agente(db, cot, estado, fila)
 
     def _validar_accion(self, db: Session, cot: Cotizacion, grupo_id: str, accion_id: str | None) -> None:
         if accion_id is None:
@@ -284,7 +288,7 @@ class Repositorio:
 
             consumo_ia.registrar_consumo_ia(db, EventoConsumoIA(**evento))
             fila.estado, fila.llamadas_realizadas = "completada", (0 if reserva.proveedor.simulado else intento_llamada)
-            cuerpo = _json(guardado)
+            cuerpo = _analisis_foto(guardado, reserva.proveedor, evento["request_id"])
             fila.respuesta, fila.http_status = cuerpo, 200
             usadas = len(estado_nuevo.tomas)
             return Final(200, cuerpo, usadas, max(0, op.MAX_FOTOS_GRUPO - usadas), reserva.proveedor.simulado)
@@ -316,7 +320,8 @@ class Repositorio:
             db.refresh(grupo)
             usadas = grupo.intentos_usuario
             if grupo.estado == Estado.MANUAL_REVIEW.value and r is not None:
-                cuerpo = _json(ResultadoAnalisis.model_validate(r.resultado.model_dump(mode="json")))
+                cuerpo = _analisis_foto(ResultadoAnalisis.model_validate(r.resultado.model_dump(mode="json")), reserva.proveedor,
+                                        evento["request_id"] if evento else None)
                 fila.respuesta, fila.http_status = cuerpo, 200
                 return Final(200, cuerpo, usadas, max(0, op.MAX_FOTOS_GRUPO - usadas), reserva.proveedor.simulado)
             cuerpo = {"error": {"codigo": codigo, "mensaje": mensaje, "detalles": {"estado": grupo.estado, "reintentos_tecnicos": grupo.reintentos_tecnicos,

@@ -395,6 +395,18 @@ def test_error_de_conexion_antes_del_envio_una_sola_peticion_y_sin_reenvio_autom
     assert estado_p2(cliente, cot)["grupos"][0]["intentos_usuario"] == 0 and len(eventos(cot)) == 1
 
 
+def test_peticion_http_confirmada_distingue_el_fallo_previo_al_envio_del_http_recibido(cliente, cotizaciones_propias, transporte):
+    cot = cotizaciones_propias()
+    transporte.guion(httpx.ConnectError("sin ruta"))
+    enviar(cliente, cot, "a", jpeg(660), clave="clave-http-conf-1")  # nada salió: ConnectError antes de enviar
+    transporte.guion(httpx.Response(502, json={"error": {"code": 502, "message": "x"}}))
+    enviar(cliente, cot, "a", jpeg(660), clave="clave-http-conf-2")  # la petición salió y el proveedor respondió 502
+    transporte.guion(respuesta_ok)
+    enviar(cliente, cot, "a", jpeg(660), clave="clave-http-conf-3")
+    conexion, http_502, ok = [e.metadatos["peticion_http_confirmada"] for e in eventos(cot)]
+    assert (conexion, http_502, ok) == (False, True, True)
+
+
 def test_timeout_con_resultado_desconocido_nunca_se_reenvia_solo(cliente, cotizaciones_propias, transporte, monkeypatch):
     monkeypatch.setenv("AI_MAX_RETRIES", "1")
     transporte.guion(httpx.ReadTimeout("sin respuesta"), respuesta_ok)

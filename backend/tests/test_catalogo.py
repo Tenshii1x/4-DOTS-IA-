@@ -1,11 +1,25 @@
+import json
 from pathlib import Path
 
 import pytest
 
 from app.config import get_settings
 from app.schemas.contrato import ObjetoInventario, OrigenDato
-from app.seed import cargar
-from app.services.catalogo import buscar_objeto, enriquecer_objeto
+from app.seed import SeedItem, cargar
+from app.services.catalogo import buscar_objeto, enriquecer_objeto, listar_catalogo
+from app.services.texto import clave_busqueda
+
+
+SEEDS = Path(get_settings().seeds_dir)
+
+
+def _seed(archivo: str):
+    """Lo que dice el JSON del seed: las pruebas no fijan datos que P4 puede cambiar."""
+    return json.loads((SEEDS / archivo).read_text(encoding="utf-8"))
+
+
+def _item_seed(codigo: str) -> dict:
+    return next(i for i in _seed("catalogo_mudanza.json")["items"] if i["codigo"] == codigo)
 
 
 @pytest.fixture(autouse=True)
@@ -63,24 +77,115 @@ def test_buscar_objeto_respeta_el_tipo_de_servicio(db_session):
 
 
 def test_item_tiene_formato_ct003(db_session):
-    item = buscar_objeto(db_session, "sofá").model_dump()
+    item = buscar_objeto(db_session, "sofá 3 plazas").model_dump()
+    seed = _item_seed("sofa-3-plazas")
+    largo, ancho, alto = seed["medidas_cm"]
 
-    assert item["medidas_cm"] == (210, 90, 85)
-    assert item["peso_unitario_kg"] == {"min": 31.5, "estimado": 45, "max": 58.5}
-    assert item["fuente"] == "dato de ejemplo"
-    assert item["volumen_m3"] == pytest.approx(1.6065, abs=1e-4)
+    assert item["id"] == "sofa-3-plazas"
+    assert item["medidas_cm"] == tuple(seed["medidas_cm"])
+    assert item["peso_unitario_kg"] == seed["peso_unitario_kg"]
+    assert item["fuente"] == seed["fuente"]
+    assert item["volumen_m3"] == pytest.approx(largo * ancho * alto / 1_000_000, abs=1e-4)
+
+
+def test_cada_objeto_se_encuentra_por_su_nombre(db_session):
+    for tipo, archivo in (("mudanza", "catalogo_mudanza.json"), ("materiales", "catalogo_materiales.json")):
+        for seed in _seed(archivo)["items"]:
+            item = buscar_objeto(db_session, seed["nombre"], contenido=seed.get("contenido"), tipo_servicio=tipo)
+            assert item is not None and item.id == seed["codigo"], (seed["nombre"], item and item.id)
+
+
+def test_cada_sinonimo_lleva_a_un_objeto_que_lo_tiene(db_session):
+    """Un sinónimo puede ser de varios objetos ("sofa"), pero nunca debe dar uno que no lo tenga."""
+    for tipo, archivo in (("mudanza", "catalogo_mudanza.json"), ("materiales", "catalogo_materiales.json")):
+        items = [SeedItem.model_validate(i) for i in _seed(archivo)["items"]]
+        duenos: dict[str, set[str]] = {}
+        for item in items:
+            for clave in item.sinonimos_normalizados():
+                duenos.setdefault(clave, set()).add(item.codigo)
+        for item in items:
+            for sinonimo in item.sinonimos:
+                encontrado = buscar_objeto(db_session, sinonimo, contenido=item.contenido, tipo_servicio=tipo)
+                assert encontrado is not None, (item.codigo, sinonimo)
+                assert encontrado.id in duenos[clave_busqueda(sinonimo)], (item.codigo, sinonimo, encontrado.id)
+
+
+@pytest.mark.parametrize("nombre", ["sofa en u", "sillon en u", "sofa grande en u", "rinconera en u"])
+def test_la_forma_en_u_distingue_el_sofa(db_session, nombre):
+    assert buscar_objeto(db_session, nombre).id == "sofa-seccional-u"
+
+
+@pytest.mark.parametrize(
+    ("texto", "clave"),
+    [
+        ("Caja de libros", "caja libros"),
+        ("Sofá en U", "sofa u"),
+        ("Varilla 3/8", "varilla 3/8"),
+        ("de la", "de la"),  # solo palabras vacías: no se vacía
+        ("¿?", ""),
+        ("", ""),
+    ],
+)
+def test_clave_busqueda(texto, clave):
+    assert clave_busqueda(texto) == clave
 
 
 # --- enriquecer_objeto --------------------------------------------------------
 
 
+
+
+@pytest.mark.parametrize("categoria", [None, "recamara", "Recámara", "sala"])
+@pytest.mark.parametrize("nombre", ["cama de perro", "cama para perro", "cama de gato", "cama elastica"])
+def test_un_nombre_que_el_catalogo_no_explica_entero_no_es_coincidencia_exacta(db_session, nombre, categoria):
+    """Caso de AI-008: 'cama de perro' contiene el sinónimo 'cama', pero el catálogo no explica
+    'perro'. La coincidencia queda parcial (el agente valida si es compatible); nunca 1.0,
+    tampoco con la categoría."""
+    encontrado = buscar_objeto(db_session, nombre, categoria)
+    assert encontrado is None or encontrado.coincidencia <= 0.75
+
+
+@pytest.mark.parametrize(
+    "nombre", ["Sofá de cuero negro", "Televisor 4K de 55 pulgadas", "Sillas de madera blancas", "Mesa de comedor de madera"]
+)
+def test_numeros_medidas_material_y_color_no_bajan_la_coincidencia(db_session, nombre):
+    encontrado = buscar_objeto(db_session, nombre)
+    assert encontrado is not None and encontrado.coincidencia == 1.0
+
+
+@pytest.mark.parametrize(
+    ("nombre", "categoria", "esperado"),
+    [
+        ("Librero con libros", "sala", "librero"),
+        ("Ropero con ropa", "recamara", "ropero"),
+        ("Maleta con ropa", "otros", "maleta"),
+        ("Mesa de cocina con 4 sillas", "cocina", "mesa-cocina"),
+        ("caja de libros", None, "caja-mediana-libros"),
+        ("Refrigerador Samsung", "cocina", "refrigerador-1-puerta"),
+        ("Cama matrimonial con cabecera", "recamara", "cama-matrimonial"),
+        ("Estufa de 4 quemadores", "cocina", "estufa"),
+    ],
+)
+def test_palabras_de_mas_no_cambian_el_mejor_objeto(db_session, nombre, categoria, esperado):
+    """Una palabra que el catálogo no explica baja la coincidencia, pero no hace que gane
+    otro objeto (p. ej. una caja con ese contenido) ni deja el nombre sin coincidencia."""
+    encontrado = buscar_objeto(db_session, nombre, categoria)
+    assert encontrado is not None and encontrado.id == esperado
+
+
+def test_la_coincidencia_parcial_ordena_el_listado(db_session):
+    candidatos = listar_catalogo(db_session, q="cama de perro")
+    assert candidatos[0].id == "cama-matrimonial"
+    assert all(c.coincidencia <= 0.75 for c in candidatos)
+
 def test_enriquecer_completa_desde_el_catalogo(db_session):
     objeto = enriquecer_objeto(db_session, ObjetoInventario(nombre="refri", cantidad=1))
 
-    assert objeto.catalogo_id == "refrigerador-1-puerta"
+    assert objeto.catalogo_id == buscar_objeto(db_session, "refri").id
+    assert objeto.catalogo_id.startswith("refrigerador")
     assert objeto.origen_medidas is OrigenDato.CATALOGO
     assert objeto.origen_peso is OrigenDato.CATALOGO
-    assert objeto.medidas_cm == (65, 60, 150)
+    assert objeto.medidas_cm == tuple(_item_seed(objeto.catalogo_id)["medidas_cm"])
     assert objeto.requiere_revision is False
 
 
@@ -200,6 +305,35 @@ def test_enriquecer_por_http(client):
 def test_vehiculos_ordenados_por_tamano(client):
     vehiculos = client.get("/api/vehiculos").json()
 
-    assert [v["id"] for v in vehiculos] == ["camioneta", "camion-3-5", "rabon"]
-    assert vehiculos[0]["dimensiones_interiores_cm"] == [302, 190, 185]
+    seed = sorted(_seed("vehiculos.json"), key=lambda v: v["orden"])
+
+    assert [v["id"] for v in vehiculos] == [v["codigo"] for v in seed]
+    assert [v["capacidad_m3"] for v in vehiculos] == sorted(v["capacidad_m3"] for v in vehiculos)
+    assert vehiculos[0]["dimensiones_interiores_cm"] == seed[0]["dimensiones_interiores_cm"]
     assert isinstance(vehiculos[0]["tarifa_base"], float)
+
+
+
+def test_enriquecer_con_coincidencia_parcial_pide_revision(db_session):
+    """AI-008: los datos de la cama matrimonial no se guardan como seguros para una cama de perro."""
+    objeto = ObjetoInventario(id="obj-001", grupo_id="recamara-1", nombre="Cama de perro", categoria="recamara", cantidad=1)
+    enriquecido = enriquecer_objeto(db_session, objeto)
+    assert enriquecido.catalogo_id == "cama-matrimonial"
+    assert enriquecido.requiere_revision is True
+
+
+def test_enriquecer_con_coincidencia_exacta_no_pide_revision(db_session):
+    objeto = ObjetoInventario(id="obj-001", grupo_id="sala-1", nombre="Sofá de cuero negro", cantidad=1)
+    assert enriquecer_objeto(db_session, objeto).requiere_revision is False
+
+
+@pytest.mark.parametrize("nombre", ["Mesa de herramientas", "Mueble de cocina", "Bolsa de ropa", "Cajonera de herramientas"])
+def test_el_contenido_solo_suma_si_el_nombre_es_una_caja(db_session, nombre):
+    encontrado = buscar_objeto(db_session, nombre)
+    assert encontrado is None or encontrado.categoria != "cajas"
+
+
+@pytest.mark.parametrize("nombre", ["Madera", "Tres", "55 pulgadas"])
+def test_un_nombre_sin_palabras_propias_no_es_coincidencia_exacta(db_session, nombre):
+    encontrado = buscar_objeto(db_session, nombre)
+    assert encontrado is None or encontrado.coincidencia < 1

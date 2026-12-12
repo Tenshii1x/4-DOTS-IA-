@@ -127,6 +127,17 @@ def test_el_evento_de_resultado_no_inventa_datos_y_valida_con_el_esquema_de_p2()
     assert ct006.validar_evento(e) == []  # el esquema de referencia de P2 lo aceptaría
 
 
+def test_peticion_http_confirmada_solo_si_la_peticion_salio():
+    ok = op.evento_resultado(_consumo(), request_id="ai-x-1", cotizacion_id="COT-1", grupo_id="g", proveedor=PROV_REAL, fecha=FECHA)
+    http_502 = op.evento_resultado(_consumo(estado="error_servidor", tokens_entrada=None, tokens_salida=None, costo_reportado_usd=None), request_id="ai-x-1",
+                                   cotizacion_id="COT-1", grupo_id="g", proveedor=PROV_REAL, fecha=FECHA)
+    antes_del_envio = ErrorProveedor("conexion", "x", _consumo(estado="error_conexion", imagenes=0, tokens_entrada=None, tokens_salida=None, costo_reportado_usd=None),
+                                     simulado=False)
+    previo = op.evento_desde_error(antes_del_envio, request_id="ai-x-1", cotizacion_id="COT-1", grupo_id="g", proveedor=PROV_REAL, fecha=FECHA)
+    assert ok["metadatos"]["peticion_http_confirmada"] is True and http_502["metadatos"]["peticion_http_confirmada"] is True
+    assert previo["metadatos"]["peticion_http_confirmada"] is False and previo["estado"] == "error_conexion"
+
+
 def test_el_evento_mock_es_simulado_con_ceros_del_proveedor_y_valida():
     from app.ai_agents import ct006
     from app.ai_agents.providers import MockProvider

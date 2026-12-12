@@ -40,6 +40,8 @@ UMBRAL_SINONIMO = 0.9  # P2: un alias registrado puntúa ≈1; por debajo es sol
 # Adjetivos que no cambian la identidad del objeto: no impiden aceptar una aproximación.
 _ADJETIVOS = {"gris", "negro", "blanco", "cafe", "marron", "azul", "rojo", "verde", "beige", "madera", "metal", "nuevo", "viejo", "usado",
               "grande", "chico", "pequeno", "mediano", "bonito", "moderno", "antiguo", "pesado", "ligero", "plegable"}
+# Mismas «palabras vacías» que `app.services.texto.PALABRAS_VACIAS` de P2 (copia: este módulo no importa P2 al cargarse; la prueba de PostgreSQL vigila la deriva).
+_PALABRAS_VACIAS_P2 = frozenset("a al con de del el en la las lo los o para por un una unas unos y".split())
 _RUIDO = re.compile(r"\b(?:cerrad[ao]s?|sellad[ao]s?)\b")
 # Cómo puede decir una persona el contenido de una caja → clave de contenido del catálogo (`ropa|libros|cocina|herramientas|varios`).
 _CONTENIDOS = (
@@ -119,7 +121,10 @@ def _exacto(texto: str) -> str:
     """Forma para comparar NOMBRE O ALIAS COMPLETOS: minúsculas, sin tildes ni signos, sin «cerrada». NO ordena palabras ni aplica sinónimos
     (`clave` convierte «sillón» en «sofá» y sirve para parecidos, no para decidir que dos nombres son el mismo alias)."""
     t = unicodedata.normalize("NFKD", _RUIDO.sub(" ", texto.lower()))
-    return " ".join(re.sub(r"[^a-z0-9]+", " ", "".join(c for c in t if not unicodedata.combining(c))).split())
+    palabras = re.sub(r"[^a-z0-9]+", " ", "".join(c for c in t if not unicodedata.combining(c))).split()
+    # INT-002: el seed de P2 guarda nombre y alias SIN palabras vacías (`texto.clave_busqueda`: «mesita de noche» → «mesita noche»); se compara en la misma forma.
+    # Una forma que solo tuviera palabras vacías se conserva tal cual (como hace P2).
+    return " ".join([p for p in palabras if p not in _PALABRAS_VACIAS_P2] or palabras)
 
 
 def _reparar(texto_catalogo: str, consulta: str) -> str:
