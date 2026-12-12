@@ -197,27 +197,29 @@ Pendiente de decidir con el equipo: el cálculo usa la cota del catálogo aunque
 | 8 pruebas fallaban con los seeds nuevos de P4 (4 vehículos, medidas reales) | Las pruebas leen lo esperado de los JSON del seed; P4 puede cambiar datos sin romperlas. Nueva prueba: cada objeto del catálogo se encuentra por su propio nombre |
 | La API mostraba 3 vehículos y el seed tiene 4 | No era un error: el seed se aplica al arrancar el backend. Tras actualizar la rama: `docker compose up -d --build backend` |
 | El panel responde 503 | Falta `PANEL_TOKEN` en el `.env` de quien lo prueba (es a propósito: sin token el panel queda cerrado) |
-| `POST /api/ai/cotizaciones/{id}/analizar` daba 404 | Nadie había publicado las rutas del agente. Ahora existen (`routers/ia.py` + `services/agente.py`), ver abajo |
+| `POST /api/ai/cotizaciones/{id}/analizar` daba 404 | Faltaban las rutas del agente. `/analizar` lo publica P1; `/responder` y `/confirmar`, P2 (`routers/ia.py` + `services/agente.py`), ver abajo |
 
 #### Rutas del agente (`/api/ai/cotizaciones/{id}/...`)
 
-Unen el agente de P1 (`app/ai_agents`) con los servicios de P2. Son las que llama `frontend/src/api.ts`.
+Son las que llama `frontend/src/api.ts`. `/analizar` es de P1 (`app/ai_agents/router.py`, rama `feature/ai-agentRevision`):
+guarda el inventario con los servicios de P2 (`registrar_intento`, `guardar_analisis`). P2 había publicado su propio
+`/analizar` mientras faltaba el de P1; se quitó para no duplicar la ruta (acuerdo con P1 en la revisión de integración).
 
-| Ruta | Entrada | Respuesta |
-|---|---|---|
-| `POST …/analizar` | multipart: `grupo_id` + una foto en `fotos` | `AnalisisFoto`: objetos y preguntas del grupo, `request_id`, `simulado` |
-| `POST …/responder` | `RespuestaAccion` (`accion_id`, `metodo`, `descripcion` o `peso_unitario_kg`) | `EstadoCotizacion` (inventario y preguntas pendientes) |
-| `POST …/confirmar` | `ConfirmacionInventario` (`inventario`, `confirmado: true`) | `EstadoCotizacion`; el precio se lee con `GET /api/cotizaciones/{id}` |
+| Ruta | De | Entrada | Respuesta |
+|---|---|---|---|
+| `POST …/analizar` | P1 | multipart: `grupo_id` + una foto (`imagen` o `fotos`) | `ResultadoAnalisis` del grupo |
+| `POST …/responder` | P2 | `RespuestaAccion` (`accion_id`, `metodo`, `descripcion` o `peso_unitario_kg`) | `EstadoCotizacion` (inventario y preguntas pendientes) |
+| `POST …/confirmar` | P2 | `ConfirmacionInventario` (`inventario`, `confirmado: true`) | `EstadoCotizacion`; el precio se lee con `GET /api/cotizaciones/{id}` |
 
-- **Proveedor:** Mock por defecto (`simulado: true`: los objetos NO salen de la foto). Para analizar fotos de verdad:
-  `AI_PROVIDER=openrouter`, `AI_LAB_REAL_ENABLED=true` y `OPENROUTER_API_KEY` en el `.env` del backend (si falta algo, 503 y la foto no cuenta).
-- **Objetos:** el agente los busca en el catálogo de PostgreSQL (ya no en el catálogo falso de P1).
-- **Caja cerrada:** el agente pregunta qué contiene. Si la descripción dice un contenido conocido ("libros", "trastes", "juguetes"),
-  la caja toma medidas y peso de esa caja del catálogo; si no se reconoce o mezcla ("ropa y libros"), el peso no se inventa.
-- **Fallos:** si el proveedor falla, la foto vuelve al grupo (cuenta como reintento técnico, no como foto del usuario).
-- **Idempotency-Key** (o `X-Client-Action-ID`): reintentar con la misma llave devuelve la misma respuesta
-  (`Idempotent-Replayed: true`) en vez de gastar otra foto o fallar con 409. Tabla `solicitudes_idempotentes`.
-- **Consumo de IA:** el real se copia a `consumo_ia` con la transformación CT-006 de P1; el simulado, en cero.
+- **Caja cerrada:** si la descripción dice un contenido conocido ("libros", "trastes", "juguetes"), la caja toma medidas
+  y peso de esa caja del catálogo; si no se reconoce o mezcla ("ropa y libros"), el peso no se inventa.
+- **Idempotency-Key** (o `X-Client-Action-ID`) en `/responder` y `/confirmar`: la llave se reserva antes de actuar;
+  repetir con la misma llave devuelve la misma respuesta (`Idempotent-Replayed: true`); si la primera sigue en curso,
+  409 `solicitud_en_curso`. Tabla `solicitudes_idempotentes`.
+- **Análisis que nunca terminó:** un grupo en `analyzing` más de 10 min (`grupos.analizando_desde`) se libera al confirmar,
+  al registrar otra foto o al resolver la revisión (`liberar_analisis_vencidos`). Pendiente de alinear con el vencimiento propio de P1.
+- **Pendiente con P1:** que una segunda foto no borre lo que el usuario respondió en `/responder` (P1 consolida el grupo desde
+  `ai_estados_grupo`).
 - **Falta en el front:** `createRequest` no envía `traslado.distancia_km`, y sin distancia la cotización termina en
   `manual_review` ("Falta la distancia del traslado"). Hay que pedirla en el formulario (y, si se puede, pisos y elevador).
 
