@@ -8,6 +8,7 @@ Hay un panel en `cotiza-carga/` con permiso `agent` y sdk 8. No usa internet: ll
 | `buscar_objeto` | lectura | Busca un mueble por nombre o sinónimo y devuelve sus medidas en cm y su peso en kg. |
 | `cotizar` | lectura | Recibe la lista de objetos con sus cantidades y devuelve el volumen (con un 15 % de margen), el peso, el vehículo, los ayudantes y el rango de precio en US$. También lo muestra en el panel. |
 | `guardar_cotizacion` | escritura | Guarda la cotización con un código `CC-AAAAMMDD-NNN` en `deska.storage`. |
+| `ver_recorrido` | lectura | Muestra en el panel las 9 pantallas reales de la app desplegada (caso CASO-000007, IA real) y devuelve los pasos. |
 | `listar_cotizaciones` | lectura | Devuelve las últimas 20 cotizaciones guardadas. |
 
 La fórmula es la misma de referencia del backend (CT-005). Los objetos que no están en el catálogo no se suman y aparecen en `no_reconocidos`.

@@ -25,3 +25,15 @@ li { background: #fff; border: 1px solid var(--linea); border-radius: 10px; padd
 li small { color: var(--suave); }
 li.vacio { color: var(--suave); }
 footer { margin-top: 16px; color: var(--suave); font-size: 12px; }
+
+.tabs { display: flex; gap: 6px; margin: 12px 0 4px; }
+.tabs button { margin: 0; flex: 1; background: #fff; color: var(--tinta); border: 1px solid var(--linea); padding: 8px 10px; font-size: 13px; }
+.tabs button[aria-selected="true"] { background: var(--tinta); color: #fff; border-color: var(--tinta); }
+.intro { color: var(--suave); font-size: 13px; margin: 10px 0 8px; }
+.paso { margin: 0; background: #fff; border: 1px solid var(--linea); border-radius: 14px; overflow: hidden; }
+.paso img { display: block; width: 100%; height: auto; max-height: 380px; object-fit: cover; object-position: top; }
+.paso figcaption { padding: 10px 12px; display: grid; gap: 3px; }
+.paso figcaption span:first-child { color: var(--naranja); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.nav-pasos { display: flex; gap: 8px; margin-top: 8px; }
+.nav-pasos button { margin: 0; flex: 1; }
+.nav-pasos button:disabled { opacity: .4; cursor: default; }

@@ -46,7 +46,15 @@ Cotiza Carga convierte fotos de una mudanza en una cotización revisable. La per
 
 ## Integración con Deska
 
-Panel de Deska «Cotiza Carga» (`docs/p4-producto-demo/panel_deska/cotiza-carga/`, permiso `agent`, sdk 8): el agente de Deska puede `buscar_objeto` en el catálogo, `cotizar` una mudanza (volumen, peso, vehículo, ayudantes y rango de precio), `guardar_cotizacion` con un código `CC-AAAAMMDD-NNN` y `listar_cotizaciones`. Usa el mismo catálogo, los mismos vehículos y las mismas tarifas de ejemplo que la app, y funciona sin internet. Todo el proyecto se construyó orquestando agentes (Claude Code y Codex) desde Deska.
+**Panel de Deska «Cotiza Carga», instalado y probado en Deska el 12/12/2026** (`docs/p4-producto-demo/panel_deska/cotiza-carga/`, permiso `agent`, sdk 8). El agente de Deska puede usar 5 acciones:
+
+- `buscar_objeto`: busca un mueble en el catálogo (medidas y peso).
+- `cotizar`: calcula volumen, peso, vehículo, ayudantes y rango de precio, y lo muestra en el panel.
+- `guardar_cotizacion`: guarda la cotización con un código `CC-AAAAMMDD-NNN` (probado: respondió `ok`).
+- `ver_recorrido`: muestra en el panel el **recorrido funcional de la app real** (9 pantallas del caso CASO-000007 con IA real: foto → reconoce → pregunta → confirma → cotiza → PDF y código).
+- `listar_cotizaciones`: lista las cotizaciones guardadas.
+
+Usa el mismo catálogo, los mismos vehículos y las mismas tarifas de ejemplo que la app, y funciona sin internet. Además, todo el proyecto se construyó orquestando agentes (Claude Code y Codex) desde Deska.
 
 ## Stack
 
