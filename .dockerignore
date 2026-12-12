@@ -1,0 +1,23 @@
+# Contexto de construcción de deploy/Dockerfile.render (contexto = raíz del repo).
+# La imagen solo necesita backend/, database/ y deploy/arrancar.sh: lo demás no entra al contexto.
+.git
+.github
+.local-ai
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.venv
+**/venv
+**/node_modules
+frontend
+docs
+experiments
+integrations
+*.md
+!backend/**/*.md
+!database/**/*.md

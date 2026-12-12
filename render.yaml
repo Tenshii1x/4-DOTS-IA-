@@ -1,57 +1,66 @@
-# Despliegue de Cotiza Carga en Render (plan gratis). Guía: deploy/DESPLIEGUE.md
-# Render valida este archivo al importarlo como Blueprint (New → Blueprint).
+# Despliegue temporal de Cotiza Carga en Render (planes gratuitos). Guía completa: deploy/DESPLIEGUE.md
+#
+# Qué crea este Blueprint: 1 Web Service (backend) y 1 Static Site (frontend).
+# NO crea base de datos: reutiliza la PostgreSQL gratuita ya existente («cotizacarga-db»);
+# su URL INTERNA se pega a mano en DATABASE_URL cuando Render la pide.
+# Render usa la rama que elijas al crear el Blueprint (no hay `branch:` aquí a propósito):
+# elige la rama que contiene este archivo y NO `develop`, que está por detrás de feature/frontend.
+# Todo el despliegue público queda en MOCK (sin costo de IA): no hace falta ninguna clave de OpenRouter.
 services:
-  # Backend: FastAPI + agente de IA + PDF
+  # Backend: FastAPI + agente de IA (simulado) + PDF. Migra y carga el catálogo al arrancar (deploy/arrancar.sh).
   - type: web
     name: cotiza-carga-api
     runtime: docker
     plan: free
+    # AJUSTAR: debe ser la MISMA región que cotizacarga-db (si no, la URL interna no conecta).
     region: virginia
     dockerfilePath: ./deploy/Dockerfile.render
     dockerContext: .
     healthCheckPath: /health
+    autoDeployTrigger: commit
     envVars:
+      # URL interna de cotizacarga-db (Render → la base → Connections → Internal Database URL). Se pega a mano.
       - key: DATABASE_URL
-        fromDatabase:
-          name: cotiza-carga-db
-          property: connectionString
+        sync: false
+      # Origen EXACTO del sitio estático (sin barra final). Si Render cambia el nombre, corrígelo (ver guía).
       - key: CORS_ORIGINS
         value: https://cotiza-carga.onrender.com
+      # Token del panel: lo genera Render (nuevo y secreto). Se consulta en Environment del servicio.
       - key: PANEL_TOKEN
         generateValue: true
-      - key: OPENROUTER_API_KEY
-        sync: false          # se pega a mano en Render; nunca en el repo
+      # IA simulada y laboratorio apagado. Para pasar a IA real ver deploy/DESPLIEGUE.md (sección «IA real»).
       - key: AI_PROVIDER
-        value: openrouter
+        value: mock
       - key: AI_LAB_REAL_ENABLED
-        value: "true"
+        value: "false"
       - key: AI_LAB_ENABLED
         value: "false"
       - key: AI_APP_TITLE
         value: Cotiza Carga
+      # Límites técnicos conservadores (nombres verificados en backend/app/ai_agents/config.py).
+      # No son autenticación: solo acotan el gasto si algún día se activa la IA real.
+      - key: AI_MAX_CALLS_PER_QUOTE
+        value: "4"
+      - key: AI_MAX_CONCURRENT_REQUESTS
+        value: "1"
+      - key: AI_MAX_REQUESTS_PER_MINUTE
+        value: "3"
 
-  # Frontend: sitio estático (Vite)
+  # Frontend: sitio estático (React + Vite). Las variables VITE_* se leen AL COMPILAR: si cambian, hay que redesplegar.
   - type: web
     name: cotiza-carga
     runtime: static
     rootDir: frontend
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
+    autoDeployTrigger: commit
     envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # URL pública del backend + /api. Si Render cambia el nombre del backend, corrígela (ver guía).
       - key: VITE_API_BASE_URL
         value: https://cotiza-carga-api.onrender.com/api
-      - key: VITE_API_URL
-        value: https://cotiza-carga-api.onrender.com
-      - key: VITE_API_MODE
-        value: api
     routes:
       - type: rewrite
         source: /*
         destination: /index.html
-
-databases:
-  - name: cotiza-carga-db
-    plan: free
-    region: virginia
-    databaseName: cotiza_carga
-    user: cotiza

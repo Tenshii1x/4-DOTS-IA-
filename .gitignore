@@ -1,4 +1,6 @@
 # Secrets and local environment
+# (.env ya versionado por error: P1 debe ejecutar `git rm --cached -- .env`; ver deploy/DESPLIEGUE.md)
+.env
 .env.*
 !.env.example
 *.pem
