@@ -6,7 +6,7 @@ import pytest
 from app.config import get_settings
 from app.schemas.contrato import ObjetoInventario, OrigenDato
 from app.seed import SeedItem, cargar
-from app.services.catalogo import buscar_objeto, enriquecer_objeto
+from app.services.catalogo import buscar_objeto, enriquecer_objeto, listar_catalogo
 from app.services.texto import clave_busqueda
 
 
@@ -132,6 +132,51 @@ def test_clave_busqueda(texto, clave):
 
 # --- enriquecer_objeto --------------------------------------------------------
 
+
+
+
+@pytest.mark.parametrize("categoria", [None, "recamara", "Recámara", "sala"])
+@pytest.mark.parametrize("nombre", ["cama de perro", "cama para perro", "cama de gato", "cama elastica"])
+def test_un_nombre_que_el_catalogo_no_explica_entero_no_es_coincidencia_exacta(db_session, nombre, categoria):
+    """Caso de AI-008: 'cama de perro' contiene el sinónimo 'cama', pero el catálogo no explica
+    'perro'. La coincidencia queda parcial (el agente valida si es compatible); nunca 1.0,
+    tampoco con la categoría."""
+    encontrado = buscar_objeto(db_session, nombre, categoria)
+    assert encontrado is None or encontrado.coincidencia <= 0.75
+
+
+@pytest.mark.parametrize(
+    "nombre", ["Sofá de cuero negro", "Televisor 4K de 55 pulgadas", "Sillas de madera blancas", "Mesa de comedor de madera"]
+)
+def test_numeros_medidas_material_y_color_no_bajan_la_coincidencia(db_session, nombre):
+    encontrado = buscar_objeto(db_session, nombre)
+    assert encontrado is not None and encontrado.coincidencia == 1.0
+
+
+@pytest.mark.parametrize(
+    ("nombre", "categoria", "esperado"),
+    [
+        ("Librero con libros", "sala", "librero"),
+        ("Ropero con ropa", "recamara", "ropero"),
+        ("Maleta con ropa", "otros", "maleta"),
+        ("Mesa de cocina con 4 sillas", "cocina", "mesa-cocina"),
+        ("caja de libros", None, "caja-mediana-libros"),
+        ("Refrigerador Samsung", "cocina", "refrigerador-1-puerta"),
+        ("Cama matrimonial con cabecera", "recamara", "cama-matrimonial"),
+        ("Estufa de 4 quemadores", "cocina", "estufa"),
+    ],
+)
+def test_palabras_de_mas_no_cambian_el_mejor_objeto(db_session, nombre, categoria, esperado):
+    """Una palabra que el catálogo no explica baja la coincidencia, pero no hace que gane
+    otro objeto (p. ej. una caja con ese contenido) ni deja el nombre sin coincidencia."""
+    encontrado = buscar_objeto(db_session, nombre, categoria)
+    assert encontrado is not None and encontrado.id == esperado
+
+
+def test_la_coincidencia_parcial_ordena_el_listado(db_session):
+    candidatos = listar_catalogo(db_session, q="cama de perro")
+    assert candidatos[0].id == "cama-matrimonial"
+    assert all(c.coincidencia <= 0.75 for c in candidatos)
 
 def test_enriquecer_completa_desde_el_catalogo(db_session):
     objeto = enriquecer_objeto(db_session, ObjetoInventario(nombre="refri", cantidad=1))

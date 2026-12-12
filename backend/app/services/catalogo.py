@@ -15,7 +15,7 @@ from app.errors import AppError
 from app.models import CatalogoItem, TipoServicio, Vehiculo
 from app.schemas.catalogo import ItemCatalogo, TipoServicioOut, VehiculoCatalogo
 from app.schemas.contrato import ObjetoInventario, OrigenDato
-from app.services.texto import PALABRAS_VACIAS, clave_busqueda, normalizar
+from app.services.texto import PALABRAS_NEUTRAS, PALABRAS_VACIAS, clave_busqueda, normalizar
 
 # Por debajo de este puntaje no hay coincidencia: el objeto queda como desconocido.
 UMBRAL_COINCIDENCIA = 0.45
@@ -28,6 +28,11 @@ UMBRAL_LISTADO = 0.25
 # - Cajas: +0.3 si su contenido coincide (pedido o mencionado en el nombre), −0.3 si es otro.
 # - +0.05 si la categoría coincide.
 _SQL_PUNTAJE = """
+SELECT p.id,
+       least(1.0, p.bruto) * p.factor AS puntaje,  -- lo que se informa (0–1)
+       p.bruto * p.factor AS orden,                -- para ordenar: el contenido de la caja desempata
+       p.similitud
+FROM (
 SELECT ci.id,
        m.puntaje
          + CASE
@@ -35,7 +40,9 @@ SELECT ci.id,
              WHEN ci.contenido = CAST(:contenido AS text) OR strpos(CAST(:q AS text), ci.contenido) > 0 THEN 0.3
              ELSE -0.3
            END
-         + CASE WHEN lower(ci.categoria) = CAST(:categoria AS text) THEN 0.05 ELSE 0 END AS puntaje,
+         + CASE WHEN lower(ci.categoria) = CAST(:categoria AS text) THEN 0.05 ELSE 0 END AS bruto,
+       1 - CAST(:castigo AS float8) * (1 - c.cobertura) AS factor,
+       ci.categoria,
        m.similitud
 FROM catalogo_items ci
 JOIN tipos_servicio ts ON ts.id = ci.tipo_servicio_id AND ci.activo AND ts.activo AND ts.codigo = CAST(:tipo AS text)
@@ -46,7 +53,27 @@ CROSS JOIN LATERAL (
            max(similarity(s, CAST(:q AS text))) AS similitud
     FROM unnest(ci.sinonimos) AS s
 ) m
+-- Qué parte del nombre explica este objeto: palabras que aparecen en alguno de sus sinónimos
+-- (o en su contenido, si es caja), sin contar números, medidas ni PALABRAS_NEUTRAS. Con
+-- 'cama perro' la cama solo explica 'cama': la coincidencia baja y deja de ser 1.0.
+CROSS JOIN LATERAL (
+    SELECT coalesce(avg(CASE WHEN EXISTS (
+                            SELECT 1 FROM unnest(ci.sinonimos) AS s2 WHERE strict_word_similarity(w, s2) >= 0.5
+                        ) OR (ci.contenido IS NOT NULL AND strict_word_similarity(w, ci.contenido) >= 0.5)
+                        THEN 1.0 ELSE 0.0 END), 1.0) AS cobertura
+    FROM unnest(string_to_array(CAST(:q AS text), ' ')) AS w
+    WHERE w <> ''
+      AND w !~ '^[0-9][0-9a-z./x]*$'
+      AND w <> ALL(CAST(:neutras AS text[]))
+) c
+) p
 """
+
+# Cuánto baja la coincidencia si ninguna palabra del nombre se explica (proporcional a las
+# que faltan): 'cama perro' frente a la cama (la mitad sin explicar) queda en 0.75.
+# Así 1.0 significa "el catálogo explica todo el nombre"; menos, coincidencia parcial que
+# el agente debe validar (puede ser 'Refrigerador Samsung' o puede ser 'Cama de perro').
+CASTIGO_SIN_EXPLICAR = 0.5
 
 
 def _parametros(nombre: str, categoria: str | None, contenido: str | None, tipo_servicio: str) -> dict:
@@ -55,6 +82,8 @@ def _parametros(nombre: str, categoria: str | None, contenido: str | None, tipo_
         "categoria": normalizar(categoria) if categoria else None,
         "contenido": normalizar(contenido) if contenido else None,
         "tipo": tipo_servicio,
+        "neutras": sorted(PALABRAS_NEUTRAS),
+        "castigo": CASTIGO_SIN_EXPLICAR,
     }
 
 
@@ -83,7 +112,7 @@ def buscar_objeto(
         return None
 
     fila = db.execute(
-        text(_SQL_PUNTAJE + " ORDER BY puntaje DESC, m.similitud DESC, ci.id LIMIT 1"), parametros
+        text(_SQL_PUNTAJE + " ORDER BY orden DESC, p.similitud DESC, p.id LIMIT 1"), parametros
     ).first()
     if fila is None or fila.puntaje is None or fila.puntaje < UMBRAL_COINCIDENCIA:
         return None
@@ -103,11 +132,11 @@ def listar_catalogo(
 
     if q and normalizar(q):
         parametros = _parametros(q, categoria, None, tipo_servicio)
-        filtro_categoria = "AND lower(ci.categoria) = CAST(:categoria AS text)" if categoria else ""
+        filtro_categoria = "AND lower(p.categoria) = CAST(:categoria AS text)" if categoria else ""
         filas = db.execute(
             text(
                 f"SELECT * FROM ({_SQL_PUNTAJE} WHERE true {filtro_categoria}) r"
-                " WHERE r.puntaje >= :umbral ORDER BY r.puntaje DESC, r.similitud DESC, r.id LIMIT :limite"
+                " WHERE r.puntaje >= :umbral ORDER BY r.orden DESC, r.similitud DESC, r.id LIMIT :limite"
             ),
             {**parametros, "umbral": UMBRAL_LISTADO, "limite": limite},
         ).all()
