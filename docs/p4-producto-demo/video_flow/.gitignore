@@ -5,3 +5,7 @@ montaje/*.mp4
 montaje/**/*.mp4
 __pycache__/
 montaje/cache/
+montaje/*.mp3
+montaje/*.wav
+montaje/voz/guia_v2/
+montaje/voz/elevenlabs/

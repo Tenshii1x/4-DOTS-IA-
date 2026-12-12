@@ -1,63 +1,53 @@
-# Cotiza Carga · entrega de 98 segundos
+# Cotiza Carga · Flow v2
 
-Desde video_flow, en CMD, con Python 3, Pillow, Segoe UI, ffmpeg y ffprobe en PATH. Los archivos de texto son UTF-8. La exportación completa no necesita internet ni leer video_v2.
+La entrega es `out/cotiza-carga-flow.mp4`. Dura 84 segundos. La primera versión queda en `out/cotiza-carga-flow_v1.mp4`. No ejecutar el exportador antiguo de LEEME_v1.md sobre la v2.
+
+Todos los comandos se ejecutan en CMD desde `docs\p4-producto-demo\video_flow`. Se necesitan Python 3, Pillow, Segoe UI, ffprobe y FFmpeg con vidstab. Los archivos son UTF-8. El montaje funciona sin internet con el material incluido.
+
+## Cambiar la voz
+
+1. Revisar [la referencia](voz_lucia_referencia.wav). Son 11,66 s de los clips 01 y 09 sin música añadida, con filtro de graves, reducción de ruido y nivelación. Se conservan las pausas de Lucía.
+2. En ElevenLabs ir a Voices → + → Instant Voice Clone. Subir el WAV, nombrar la voz y confirmar derechos y consentimiento solo si se cuenta con ellos. Guardar. La [guía de ElevenLabs](https://elevenlabs.io/docs/eleven-creative/voices/voice-cloning/instant-voice-cloning) recomienda al menos un minuto. Si el parecido es insuficiente o no se puede usar el clon, elegir una voz latina parecida.
+3. En Text to Speech generar las [17 frases](voz/FRASES_ELEVENLABS.md) por separado con la misma voz y el mismo modelo. Guardarlas en `montaje/voz/elevenlabs/` como 01.mp3 a 17.mp3. Revisar especialmente «Cotiza Carga», el precio y «pe de efe».
+4. Ejecutar una sola vez
 
 ```bat
-python montaje\exportar.py
+python montaje\v2.py --voz
 ```
 
-Se regeneran out/cotiza-carga-flow.mp4 y ocho JPG de out/control. El MP4 anterior se sustituye al terminar. La caché se puede reconstruir con el comando completo.
+Si falta una frase o exige acelerar más del 18 %, se conserva el MP4 anterior. Para forzar la narración provisional usar `python montaje\v2.py --guia`. El comando `--voz` reutiliza la imagen actual en caché. El comando normal detecta los MP3 de ElevenLabs y vuelve a montar la imagen.
 
-## Sustituir el recorrido
+La guía usa Camila de Perú en todas las escenas. Las tomas habladas 01 y 09 se reservaron para la referencia. La primera toma muestra a Lucía pensando y la última la muestra sonriendo. Para regenerar las guías ausentes se requiere Edge TTS e internet y se ejecuta `python montaje\guia_v2.py`. Si cambia un texto, retirar primero el MP3 correspondiente de voz/guia_v2.
 
-Reemplazar únicamente montaje/recorrido.mp4. El comando anterior toma el caso 3 del provisional de 54 s. Si se conserva su cronología y encuadre vertical de 780 × 1688, el mismo comando sirve. Para una nueva grabación continua de 50 s ya editada con los tiempos de abajo, usar en cambio
+## Reemplazar el recorrido
 
-```bat
-python montaje\exportar.py --continuo
-```
+Sustituir `montaje/recorrido_v2.mp4` por un H.264 horizontal de 1920 × 1080, 30 fps constantes, 1500 cuadros, 50 s, sin audio. La entrada lleva ya la composición completa del recorrido. Conservar las siguientes marcas relativas al comienzo del archivo. La app entra en el segundo 14 del montaje.
 
-| Segundos del archivo continuo | Pantalla |
+| Segundos | Acción |
 |---|---|
-| 0–5 | Sala y foto |
-| 5–11 | Análisis |
-| 11–16 | Inventario ×6 |
-| 16–22 | Pregunta de cajas |
-| 22–26 | Descripción |
-| 26–29 | Cantidades confirmadas |
-| 29–35 | Volumen y peso finales |
-| 35–40 | Vehículo y ayudante |
-| 40–45 | Tarifa |
-| 45–47 | Descargar PDF y solicitar |
-| 47–50 | Código visible |
+| 0–5 | Sala, foto y análisis |
+| 5–11 | Sofá, lámpara y seis cajas |
+| 11–17 | Pregunta sobre el contenido |
+| 17–23 | Respuesta |
+| 23–28 | Revisión de cantidades |
+| 28–34 | Volumen y peso |
+| 34–39 | Vehículo y ayudante |
+| 39–44 | Rango de precio |
+| 44–47 | Descargar PDF y solicitar |
+| 47–50 | Confirmación con código |
 
-Cada ampliación toma una muestra al 60 % de su tramo en modo continuo. Si cambia el diseño, revisar las ampliaciones. En montaje/app.py, plan indica duración, inicio y fin de fuente, segundo de muestra, rectángulo (izquierda, arriba, derecha, abajo sobre 390 × 844), sección y título. Para otros tiempos editar esos valores y ejecutar sin --continuo. Mantener 50 s de duración total. El recorrido provisional muestra el botón de descarga, sin abrir el documento. La interfaz original dice «1 personas» y usa punto decimal. Se conservó intacta.
-
-## Sustituir la voz
-
-En montaje/voz sobrescribir los MP3 con los de ElevenLabs sin cambiar nombres. El primer número es la fila de narración de GUION_RECOMENDADO.md y el segundo la frase. Se usan 02–04, alt5-1, alt6-1, alt6-2 y 07–17. Los alt corresponden a la variante sin rechazo por luz del final del guion. Los originales 05 y 06 también están generados. Añadir --luz solo si el recorrido ya muestra el rechazo y se actualizan sus encuadres y títulos. Las voces 01 y 18 vienen de Flow y se conservan sincronizadas.
-
-Para cambiar solo audio con la caché de video presente, ejecutar
+Si cambian las cifras del despliegue, actualizar el guion y esas pistas. Al terminar ejecutar
 
 ```bat
-python montaje\exportar.py --voz
+python montaje\v2.py
 ```
 
-El exportador recorta silencio exterior, nivela y ajusta el ritmo al espacio disponible. Revisar si imprime factores muy superiores a 1. Las guías son es-PE-CamilaNeural de Edge TTS. No hay música.
+## Reconstruir el ejemplo
 
-## Tomas de Flow
+El recorrido provisional muestra el frontend real de P3 con mock.mjs y datos de ejemplo. Se muestra la descarga y el pedido. El PDF de prueba solo es un marcador y no se abre. Las capturas PNG de 1170 × 2532 están en `../grabacion/app_real/out_flow3/control/`. Para repetir la captura local con Playwright y el frontend instalado se puede ejecutar `node ../grabacion/app_real/flow3.mjs`. No toca las capturas de la v1.
 
-| Tiempo | Archivo identificado por prefijo |
-|---|---|
-| 00–08 | Woman_speaking_in_documentary_shot |
-| 08–12 | Van_and_sofa_on_sidewalk |
-| 12–16 | Woman_looking_at_phone |
-| 16–22 | Woman_lowering_phone |
-| 22–72 | recorrido.mp4 |
-| 72–76 | Documentary_shot_of_parked_vehicles |
-| 76–80 | Mover_aligning_carton_in_room |
-| 80–84 | Documentary_shot_of_living_room |
-| 84–88 | Woman_raising_eyes_and_smiling |
-| 88–94 | Woman_speaking_to_camera |
-| 94–98 | Logos de montaje/marca |
+Para regenerar las tarjetas desde esos PNG y estabilizar los clips originales, ejecutar `python montaje\v2.py --todo --tarjetas`. Esto sobrescribe recorrido_v2.mp4. Guardar aparte cualquier recorrido desplegado antes de hacerlo. Los recortes se definen en tarjetas_v2.py.
 
-Mantener los nueve MP4 en clips sin añadir otros. El montaje usa su orden alfabético.
+## Verificación y música
+
+Cada exportación comprueba el formato, decodifica todo el MP4 y genera diez JPG en out/control_v2 y un informe out/ffprobe_v2.json. [Crédito y licencia musical](MUSICA.md). La vista previa se comprime aparte y no se actualiza con el cambio de voz.
