@@ -4,6 +4,28 @@ Formato: más reciente primero. Cada feature agrega una entrada.
 
 ## [Sin publicar]
 
+### INT-004 — cierre (2026-12-12)
+
+Se documentan en la guía INT-004 §8 las validaciones manuales de P1 (Android con Mock, escritorio con OpenRouter real, PDF, panel) separadas de las pruebas automatizadas. Pendiente: validación móvil con OpenRouter real (429 al crear el túnel). Mejoras de pantalla posterior a «Solicitar servicio», seguimiento visual y panel quedan como sugerencias para P3.
+
+### INT-004.C — Medidas y peso escritos como texto libre (2026-12-12)
+
+Diagnóstico: `/responder` con `descripcion` solo identifica variantes del catálogo («de 6 personas»); un texto con medidas o peso se descarta y el objeto sigue sin datos (límite del contrato/agente, no del frontend). Solución solo frontend: `parseMeasureText` (determinista, sin IA ni llamadas) interpreta expresiones inequívocas y las precarga en el formulario de INT-004.B para que la persona las revise y confirme (origen `usuario`). Texto ambiguo o sin unidad no se interpreta. Mejora posterior: que el agente acepte medidas en la aclaración.
+
+### INT-004.B — Recuperación de peso y medidas faltantes (2026-12-12)
+
+Causa: una pregunta no bloqueante (variante de «Mesa de comedor») respondida como «desconocido» o con texto sin variante se da por resuelta sin datos; el backend deja de ofrecerla, el inventario queda sin peso ni medidas y la confirmación termina en `manual_review` sin acciones. El contrato ya permite completarlos al reconfirmar con origen `usuario`; el frontend no lo ofrecía. Corrección solo de frontend: editor «Faltan datos» (peso y medidas por unidad) en confirmación y revisión manual; sin valores inventados y sin tocar COR-015. Regresiones en `frontend/tests/`.
+
+### INT-004.A — Ajuste visual móvil del frontend (2026-12-12)
+
+Solo `frontend/src/styles.css`: los controles nuevos de INT-004 (distancia, pisos, tipo de acceso, casillas de elevador, bloque «Pisos, elevadores y acceso», texto de ayuda y selector de artículo) adoptan el estilo de los demás campos. Sin cambios de lógica, contratos ni API.
+
+### INT-004 — Integración funcional del frontend y preparación de la demostración móvil (2026-12-12)
+- **Solo frontend** (`feature/integracion-mvp`): el inventario autoritativo del backend (`GET /estado`) se conserva completo y se confirma sin vaciar `categoria`, `contenido`, medidas, pesos ni procedencias (adiós al 422 `confirmacion_degrada_datos`); `ids_eliminados` solo con lo quitado a propósito. Traslado editable (`distancia_km`, pisos, elevadores, acceso) con `PUT /traslado`; `grupo_id` estable por área; `acciones_pendientes` como fuente de las preguntas; las respuestas por texto van a `/responder` (causa del «Máximo 2 fotografías»: se reenviaba la foto de aclaración anterior a `/analizar`); «5 cajas», no «1»; `manual_review` con motivo (sin precio); resultado, PDF y seguimiento reales; aviso «Modo demostración — Datos simulados» desde `simulado`; mensajes por `error.codigo`; claves de idempotencia por operación y sin dobles envíos.
+- **Hallazgos**: `confirmar_cantidad` no admite texto libre (se resuelve al confirmar cantidades); las preguntas no bloqueantes sin responder dejan `manual_review`; la misma imagen dos veces en un grupo da `foto_ya_analizada`.
+- **Pruebas** (nuevas, sin dependencias): `npm test` 28 de lógica; con `INT004_API` + backend Mock desechable, recorrido HTTP con el mismo `api.ts`: 41 aprobadas. Build `tsc -b` + Vite sin errores. Backend sin cambios (1803 pruebas no repetidas). Sin pruebas de navegador ni Android (las hace P1). Guía: `docs/ai/INT-004-INTEGRACION-FRONTEND.md`.
+- Sin cambios en backend, agente, catálogo, tarifas, motor de cálculo, PDF, estados, contratos ni migraciones.
+
 ### INT-003 — Validación del catálogo P4 antes de finalizar el merge (2026-12-12)
 - **Aceptados**: correcciones de tildes y nombres (solo documentación P4) y los sinónimos `love seat`, `love-seat` y `sofa loveseat` → `sofa-2-plazas` (el barrido los resuelve ahí; «love-seat» y «love seat» se normalizan igual) y `cocina con horno` → `estufa` (una cocina con horno es una estufa).
 - **Retirados** (`database/seeds/catalogo_mudanza.json`): los diez sinónimos de conjuntos de comedor (`comedor de 4/6 sillas`, `comedor 4/6 sillas`, `comedor para 4/6`, `juego de comedor de 4/6 sillas`, `comedor de cuatro/seis sillas`): un conjunto incluye sillas y se cotizaba como una sola mesa, sin su peso ni volumen y sin revisión; y `horno`, `horno de cocina`, `horno a gas`: un horno independiente no es una estufa (`horno` también puede ser microondas o eléctrico). Ahora esos nombres quedan `incompatible` → revisión, sin dimensiones ni peso.
