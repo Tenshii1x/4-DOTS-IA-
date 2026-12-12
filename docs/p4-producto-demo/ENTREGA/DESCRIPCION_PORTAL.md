@@ -57,7 +57,7 @@ React + Vite + TypeScript · FastAPI + SQLAlchemy + Alembic · PostgreSQL · Ope
 - **Repositorio (público):** https://github.com/Tenshii1x/4-DOTS-IA-  — rama principal `develop` (versión final integrada)
 - **Demo en vivo (sin iniciar sesión):** https://cotiza-carga.onrender.com/
 - **API y documentación:** https://cotiza-carga-api.onrender.com/docs
-- **Video (máx. 2 min, acceso sin cuenta):** https://drive.google.com/drive/folders/1G0WRefaqxzfd5-0nv3KT3Roh17IpGN7z?usp=drive_link
+- **Video (máx. 2 min, acceso sin cuenta):** https://drive.google.com/file/d/1azRCzeOfGjtvObLNOt5mbtqbNTwhU6Em/view (carpeta: https://drive.google.com/drive/folders/1G0WRefaqxzfd5-0nv3KT3Roh17IpGN7z?usp=drive_link)
 
 ## Equipo
 
