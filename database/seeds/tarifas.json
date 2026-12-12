@@ -2,8 +2,8 @@
   {
     "tipo_servicio": "mudanza",
     "moneda": "USD",
-    "costo_ayudante": 90,
-    "costo_piso_sin_elevador": 30,
+    "costo_ayudante": 20,
+    "costo_piso_sin_elevador": 5,
     "tarifa_kg": 0,
     "factor_servicio": 1.0,
     "margen_volumen": 0.15,

@@ -5,8 +5,8 @@
     "dimensiones_interiores_cm": [302,190,185],
     "capacidad_m3": 10.6,
     "carga_util_kg": 1290,
-    "tarifa_base": 150,
-    "tarifa_km": 1.1,
+    "tarifa_base": 60,
+    "tarifa_km": 1.25,
     "ayudantes_base": 1,
     "orden": 1,
     "fuente": "uhaul-10ft"
@@ -17,8 +17,8 @@
     "dimensiones_interiores_cm": [457,234,218],
     "capacidad_m3": 21.6,
     "carga_util_kg": 2895,
-    "tarifa_base": 250,
-    "tarifa_km": 1.5,
+    "tarifa_base": 90,
+    "tarifa_km": 1.75,
     "ayudantes_base": 2,
     "orden": 2,
     "fuente": "uhaul-15ft"
@@ -29,8 +29,8 @@
     "dimensiones_interiores_cm": [798,246,251],
     "capacidad_m3": 47.6,
     "carga_util_kg": 5830,
-    "tarifa_base": 400,
-    "tarifa_km": 2.2,
+    "tarifa_base": 135,
+    "tarifa_km": 2.25,
     "ayudantes_base": 3,
     "orden": 3,
     "fuente": "uhaul-26ft"
@@ -41,8 +41,8 @@
     "dimensiones_interiores_cm": [1219,244,145],
     "capacidad_m3": 60,
     "carga_util_kg": 25000,
-    "tarifa_base": 550,
-    "tarifa_km": 2.8,
+    "tarifa_base": 180,
+    "tarifa_km": 3.0,
     "ayudantes_base": 2,
     "orden": 4,
     "fuente": "flatbed-40-pies"

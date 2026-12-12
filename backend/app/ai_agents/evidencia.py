@@ -648,10 +648,15 @@ def _resolver_variante(e: EstadoGrupo, o: ObjetoInventario, texto: str, herramie
             e.notas.append(f"El catálogo no estaba disponible al aclarar «{o.nombre}».")
             return False
         if c.tipo in ("exacta", "sinonimo"):  # nunca una aproximada ni una ambigua
-            e.coincidencias[o.id] = c.model_copy(update={"nombre": propuesto[:120]})
+            # AI-010.B: la frase de la persona («de 6 personas») solo IDENTIFICA la variante; no es el nombre del objeto. Se usa el nombre
+            # canónico del artículo del catálogo, salvo que la persona ya hubiera fijado un nombre propio (entonces se conserva el suyo).
+            previa = e.coincidencias.get(o.id)
+            nombre_propio = "nombre" in e.datos_usuario.get(o.id, []) and not (previa is not None and previa.nombre_catalogo == o.nombre)
+            nombre = o.nombre if nombre_propio else (c.nombre_catalogo or propuesto)[:120]
+            e.coincidencias[o.id] = c.model_copy(update={"nombre": nombre})
             e.catalogo_disponible = True
-            _reemplazar(e, o, nuevo.model_dump())
-            _marcar_dato_usuario(e, o.id, "nombre")
+            _reemplazar(e, o, {**nuevo.model_dump(), "nombre": nombre})
+            _marcar_dato_usuario(e, o.id, "nombre")  # la variante la eligió la persona: una segunda foto no la cambia
             return True
         e.coincidencias[o.id] = c.model_copy(update={"nombre": o.nombre})
     return False

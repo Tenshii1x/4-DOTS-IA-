@@ -84,6 +84,9 @@ LARGO_MAX_GRUPO = 60  # grupos.grupo_id
 ESTADOS_DEL_CALCULO = {Estado.CALCULATING, Estado.COMPLETED}
 # En estos estados la cotización no acepta cambios.
 ESTADOS_BLOQUEADOS = {Estado.CALCULATING, Estado.COMPLETED}
+# AI-010.B (tarifas EXPERIMENTALES del hackathon, viaje privado): kilómetros cubiertos por la tarifa base de cualquier vehículo.
+# Criterio operativo y no precio (no hay columna en `vehiculos` y no se añaden migraciones); los precios viven en database/seeds.
+KM_INCLUIDOS = Decimal(15)
 # Si algún grupo está en uno de estos estados, la cotización entera lo está (de más a
 # menos urgente): otro grupo que termine después no lo tapa.
 PRIORIDAD_GRUPOS = (Estado.ANALYZING, Estado.MANUAL_REVIEW, Estado.FAILED, Estado.AWAITING_INFORMATION)
@@ -683,6 +686,7 @@ def _vehiculo_datos(vehiculo: Vehiculo) -> calculo.VehiculoDatos:
         tarifa_base=vehiculo.tarifa_base,
         tarifa_km=vehiculo.tarifa_km,
         ayudantes_base=vehiculo.ayudantes_base,
+        km_incluidos=KM_INCLUIDOS,
     )
 
 
@@ -698,6 +702,7 @@ def _tarifa_datos(tarifa: Tarifa) -> calculo.TarifaDatos:
         rango_alto=tarifa.rango_alto,
         redondeo=tarifa.redondeo,
         factores_acceso={k: Decimal(str(v)) for k, v in (tarifa.factores_acceso or {}).items()},
+        ayudantes_base_incluidos=True,
     )
 
 

@@ -86,9 +86,20 @@ def test_html_con_los_datos_de_la_cotizacion():
         "$2,200.00 – $2,850.00 USD",
         "Catálogo / Usuario",
         "http://localhost:8000/api/seguimiento/abc",
-        "no garantiza que todo quepa",
+        "Estimación preliminar basada en la información proporcionada y las referencias del catálogo",  # AI-010.B (antes: «no garantiza que todo quepa»)
     ):
         assert texto in html, texto
+
+
+def test_ai010b_el_aviso_del_pdf_depende_de_quien_fijo_el_precio():
+    auto = pdf.construir_html(_datos())
+    manual = pdf.construir_html(pdf.DatosPDF(**{**_datos().__dict__, "precio_manual": True}))
+
+    assert "Estimación preliminar basada en la información proporcionada y las referencias del catálogo. El precio final está sujeto a confirmación del servicio." in auto
+    assert "Precio definido por el negocio después de revisar la solicitud." not in auto
+    assert "Precio definido por el negocio después de revisar la solicitud." in manual
+    assert "Estimación preliminar" not in manual and "sujeto a confirmación" not in manual  # un precio fijado por el negocio no se presenta como estimación
+    assert "Precio estimado" in auto and "Precio estimado" not in manual  # el cuadro del precio ya distinguía ambos casos
 
 
 def test_peso_desconocido_no_se_inventa_en_el_pdf():
@@ -338,7 +349,9 @@ def test_seguimiento_por_http_sin_datos_sensibles(client, db):
     assert respuesta.headers["cache-control"] == "no-store"
     assert cotizacion_id not in respuesta.text
     assert "Calle Uno" not in respuesta.text
-    assert respuesta.json()["precio"] == {"min": 370.0, "max": 480.0, "moneda": "USD"}
+    # AI-010.B (tarifas experimentales): camioneta 60 (incluye 15 km y 1 ayudante) + 5 km × 1.25 + 1 ayudante adicional × 20 (el sofá es de dos personas)
+    # + 2 pisos × 5 = 96.25; rango −10 % / +15 % redondeado a 10: 80–120. (Antes, con las tarifas de ejemplo, 370–480.)
+    assert respuesta.json()["precio"] == {"min": 80.0, "max": 120.0, "moneda": "USD"}
 
 
 def test_panel_de_casos_por_http(client, db, panel_token):

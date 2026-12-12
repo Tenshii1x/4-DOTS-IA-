@@ -25,4 +25,4 @@ Reglas:
 - Medidas entre 0.1 y 2000 cm y pesos entre 0.01 y 5000 kg (límites del contrato).
 - Si un archivo tiene un error, el backend no arranca y el log dice qué campo falla: `docker compose logs backend`.
 
-Mudanza: medidas y pesos reales en los objetos con `fuente` propia; los demás siguen como dato de ejemplo. Tarifas en **USD y de EJEMPLO**. Detalle y fuentes: `docs/p4-producto-demo/datos_referencia/FUENTES.md`.
+Mudanza: medidas y pesos reales en los objetos con `fuente` propia; los demás siguen como dato de ejemplo. Tarifas en **USD y EXPERIMENTALES** (AI-010.B, viaje privado: base de la camioneta USD 60 con 15 km incluidos y el ayudante base; no son precios comerciales definitivos). Detalle y fuentes: `docs/p4-producto-demo/datos_referencia/FUENTES.md`.

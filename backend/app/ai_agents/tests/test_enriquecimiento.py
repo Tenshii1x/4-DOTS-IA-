@@ -1050,3 +1050,41 @@ def test_cor017_el_reparto_explicito_sigue_funcionando(adaptador):
     r = _cinco(adaptador)
     e = ev.responder(r.estado_grupo, acc(r, TipoAccion.CONFIRMAR_CONTENIDO).id, D, "2 de ropa, 2 de libros y 1 de utensilios de cocina", herramientas=adaptador).estado_grupo
     assert sum(o.cantidad for o in e.inventario) == 5 and sorted(o.catalogo_id for o in e.inventario) == ["caja-mediana-cocina", "caja-mediana-libros", "caja-mediana-ropa"]
+
+
+# --- AI-010.B: el nombre tras aclarar una variante es el canónico del catálogo, no la frase de la persona -----------------------------------
+
+
+@pytest.mark.parametrize("original,frase,catalogo_id,nombre", [
+    ("Mesa de comedor", "de 6 personas", "mesa-comedor-6", "Mesa de comedor 6 personas"),
+    ("Mesa de comedor", "6 personas", "mesa-comedor-6", "Mesa de comedor 6 personas"),
+    ("Mesa de comedor", "Mesa de comedor de 6 personas", "mesa-comedor-6", "Mesa de comedor 6 personas"),
+    ("Sofá", "de tres plazas", "sofa-3-plazas", "Sofá 3 plazas"),
+])
+def test_ai010b_la_variante_aclarada_usa_el_nombre_canonico_del_catalogo(adaptador, original, frase, catalogo_id, nombre):
+    r = toma([vc._d(original, categoria="sala", cantidad=2)], adaptador)
+    e = ev.responder(r.estado_grupo, acc(r, TipoAccion.CONFIRMAR_PESO).id, D, frase, herramientas=adaptador).estado_grupo
+    o = e.inventario[0]
+    assert (o.catalogo_id, o.nombre) == (catalogo_id, nombre)  # nombre canónico del artículo, no la frase de la persona
+    assert o.id == "obj-001" and o.cantidad == 2 and o.categoria == "sala"  # identificador, cantidad y categoría intactos
+    assert o.origen_peso is OrigenDato.CATALOGO and o.origen_medidas is OrigenDato.CATALOGO and o.peso_unitario_kg and o.medidas_cm
+    assert e.coincidencias[o.id].nombre == nombre
+
+
+def test_ai010b_un_nombre_propio_de_la_persona_no_se_sobrescribe(adaptador):
+    r = toma([vc._d("Mesa de comedor", categoria="sala")], adaptador)
+    e = r.estado_grupo
+    e.inventario[0] = e.inventario[0].model_copy(update={"nombre": "La mesa de la abuela"})
+    e.datos_usuario[e.inventario[0].id] = ["nombre"]  # la persona la renombró expresamente
+    e2 = ev.responder(e, acc(r, TipoAccion.CONFIRMAR_PESO).id, D, "de 6 personas", herramientas=adaptador).estado_grupo
+    o = e2.inventario[0]
+    assert o.nombre == "La mesa de la abuela" and o.catalogo_id == "mesa-comedor-6" and o.peso_unitario_kg  # se aplican los datos del catálogo, no el nombre
+
+
+def test_ai010b_un_peso_manual_previo_se_conserva_al_aclarar_la_variante(adaptador):
+    r = toma([vc._d("Sofá", categoria="sala")], adaptador)
+    e = r.estado_grupo
+    e.inventario[0] = e.inventario[0].model_copy(update={"peso_unitario_kg": PesoRango(min=None, estimado=70, max=None), "origen_peso": OrigenDato.USUARIO})
+    e.datos_usuario[e.inventario[0].id] = ["peso"]
+    o = ev.responder(e, acc(r, TipoAccion.CONFIRMAR_PESO).id, D, "de tres plazas", herramientas=adaptador).estado_grupo.inventario[0]
+    assert o.nombre == "Sofá 3 plazas" and o.peso_unitario_kg.estimado == 70 and o.origen_peso is OrigenDato.USUARIO

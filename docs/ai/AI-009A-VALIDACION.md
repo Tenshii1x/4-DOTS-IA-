@@ -287,3 +287,18 @@ Caso real: 13 «caja de mudanza» + «cajas contienen libros» → `caja-mediana
 **Para P3**: tras `/responder` sustituir inventario y acciones por los del servidor; puede llegar una acción `confirmar_contenido` nueva (id distinto) cuando la respuesta fue ambigua: mostrarla igual que la original. No hay cambios de contrato.
 
 **Pruebas**: aisladas 1238 + 1 omitida; combinadas PostgreSQL 524 (`app/ai_agents/tests_postgres tests`); `test_cor017_*` en `tests/test_enriquecimiento.py` (aisladas) y `tests_postgres/test_integracion_mvp.py`; catálogo 13/13; `verificar_catalogo --barrido`: 343 nombres/alias, 0 incorrectas.
+
+## 14. AI-010 — cierre técnico (resumen; detalle en `AI-010-VALIDACION-FINAL.md`)
+
+- **Validado en AI-010** (PostgreSQL desechable + Mock, sin red): aisladas 1238 + 1 omitida; combinadas 527; catálogo 13/13; barrido de 343 nombres/alias sin asignaciones incorrectas; Alembic `b7e41c2d9f10`. Escenarios A (cotización completa), B (dos fotos del mismo grupo), C (contenido de cajas, reutilizado) y D (revisión manual).
+- **Sin cambios** para P2/P3: ningún contrato, ruta ni esquema se modificó.
+- **Pendiente**: validación visual real con frontend y OpenRouter (P1) y la integración final de P2, P3 y P4 (ver §6 del documento de AI-010).
+- **Alcance**: nivel 1 (reconocimiento visual + referencias de catálogo); los pesos y dimensiones no son mediciones físicas.
+
+## 15. AI-010.A y AI-010.B — cierre del backend (resumen; detalle en `AI-010-VALIDACION-FINAL.md` §9–§14)
+
+- **Evidencia independiente de P1** (📎): tres análisis reales con OpenRouter y el recorrido de la cotización `COT-BQPXSQWT2SN9XSR3HG4KMJUBR9` hasta el PDF (con las tarifas anteriores).
+- **Ejecutado por Claude** (PostgreSQL desechable + Mock): aisladas 1244 + 1 omitida; combinadas 542; catálogo 13/13; barrido 343 sin asignaciones incorrectas.
+- **Cambios que ven P2/P3**: nombre canónico del objeto tras aclarar una variante; aviso del PDF distinto para precio manual; seeds de vehículos y tarifas experimentales; sin cambios de contrato ni de rutas.
+- **Para P3**: usar `error.codigo` (no `error.mensaje`), nueva `Idempotency-Key` cuando cambie la solicitud, enviar inventario completo e `ids_eliminados`, mostrar `simulado` y el motivo de `manual_review`.
+- **Pendiente**: validación visual y móvil (P1), integración del frontend (P3), catálogo definitivo de P4.
