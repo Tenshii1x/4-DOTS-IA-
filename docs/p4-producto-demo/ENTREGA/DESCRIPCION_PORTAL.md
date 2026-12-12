@@ -1,6 +1,6 @@
 # Descripción para el portal de la Deskathon — Cotiza Carga
 
-> Texto listo para copiar. Todo lo marcado con `[…]` lo completa el equipo. Revisado contra la API en vivo el 12/12/2026.
+> Texto listo para copiar. Revisado contra la API en vivo el 12/12/2026.
 
 ## Nombre
 
@@ -44,6 +44,10 @@ Cotiza Carga convierte fotos de una mudanza en una cotización revisable. La per
 - **Las tarifas son de ejemplo, en dólares (US$)** y no son precios comerciales ni de Perú; cada empresa debe cargar las suyas. Pesos y medidas del catálogo son referencias, no mediciones.
 - **Primera carga lenta:** la demo está en un plan gratuito que se duerme; la primera visita puede tardar ~50 segundos.
 
+## Integración con Deska
+
+Panel de Deska «Cotiza Carga» (`docs/p4-producto-demo/panel_deska/cotiza-carga/`, permiso `agent`, sdk 8): el agente de Deska puede `buscar_objeto` en el catálogo, `cotizar` una mudanza (volumen, peso, vehículo, ayudantes y rango de precio), `guardar_cotizacion` con un código `CC-AAAAMMDD-NNN` y `listar_cotizaciones`. Usa el mismo catálogo, los mismos vehículos y las mismas tarifas de ejemplo que la app, y funciona sin internet. Todo el proyecto se construyó orquestando agentes (Claude Code y Codex) desde Deska.
+
 ## Stack
 
 React + Vite + TypeScript · FastAPI + SQLAlchemy + Alembic · PostgreSQL · OpenRouter (modelos de visión) · Docker Compose · Render. Construido con la ayuda de agentes de IA de programación.
@@ -53,11 +57,11 @@ React + Vite + TypeScript · FastAPI + SQLAlchemy + Alembic · PostgreSQL · Ope
 - **Repositorio (público):** https://github.com/Tenshii1x/4-DOTS-IA-  — rama principal `develop` (versión final integrada)
 - **Demo en vivo (sin iniciar sesión):** https://cotiza-carga.onrender.com/
 - **API y documentación:** https://cotiza-carga-api.onrender.com/docs
-- **Video (máx. 2 min, acceso sin cuenta):** [ENLACE DRIVE]
+- **Video (máx. 2 min, acceso sin cuenta):** https://drive.google.com/drive/folders/1G0WRefaqxzfd5-0nv3KT3Roh17IpGN7z?usp=drive_link
 
 ## Equipo
 
-**4dotsIA** — [ESPACIO: nombres y roles — P1 IA, P2 Backend, P3 Frontend, P4 Producto y demo (Andy Hernández)].
+**4dotsIA** — Andy Hernández (P4 · Producto, demo y despliegue), Hersal Alfaro, Jose Sandino y Tenshii1x (IA, backend y frontend).
 
 ## Créditos
 
