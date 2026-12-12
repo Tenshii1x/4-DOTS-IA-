@@ -35,12 +35,11 @@ Cotiza Carga convierte fotos de una mudanza en una cotización revisable. La per
 
 ## Qué es real y qué es ilustrativo
 
-**Real y comprobado de punta a punta en la demo en vivo (12/12/2026):** crear la solicitud, subir foto, responder las preguntas del agente, confirmar el inventario, cálculo de volumen/peso/vehículo/ayudantes/precio, PDF, código de caso, enlace de seguimiento y panel del negocio.
+**Real y comprobado de punta a punta en la demo en vivo (12/12/2026), incluido el reconocimiento con IA:** crear la solicitud, subir foto, responder las preguntas del agente, confirmar el inventario, cálculo de volumen/peso/vehículo/ayudantes/precio, PDF, código de caso, enlace de seguimiento y panel del negocio.
 
 **Importante, dicho con transparencia:**
 
-- **La demo pública usa el reconocimiento de fotos en modo simulación:** devuelve siempre el mismo inventario de ejemplo (sofá, mesa, televisor y 5 cajas cerradas), sin mirar la foto. La pantalla lo avisa («Modo demostración — Datos simulados»). Lo dejamos así a propósito para no exponer una clave de pago en un sitio público.
-- **El reconocimiento real** usa OpenRouter con el modelo `google/gemini-3.5-flash-lite` y se activa con variables de entorno (`AI_PROVIDER=openrouter`, clave propia). El equipo lo probó localmente desde escritorio con una cotización completa [CONFIRMAR: el equipo debe verificar este dato antes de enviar]. `qwen/qwen3.8-flash` está configurado como modelo de revisión, pero la cascada automática no está activa.
+- **La demo pública usa IA real:** el reconocimiento de fotos lo hace un modelo de visión vía OpenRouter (`google/gemini-3.5-flash-lite`) y responde a lo que hay en cada foto (comprobado el 12/12/2026). `qwen/qwen3.8-flash` está configurado como modelo de revisión, pero la cascada automática no está activa. Para cuidar el gasto hay límites: 6 fotos por cotización y 6 solicitudes por minuto.
 - **No publicamos métricas de precisión** del reconocimiento: no las hemos medido con fotos reales.
 - **Las tarifas son de ejemplo, en dólares (US$)** y no son precios comerciales ni de Perú; cada empresa debe cargar las suyas. Pesos y medidas del catálogo son referencias, no mediciones.
 - **Primera carga lenta:** la demo está en un plan gratuito que se duerme; la primera visita puede tardar ~50 segundos.
@@ -51,16 +50,16 @@ React + Vite + TypeScript · FastAPI + SQLAlchemy + Alembic · PostgreSQL · Ope
 
 ## Enlaces
 
-- **Repositorio (público):** https://github.com/Tenshii1x/4-DOTS-IA-  — rama de la versión final: `feature/frontend` [CONFIRMAR rama/commit definitivo según CHECKLIST_ENTREGA.md]
+- **Repositorio (público):** https://github.com/Tenshii1x/4-DOTS-IA-  — rama principal `develop` (versión final integrada)
 - **Demo en vivo (sin iniciar sesión):** https://cotiza-carga.onrender.com/
 - **API y documentación:** https://cotiza-carga-api.onrender.com/docs
 - **Video (máx. 2 min, acceso sin cuenta):** [ENLACE DRIVE]
 
 ## Equipo
 
-**4dotsIA** — [NOMBRES Y ROLES DE LAS 4 PERSONAS].
+**4dotsIA** — [ESPACIO: nombres y roles — P1 IA, P2 Backend, P3 Frontend, P4 Producto y demo (Andy Hernández)].
 
 ## Créditos
 
-Música: «Carefree» de Kevin MacLeod ([incompetech.com](https://incompetech.com)), bajo licencia [Creative Commons Atribución 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). Fragmento editado con fundidos y ajuste de volumen.
+Video: personaje y escenas generados con Google Flow (Veo) y Nano Banana; voz con ElevenLabs. Panel de Deska incluido en `docs/p4-producto-demo/panel_deska/`.
 Fotos de demostración: Pexels (licencia libre; fuentes en `docs/p4-producto-demo/casos_demo/FUENTES_FOTOS.md`).

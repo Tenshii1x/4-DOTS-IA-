@@ -11,7 +11,7 @@ Aplicación web para solicitud y cotización de mudanzas/transporte, con anális
 
 > ⏳ **Aviso:** la demo está en el plan gratuito de Render y se duerme sin uso. **La primera visita puede tardar ~50 segundos** en despertar; las siguientes responden en segundos. Si ves «API conectada» en la cabecera, ya está lista.
 
-> 🧪 **La demo pública corre en modo simulación del reconocimiento.** El paso «foto → lista de objetos» lo hace un proveedor simulado (`mock`) que devuelve siempre el mismo inventario de ejemplo (sofá, mesa, televisor y 5 cajas cerradas), sin mirar tu foto. Todo lo que viene después (preguntas, catálogo, cálculo, vehículo, precio, PDF, código de caso, panel) es real y se ejecuta en el servidor. La respuesta indica `"simulado": true` y la pantalla avisa «Modo demostración — Datos simulados». El reconocimiento real con OpenRouter se activa con variables de entorno (ver más abajo) y no está habilitado en el despliegue público.
+> 🤖 **La demo pública usa la IA real.** El paso «foto → lista de objetos» lo hace un modelo de visión real vía OpenRouter (`google/gemini-3.5-flash-lite`): reconoce lo que hay en **tu** foto. La respuesta trae la cabecera `X-Simulado: false` (comprobado el 12/12/2026 con una foto de sala: reconoció sofá, lámpara de pie y plantas, y preguntó lo que no sabía). Para cuidar el gasto, el backend limita 6 fotos por cotización y 6 solicitudes por minuto.
 
 ## Qué hace el agente, paso a paso
 
@@ -19,7 +19,7 @@ Aplicación web para solicitud y cotización de mudanzas/transporte, con anális
 2. **Fotos.** Sube o toma hasta 2 fotos por área (sala, cocina, bodega…) y 6 por cotización (JPEG, PNG o WebP).
 3. **Reconoce.** Un modelo de visión identifica objetos y cantidades. Cada objeto se cruza con un **catálogo de 66 artículos de mudanza** para obtener medidas y un rango de peso (mínimo / estimado / máximo). Lo que no está en el catálogo queda como **desconocido**: nunca se rellena con ceros ni con datos inventados.
 4. **Decide si le falta algo y pregunta.**
-   - Si la foto no sirve (oscura, borrosa, tapada) pide **otra foto** y explica por qué (máximo 2 por área). *Con IA real; la demo pública simulada no genera este caso.*
+   - Si la foto no sirve (oscura, borrosa, tapada) pide **otra foto** y explica por qué (máximo 2 por área).
    - Si hay **cajas cerradas**, pregunta qué contienen: se puede responder con texto («3 con ropa y 2 con libros»), con un peso o con «no sé». Las cajas se separan por contenido y toman el peso de catálogo de esa clase.
    - Si un objeto no tiene medidas o peso, lo pregunta o lo marca para revisión.
 5. **La persona confirma.** Revisa el inventario, corrige cantidades, agrega o quita líneas y confirma.
@@ -27,12 +27,16 @@ Aplicación web para solicitud y cotización de mudanzas/transporte, con anális
 7. **Entrega.** PDF de la cotización, **código de caso** (`CASO-000002`) y enlace público de seguimiento.
 8. **Panel del negocio** (protegido con `PANEL_TOKEN`): lista de casos, resolución de revisiones manuales y **consumo y costo de las llamadas a IA**.
 
+## Panel de Deska
+
+En `docs/p4-producto-demo/panel_deska/cotiza-carga/` hay un panel de Deska (permiso `agent`, sdk 8) con 4 acciones para el agente: `buscar_objeto`, `cotizar`, `guardar_cotizacion` (con código `CC-AAAAMMDD-NNN`) y `listar_cotizaciones`. Usa el mismo catálogo, los mismos vehículos y las mismas tarifas de `database/seeds/`, y funciona sin internet. Para cargarlo: Deska → Marketplace → Tuyos → Crear un panel → Cargar una carpeta ([LEEME](docs/p4-producto-demo/panel_deska/LEEME.md)).
+
 ## Qué es real y qué es ilustrativo
 
 | Parte | Estado |
 | --- | --- |
 | Flujo completo, catálogo, cálculo de volumen/peso/vehículo/ayudantes, PDF, códigos de caso, seguimiento y panel | **Real**: corre en el backend desplegado (comprobado de punta a punta el 12/12/2026 con la API en vivo) |
-| Reconocimiento con IA | **Real al activarlo, simulado en la demo pública.** Modelo principal: `google/gemini-3.5-flash-lite` vía **OpenRouter**. `qwen/qwen3.8-flash` está configurado como modelo de revisión, pero la cascada automática **no está activa** (`AI_CASCADE_ENABLED` está reservado): hoy solo se llama al modelo principal. |
+| Reconocimiento con IA | **Real, activo en la demo pública.** Modelo principal: `google/gemini-3.5-flash-lite` vía **OpenRouter**. `qwen/qwen3.8-flash` está configurado como modelo de revisión, pero la cascada automática **no está activa** (`AI_CASCADE_ENABLED` está reservado): hoy solo se llama al modelo principal. |
 | Precisión del reconocimiento | **Sin métricas publicadas.** No afirmamos una precisión medida. |
 | Pesos y medidas del catálogo | **Referencias** (parte con fuente pública, parte estimadas; ver `docs/p4-producto-demo/datos_referencia/FUENTES.md`), no mediciones. |
 | **Tarifas y precios** | **Ilustrativos.** Son tarifas de ejemplo en **dólares (US$)** (p. ej. ayudante US$ 20, camioneta con base US$ 60 + US$ 1.25/km) definidas por el equipo para demostrar el cálculo. No son precios comerciales ni de Perú. |
