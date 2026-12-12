@@ -1,0 +1,27 @@
+:root { --fondo: #f7f4ef; --tinta: #1b2338; --suave: #5b6478; --naranja: #f0894a; --linea: #e4ded4; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, "Segoe UI", sans-serif; background: var(--fondo); color: var(--tinta); }
+main { padding: 14px 16px 20px; }
+header { display: flex; align-items: center; gap: 8px; }
+h1 { font-size: 18px; margin: 0; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); margin: 18px 0 8px; }
+label { font-weight: 600; display: block; margin: 12px 0 6px; }
+textarea, input[type=number] { width: 100%; border: 1px solid var(--linea); border-radius: 10px; padding: 8px 10px; font: inherit; background: #fff; }
+.opciones { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.opciones label { margin: 6px 0; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.opciones input[type=number] { width: 70px; }
+button { margin-left: auto; background: var(--naranja); color: #fff; border: 0; border-radius: 10px; padding: 9px 16px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+#resultado:empty { display: none; }
+#resultado { background: #fff; border: 1px solid var(--linea); border-radius: 14px; padding: 4px 14px 12px; margin-top: 14px; }
+.precio { font-size: 26px; font-weight: 800; color: var(--naranja); }
+.fila { display: flex; justify-content: space-between; border-bottom: 1px solid var(--linea); padding: 5px 0; }
+.fila span { color: var(--suave); }
+.obj { color: var(--suave); font-size: 12.5px; }
+.aviso { color: #a4520f; font-size: 12.5px; }
+.nota { color: var(--suave); font-size: 12px; margin-bottom: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { background: #fff; border: 1px solid var(--linea); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; }
+li small { color: var(--suave); }
+li.vacio { color: var(--suave); }
+footer { margin-top: 16px; color: var(--suave); font-size: 12px; }

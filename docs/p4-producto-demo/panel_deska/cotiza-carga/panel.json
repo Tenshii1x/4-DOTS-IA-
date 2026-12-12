@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "id": "cotiza-carga",
+  "name": "Cotiza Carga",
+  "version": "0.1.0",
+  "description": "Cotiza una mudanza a partir de la lista de objetos: volumen, peso, vehículo, ayudantes y rango de precio (tarifas de ejemplo en US$).",
+  "author": "4dotsIA",
+  "category": "productivity",
+  "icon": "icon.svg",
+  "permissions": ["agent"],
+  "sdk": 8,
+  "contributes": { "panel": { "entry": "index.html", "size": { "width": 420, "height": 640 } } },
+  "agent": {
+    "summary": "Cotizador de mudanzas. El agente busca objetos en un catálogo de muebles con medidas y peso, calcula la cotización (volumen, peso, vehículo, ayudantes y rango de precio con tarifas de ejemplo en US$) y la guarda en el panel con un código de caso.",
+    "actions": [
+      {
+        "name": "buscar_objeto",
+        "description": "Busca un objeto de mudanza en el catálogo por nombre o sinónimo y devuelve sus medidas en cm y su peso estimado en kg.",
+        "kind": "read",
+        "input": {
+          "type": "object",
+          "properties": { "texto": { "type": "string", "maxLength": 80 } },
+          "required": ["texto"]
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "encontrados": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "codigo": { "type": "string", "maxLength": 64 },
+                  "nombre": { "type": "string", "maxLength": 120 },
+                  "medidas_cm": { "type": "string", "maxLength": 40 },
+                  "peso_kg": { "type": "number", "minimum": 0, "maximum": 10000 }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "cotizar",
+        "description": "Calcula la cotización de una mudanza a partir de la lista de objetos y cantidades. Muestra el resultado en el panel. No guarda nada.",
+        "kind": "read",
+        "input": {
+          "type": "object",
+          "properties": {
+            "objetos": {
+              "type": "array",
+              "maxItems": 60,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "nombre": { "type": "string", "maxLength": 80 },
+                  "cantidad": { "type": "integer", "minimum": 1, "maximum": 200 }
+                },
+                "required": ["nombre", "cantidad"]
+              }
+            },
+            "km": { "type": "number", "minimum": 0, "maximum": 2000 },
+            "piso_sin_ascensor": { "type": "boolean" },
+            "acceso": { "type": "string", "maxLength": 12, "enum": ["normal", "restringido", "dificil"] }
+          },
+          "required": ["objetos"]
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "volumen_m3": { "type": "number", "minimum": 0, "maximum": 100000 },
+            "peso_kg": { "type": "number", "minimum": 0, "maximum": 1000000 },
+            "vehiculo": { "type": "string", "maxLength": 120 },
+            "ayudantes": { "type": "integer", "minimum": 0, "maximum": 50 },
+            "precio_min": { "type": "number", "minimum": 0, "maximum": 1000000 },
+            "precio_max": { "type": "number", "minimum": 0, "maximum": 1000000 },
+            "moneda": { "type": "string", "maxLength": 8 },
+            "no_reconocidos": { "type": "array", "maxItems": 60, "items": { "type": "string", "maxLength": 80 } },
+            "nota": { "type": "string", "maxLength": 300 }
+          }
+        }
+      },
+      {
+        "name": "guardar_cotizacion",
+        "description": "Guarda en el panel la cotización de un cliente con un código de caso (CC-AAAAMMDD-NNN). Usa la misma lista de objetos que en cotizar.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": {
+            "cliente": { "type": "string", "maxLength": 80 },
+            "objetos": {
+              "type": "array",
+              "maxItems": 60,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "nombre": { "type": "string", "maxLength": 80 },
+                  "cantidad": { "type": "integer", "minimum": 1, "maximum": 200 }
+                },
+                "required": ["nombre", "cantidad"]
+              }
+            },
+            "km": { "type": "number", "minimum": 0, "maximum": 2000 },
+            "piso_sin_ascensor": { "type": "boolean" },
+            "acceso": { "type": "string", "maxLength": 12, "enum": ["normal", "restringido", "dificil"] }
+          },
+          "required": ["cliente", "objetos"]
+        }
+      },
+      {
+        "name": "listar_cotizaciones",
+        "description": "Lista las últimas cotizaciones guardadas en el panel.",
+        "kind": "read",
+        "input": { "type": "object", "properties": {} },
+        "output": {
+          "type": "object",
+          "properties": {
+            "cotizaciones": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "codigo": { "type": "string", "maxLength": 32 },
+                  "cliente": { "type": "string", "maxLength": 80 },
+                  "vehiculo": { "type": "string", "maxLength": 120 },
+                  "precio": { "type": "string", "maxLength": 40 },
+                  "fecha": { "type": "string", "maxLength": 32 }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}
