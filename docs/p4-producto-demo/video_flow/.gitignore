@@ -4,3 +4,4 @@ imagenes_gemini/*.jpg
 montaje/*.mp4
 montaje/**/*.mp4
 __pycache__/
+montaje/cache/
