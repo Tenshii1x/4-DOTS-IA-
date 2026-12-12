@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cotiza Carga</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="/__deska/sdk.js"></script>
+  <script src="datos.js"></script>
+  <script src="calculo.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <header><img src="icon.svg" alt="" width="28" height="28"><h1>Cotiza Carga</h1></header>
+    <form id="form">
+      <label for="lista">¿Qué vas a mudar?</label>
+      <textarea id="lista" rows="3" placeholder="1 sofá 3 plazas, 1 cama de 2 plazas, 10 cajas medianas"></textarea>
+      <div class="opciones">
+        <label>Km <input id="km" type="number" min="0" value="12"></label>
+        <label><input id="piso" type="checkbox"> Piso sin ascensor</label>
+        <button type="submit">Cotizar</button>
+      </div>
+    </form>
+    <section id="resultado"></section>
+    <h2>Cotizaciones guardadas</h2>
+    <ul id="casos"></ul>
+    <footer>Tarifas de ejemplo en US$ · Equipo 4dotsIA</footer>
+  </main>
+</body>
+</html>
