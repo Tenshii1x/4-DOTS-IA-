@@ -2,6 +2,8 @@
 
 Estado comprobado el 12/12/2026 ~10:45 (hora de Perú). ✅ verificado · ⚠️ atención · ⏳ pendiente de una persona · ❓ no pude verificarlo.
 
+> ✅ **Actualización 12/12, 12:30 (hora de Perú):** el aviso 2.1 ya **no aplica**. La IA real quedó activada en la demo pública (`X-Simulado: false`, comprobado con una foto de sala). El flujo en el navegador se grabó completo con el caso `CASO-000007`, y el panel de Deska «Cotiza Carga» se probó con sus 5 acciones. La API respondió `{"status":"ok","db":"ok"}` a las 12:30.
+
 ## 1. Lo que ya está verificado
 
 | Punto | Estado | Evidencia |

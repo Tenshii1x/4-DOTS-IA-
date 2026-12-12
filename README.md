@@ -15,6 +15,17 @@ Aplicación web para solicitud y cotización de mudanzas/transporte, con anális
 
 > 🤖 **La demo pública usa la IA real.** El paso «foto → lista de objetos» lo hace un modelo de visión real vía OpenRouter (`google/gemini-3.5-flash-lite`): reconoce lo que hay en **tu** foto. La respuesta trae la cabecera `X-Simulado: false` (comprobado el 12/12/2026 con una foto de sala: reconoció sofá, lámpara de pie y plantas, y preguntó lo que no sabía). Para cuidar el gasto, el backend limita 6 fotos por cotización y 6 solicitudes por minuto.
 
+## Para el jurado: pruébalo en 2 minutos
+
+1. Abre la **demo** (si tarda, espera ~50 s a que despierte) → elige **Mudanza** → escribe origen, destino y distancia → **Comenzar**.
+2. Sube **una foto real de una sala o un dormitorio** (puede ser tuya). El agente lista lo que ve.
+3. Si hay **cajas cerradas**, te pregunta qué tienen: responde «3 con ropa y 2 con libros».
+4. Revisa y **confirma**: verás volumen, vehículo, ayudantes y rango de precio (tarifas de ejemplo en US$).
+5. Descarga el **PDF** y abre el **seguimiento del caso** con su código.
+6. En **Deska**: el panel «Cotiza Carga» expone 5 acciones para que cualquier agente cotice sin abrir la web (ver más abajo).
+
+**En qué se diferencia:** no adivina. Si la foto no sirve, pide otra; si no sabe qué hay en una caja, pregunta; si le falta un dato crítico, no da precio y lo manda a revisión con el motivo.
+
 ## Qué hace el agente, paso a paso
 
 1. **Solicitud.** La persona indica origen, destino, distancia, pisos, elevador y tipo de acceso. Si falta la distancia, no se inventa: la cotización pasará a revisión.
