@@ -2,14 +2,19 @@
 from celular_final import *
 import argparse, array,time
 from concurrent.futures import ThreadPoolExecutor
-master=work/'imagen.mp4'
+master=work/'imagen_cierre.mp4'
 dest=out/'cotiza-carga-flow.mp4'
 real=Path('voz/elevenlabs_final')
 guide=Path('voz/guia_final')
-seconds=107
+camera=88
+card=camera+6
+seconds=card+5
+# Lucía empieza a hablar a los 1,29 s. La frase 16 puede terminar
+# sobre su primera mirada, sin desplazar la voz sincronizada.
+sync_start=camera+.6
 # Inicio y fin disponibles para cada archivo. Las dos tomas habladas van sincronizadas.
 windows=[(8,12),(12,16),(16,22),(22,27),(27,32.5),(33,39),(39,44),(44.45,48.6),
- (48.9,55.2),(55.4,62),(63,69),(69,73.5),(73.5,78),(78,82),(82,86),(86.4,90.5),(91.6,96.8)]
+ (48.9,55.2),(55.4,62),(63,69),(69,73.5),(73.5,78),(78,81.8),(81.8,85),(85,sync_start)]
 def info(path):
  return json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',path]))
 def validate(path):
@@ -18,23 +23,74 @@ def validate(path):
  assert (v['width'],v['height'],v['r_frame_rate'],int(v['nb_frames']))==(1920,1080,'30/1',30*seconds)
  assert abs(float(meta['format']['duration'])-seconds)<.04
  return meta
+def camioneta():
+ # Encuadre subpíxel con el borde derecho fijo para conservar la caja completa.
+ run('-ss',.4,'-i',tmp/'v2f3.mp4','-frames:v',1,work/'calle.png')
+ base=Image.open(work/'calle.png').convert('RGB')
+ frames=66
+ with sp.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24',
+    '-s','1920x1080','-r','30','-i','-','-vf','scale=out_color_matrix=bt709',
+    '-colorspace','bt709','-pix_fmt','yuv420p','-c:v','libx264','-crf','16',
+    '-preset','veryfast','-video_track_timescale','30000',work/'calle.mp4'],stdin=sp.PIPE) as enc:
+  for i in range(frames):
+   t=i/(frames-1)
+   z=1/(1+.105*t*t*(3-2*t))
+   frame=base.transform(base.size,Image.Transform.AFFINE,
+    (z,0,1920*(1-z),0,z,555*(1-z)),Image.Resampling.BICUBIC)
+   enc.stdin.write(frame.tobytes())
+ if enc.returncode:raise RuntimeError('Error al renderizar la camioneta')
+
+def carga():
+ # En la pared libre, por encima del sofá y a la izquierda de la lámpara.
+ f=font(40)
+ label='Camioneta 10 pies · 2 ayudantes · '
+ price='US$ 70–100'
+ width=round(f.getlength(label+price))+76
+ badge=Image.new('RGBA',(width,100))
+ dr=ImageDraw.Draw(badge)
+ dr.rounded_rectangle((0,0,width-1,99),23,fill=(15,29,51,247))
+ dr.text((38,47),label,font=f,anchor='lm',fill='white')
+ dr.text((38+f.getlength(label),47),price,font=f,anchor='lm',fill=orange)
+ badge.save(work/'resultado.png')
+ vf=("[1:v]format=rgba,fade=in:st=0.3:d=0.36:alpha=1,fade=out:st=3:d=0.26:alpha=1[tag];"
+     "[0:v][tag]overlay=96:'86+32*pow(1-clip((t-0.3)/0.4,0,1),3)':shortest=1")
+ encode('final/carga',3.8,'-i',tmp/'v2f4.mp4','-loop',1,'-framerate',30,
+        '-i',work/'resultado.png','-filter_complex',vf,'-colorspace','bt709')
+
+def tarjeta():
+ # Igualar el azul del PNG de cabecera, que no tiene canal alfa.
+ bg=Image.new('RGB',(1920,1080),'#13213c')
+ bg.save(work/'fondo.png')
+ logo(bg,'cotiza_carga_cabecera',1020,960,408)
+ bg.save(work/'marca.png')
+ text=Image.new('RGBA',bg.size)
+ dr=ImageDraw.Draw(text)
+ dr.text((960,625),'https://cotiza-carga.onrender.com',font=font(61),anchor='mm',fill='#f9fbff')
+ dr.text((960,745),'4dotsIA · Deskathon 2026',font=ImageFont.truetype('segoeui.ttf',43),anchor='mm',fill='#bccde2')
+ text.save(work/'demo.png')
+ inputs=[]
+ for key in ('fondo','marca','demo'):
+  inputs.extend(['-loop',1,'-framerate',30,'-i',work/(key+'.png')])
+ vf=("[1:v]format=rgba,fade=in:d=0.5:alpha=1[l];"
+     "[2:v]format=rgba,fade=in:st=0.28:d=0.4:alpha=1[d];"
+     "[0:v][l]overlay=0:'44*pow(1-clip(t/0.65,0,1),3)':format=rgb[b];"
+     "[b][d]overlay=0:0:format=rgb,scale=out_color_matrix=bt709,format=yuv420p")
+ encode('final/tarjeta',seconds-card,*inputs,'-filter_complex',vf,'-colorspace','bt709')
+
 def picture():
- if not (tmp/'v2f5.mp4').exists():
-  for i,(idx,d) in enumerate([(4,4),(3,4),(5,6),(1,4),(2,4),(0,4)]):
+ for i,(idx,d) in enumerate([(4,4),(3,4),(5,6),(1,4),(2,4)]):
+  if not (tmp/f'v2f{i}.mp4').exists():
    stabilize(idx,d,'rep'+str(i))
    shutil.copyfile(work/f'rep{i}.mp4',tmp/f'v2f{i}.mp4')
- for idx,d,key in [(7,8,'abre'),(8,6,'habla'),(6,3,'sonrie')]:
+ for idx,d,key in [(7,8,'abre'),(8,6,'habla')]:
   if not (work/(key+'.mp4')).exists():stabilize(idx,d,key)
  if not (work/'t15.mp4').exists() or args.pantallas:build()
- im=Image.new('RGB',(1920,1080),navy)
- logo(im,'cotiza_carga_cabecera',1030,960,425)
- logo(im,'equipo_4dotsia_logo',414,960,702)
- im.save(work/'logos.png')
- encode('final/logos',4,'-loop',1,'-framerate',30,'-i',work/'logos.png','-vf','fade=in:d=0.25:color=0x14223b,fade=out:st=3.6:d=0.4,scale=out_color_matrix=bt709','-colorspace','bt709')
+ camioneta()
+ carga()
+ tarjeta()
  files=[work/'abre.mp4',tmp/'v2f1.mp4',tmp/'v2f0.mp4',tmp/'v2f2.mp4']
  files.extend(work/f't{i}.mp4' for i in range(len(shots)))
- files.extend(tmp/f'v2f{i}.mp4' for i in (3,4,5))
- files.extend(work/(key+'.mp4') for key in ('sonrie','habla','logos'))
+ files.extend(work/(key+'.mp4') for key in ('calle','carga','habla','tarjeta'))
  (work/'list.txt').write_text(''.join("file '"+os.path.relpath(p,work).replace(chr(92),'/')+"'\n" for p in files),'utf8')
  run('-f','concat','-safe',0,'-i',work/'list.txt','-c:v','copy',master)
  validate(master)
@@ -46,23 +102,27 @@ def audio():
   name=f'{i:02}.mp3'
   f=clips[7 if i==0 else 8] if cam else real/name
   if not cam and (not f.exists() or not f.stat().st_size):f=guide/name
-  a,b= ((0,8) if i==0 else (97,103)) if cam else windows[i-1]
+  a,b= ((0,8) if i==0 else (sync_start,card)) if cam else windows[i-1]
   raw=sp.check_output(['ffmpeg','-v','error','-i',f,'-vn','-ar','48000','-ac','1','-f','s16le','-'])
+  if i==18:raw=raw[round((sync_start-camera)*48000)*2:]
   if not cam:
    blocks=[raw[k:k+960] for k in range(0,len(raw),960)]
    active=[j for j,c in enumerate(blocks) if max(map(abs,array.array('h',c)))>160]
    if not active:raise ValueError('Pista vacía '+name)
    raw=b''.join(blocks[max(0,active[0]-6):active[-1]+12])
   length=len(raw)/96000
-  tempo=1 if cam else max(.91 if f.parent==guide else 1,length/(b-a-.26))
-  pause=0 if cam else min(1.05 if i in (3,8,17) else .58,(b-a-length/tempo)*.45)
+  speed=(.87 if i in (14,15,16) else .91) if f.parent==guide else 1
+  tempo=1 if cam else max(speed,length/(b-a-.26))
+  pause=0 if cam else min(1.05 if i in (3,8) else .58,(b-a-length/tempo)*.45)
+  if i in (15,16):pause=(b-a-length/tempo)*.53
   fx=f'highpass=f=74,atempo={tempo},loudnorm=I=-18:LRA=8:TP=-3,aresample=48000,adelay={round(pause*1000)},apad,atrim=end_sample={round((b-a)*48000)},afade=in:d=0.02,afade=out:st={b-a-.06}:d=0.06'
   data=sp.run(['ffmpeg','-v','error','-f','s16le','-ar','48000','-ac','1','-i','-','-af',fx,'-f','s16le','-'],input=raw,stdout=sp.PIPE,check=True).stdout
   size=round((b-a)*96000)
   assert abs(len(data)-size)<100,(i,len(data),size,fx)
   return round(a*96000),data[:size].ljust(size,b'\0'),f'{a:05.1f}  {f}  x{tempo:.3f}'
  with ThreadPoolExecutor(3) as pool:
-  for start,data,label in pool.map(segment,range(19)):
+  # Se omite la frase 17 junto con la toma de la sala.
+  for start,data,label in pool.map(segment,[0,*range(1,len(windows)+1),18]):
    track[start:start+len(data)]=data
    used.append(label)
    print(label,flush=True)
@@ -81,9 +141,13 @@ def export():
   run('-xerror','-i',temp,'-f','null','-')
   ctl=out/'control_final'
   ctl.mkdir(exist_ok=True)
-  for j,t in enumerate((3,28,31,36,42,46,56.8,71.9,80,99),1):
+  for j,t in enumerate((3,28,31,36,42,46,56.8,71.9,80,96),1):
    run('-ss',t,'-i',temp,'-frames:v',1,'-q:v',2,ctl/f'{j:02}.jpg')
   run('-i',temp,'-vf','fps=1,scale=320:180,tile=4x7','-q:v',2,work/'sequence%d.jpg')
+ ctl=out/'control_cierre'
+ ctl.mkdir(exist_ok=True)
+ for t in range(80,seconds,2):
+  run('-ss',t,'-i',temp,'-frames:v',1,'-q:v',2,ctl/f'{t:03}s.jpg')
  try:
   temp.replace(dest)
  except PermissionError:
