@@ -2,6 +2,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
+from app.ai_agents.router import router as ai_router
 from app.errors import register_error_handlers
 from app.routers import casos, catalogo, consumo_ia, contrato, cotizaciones, health
 
@@ -32,4 +33,5 @@ api.include_router(catalogo.router)
 api.include_router(cotizaciones.router)
 api.include_router(casos.router)
 api.include_router(consumo_ia.router)
+api.include_router(ai_router)  # P1 (AI-009.A): POST /api/ai/cotizaciones/{id}/analizar
 app.include_router(api)
