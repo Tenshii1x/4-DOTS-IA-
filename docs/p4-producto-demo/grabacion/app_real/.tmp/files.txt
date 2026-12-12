@@ -1,3 +1,0 @@
-file 'C:/Users/Usuario/Projects/4-DOTS-IA-/docs/p4-producto-demo/grabacion/app_real/out/c1.mp4'
-file 'C:/Users/Usuario/Projects/4-DOTS-IA-/docs/p4-producto-demo/grabacion/app_real/out/c2.mp4'
-file 'C:/Users/Usuario/Projects/4-DOTS-IA-/docs/p4-producto-demo/grabacion/app_real/out/c3.mp4'

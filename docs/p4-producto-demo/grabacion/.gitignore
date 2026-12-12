@@ -2,3 +2,4 @@ node_modules/
 .pw-tmp/
 out/
 out_log.txt
+.tmp/
